@@ -26,6 +26,25 @@ def command_test(cmd:list[str]):
     except (OSError,subprocess.TimeoutExpired) as exc:
         return {'status':'FAIL','error':str(exc)}
 
+def suite_passed(result: unittest.TestResult) -> bool:
+    """Local release verification requires a nonempty suite with no omissions."""
+    return (result.wasSuccessful() and result.testsRun > 0
+            and not result.skipped and not result.expectedFailures)
+
+
+def compose_checks() -> dict:
+    """Validate both configurations without printing expanded environment values."""
+    if not shutil.which('docker'):
+        def unavailable():
+            return {'status': 'NOT_RUN', 'reason': 'Docker not installed in this runner'}
+        return {**unavailable(), 'base': unavailable(), 'smb': unavailable()}
+    base = command_test(['docker', 'compose', '-f', 'vps/compose.yaml', 'config', '--quiet'])
+    smb = command_test(['docker', 'compose', '-f', 'vps/compose.yaml', '-f',
+                        'vps/compose.smb.yaml', '--profile', 'smb', 'config', '--quiet'])
+    return {'status': 'PASS' if base['status'] == smb['status'] == 'PASS' else 'FAIL',
+            'base': base, 'smb': smb}
+
+
 def main():
     REPORTS.mkdir(exist_ok=True)
     tests=unittest.defaultTestLoader.discover(str(ROOT/'tests'),pattern='test_*.py')
@@ -41,7 +60,7 @@ def main():
         check=command_test(runner_cmd)
         shells.append({'path':p.relative_to(ROOT).as_posix(),**check})
     compile_result=command_test([sys.executable,'-m','compileall','-q','termux','vps/media_worker.py','tools','atlas'])
-    docker_config=command_test(['docker','compose','-f','vps/compose.yaml','config']) if shutil.which('docker') else {'status':'NOT_RUN','reason':'Docker not installed in this runner'}
+    docker_config=compose_checks()
     try:
         synthetic = json.loads(subprocess.run([sys.executable, 'tools/phasebench.py', '--cases', '200', '--seed', '20261115'],
                          cwd=ROOT, capture_output=True, text=True, timeout=60, check=True).stdout)
@@ -50,14 +69,14 @@ def main():
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         synthetic = {'status':'FAIL','error':str(exc)}
         benchmark_ok = False
-    ok=result.wasSuccessful() and all(x['status']=='PASS' for x in shells) and compile_result['status']=='PASS' and docker_config['status']!='FAIL' and benchmark_ok
+    ok=suite_passed(result) and all(x['status']=='PASS' for x in shells) and compile_result['status']=='PASS' and docker_config['status']!='FAIL' and benchmark_ok
     report={
         'schema':'omega.verification.v4.3','component':'OMEGA-X v4.3.0 PHASECHAT + PHASESHIFT + ATLAS + CAS',
         'timestamp_utc':datetime.now(timezone.utc).isoformat(),
         'runner':{'system':platform.system(),'machine':platform.machine(),'python':platform.python_version()},
         'local':{'status':'PASS' if ok else 'FAIL','unittest':{'executed':result.testsRun,
                   'failures':len(result.failures),'errors':len(result.errors),
-                  'skipped':len(result.skipped)},
+                  'skipped':len(result.skipped), 'expected_failures':len(result.expectedFailures)},
                  'shell_syntax':shells,'python_compile':compile_result, 'synthetic_benchmark':synthetic,
                  'docker_compose_config':docker_config},
         'external_evidence':{'S24_Ultra_device':'NOT_RUN','VPS_Docker_runtime':'NOT_RUN',

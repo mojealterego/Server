@@ -1,3 +1,11 @@
+# RELEASE-02 — strict local verification and SMB Compose coverage (2026-11-29)
+
+- **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** Reject empty, skipped and expected-failure unittest suites; report expected-failure count. Validate base Compose and merged SMB profile with quiet config commands; aggregate failure blocks local verification. Missing Docker is explicitly NOT_RUN, not PASS for Compose. No runtime or configuration policy changes.
+- **Evidence:** Base `a0b7474795d1dc6b19a1558320cf92bb3786c8d9`; original verifier Git blob `b5567f2e5d73a0b5abc7f7f094b9deefc69437a4` matched the locally reconstructed source. Python 3.13.5, isolated two-file source subset: `python -m unittest discover -s tests -v`: RED 7 errors (new functions absent), GREEN 7/7, 0 errors/failures/skips; `python -m compileall -q tools tests`: exit 0. Docker commands exercised via mocks, not real Docker. SHA-256: verifier `1bf9bfd126f79f1a39768070fbae178b54776fd16fc7e6669d58fef0fb475587`; regression tests `0ec1e49d041da7d73406d411386e5b94a3daa591683772f53b9b47639da0c686`. See [tests](../tests/test_verify_release_gate.py).
+- **GATE-04:** focused tests PASS; full repository suite NOT_RUN (checkout network unavailable). **GATE-05/07/09:** BLOCKED; actual Docker Compose, Samba SMB2/3, etcd quorum, WORM, S24 Ultra and physical recovery remain unverified. No production certification or deployment.
+
+---
+
 # E22b — deterministyczny test awarii kanałów SMB (2026-11-23)
 
 - **IMPLEMENTED / SIMULATION_VERIFIED:** kontrolowany model kontraktu aplikacyjnego nad SMB2/SMB3: dwa niezależne kanały logiczne, ACL udziałów, odmowa SMB1, odczyt SHA-256, idempotentne powtórzenie operacji po utracie ACK, awaria przed commit, brak nadpisywania, wymuszone uszkodzenia odczytu, tryb read-only `omega-models`. Nie implementuje właściwego protokołu SMB, negocjacji multichannel, uwierzytelniania ani szyfrowania na łączu.
