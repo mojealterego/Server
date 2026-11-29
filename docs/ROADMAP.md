@@ -1,3 +1,11 @@
+# RELEASE-03 — one-command SMB startup with mandatory live probe (2026-11-29)
+
+- **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** `sudo python3 tools/smb_start.py` runs preflight, existing preparation and deployment, bounded TCP readiness and the existing live authentication/read-write/ACL probe. Non-loopback requires a locally assigned private IPv4 and explicit network opt-in. Rootful Docker/Compose and smbclient required; firewall/VPN enrollment remains operator responsibility. Failure is nonzero and may leave a running service for inspection; no automatic rollback.
+- **Evidence:** base `c14464a1fa222f62884052871244823d7b8d94ef`; Python 3.13.5; RED: import error before implementation; GREEN: 7/7 focused unit tests, compileall PASS. Source SHA-256 `9e94660ab90b1f3c91ed351ff2f8ddbb4f48924376a0257dfa14aadd0577b2a5`; test SHA-256 `e6cc49be2a446127b719981b81411d7ba8e95cb79c0b4efe675313f1b125618b`. [Tests](../tests/test_smb_start.py). Commands: `python -m unittest discover -s tests -v`, `python -m compileall -q tools tests` in isolated two-file subset. Mocked orchestration, not live Samba.
+- **GATE-05/09 BLOCKED:** no authorized Linux VPS terminal, Docker/smbclient absent locally, full checkout and full regression NOT_RUN. No actual deployment or Android interoperability claim.
+
+---
+
 # RELEASE-02 — strict local verification and SMB Compose coverage (2026-11-29)
 
 - **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** Reject empty, skipped and expected-failure unittest suites; report expected-failure count. Validate base Compose and merged SMB profile with quiet config commands; aggregate failure blocks local verification. Missing Docker is explicitly NOT_RUN, not PASS for Compose. No runtime or configuration policy changes.
