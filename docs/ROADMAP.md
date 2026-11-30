@@ -1,3 +1,11 @@
+# MOBILE-SMB-01 — native Android SMB startup (2026-11-30)
+
+- **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** native Termux Samba foreground launcher, unprivileged port 1445, explicit private network opt-in, authenticated SMB2/3 shares and read-only existing model directory; mandatory on-device client probes and fail-closed startup. Existing VPS path unchanged. Single Termux identity, no tenant isolation or combined supervisor integration.
+- **Evidence:** base `4d926993198537d6bb1908be6bd40d2fbb2eb4bb`, Python 3.13.5, `python -m unittest discover -s tests -v` on isolated new module and tests: initial RED import failure; subsequent RED one failure and one error on additional path/readonly requirements; GREEN 9/9; `python -m compileall -q termux tests` PASS. Source SHA-256 `fad220b635cfa5c5f4498cf761cf45b9570a29e8224f7e4f4e748e9f7fd16190`; test SHA-256 `4ec76da05b5844b2123f59e400fc901fd0a3ffdb7af9706b6470457ea54b9007`. [Mobile runbook](MOBILE_SMB.md).
+- **GATE-05/09 OPEN:** actual S24 Ultra execution, live Samba configuration/protocol verification, Android client interoperability and complete regression NOT_RUN. No runtime or production certification.
+
+---
+
 # RELEASE-03 — one-command SMB startup with mandatory live probe (2026-11-29)
 
 - **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** `sudo python3 tools/smb_start.py` runs preflight, existing preparation and deployment, bounded TCP readiness and the existing live authentication/read-write/ACL probe. Non-loopback requires a locally assigned private IPv4 and explicit network opt-in. Rootful Docker/Compose and smbclient required; firewall/VPN enrollment remains operator responsibility. Failure is nonzero and may leave a running service for inspection; no automatic rollback.
