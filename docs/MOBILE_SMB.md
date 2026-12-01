@@ -1,3 +1,21 @@
+# Shared data across storage protocols (MOBILE-SHARED-DATA)
+
+Full mobile storage profile, including the same existing data root over encrypted SMB3:
+
+    bash termux/install-termux.sh --start --with-ftps --qualify --share-data
+
+On an initialized device:
+
+    python termux/omega_node.py run --with-ftps --qualify --share-data
+
+The additional authenticated SMB3 share `omega-data` maps exactly to `~/omega-node/data` (or the explicit --root/data), already served by SFTP, WebDAV and opt-in FTPS. No files are moved or copied. Existing `omega-compat`, `omega-secure` and read-only `omega-models` remain unchanged. The shared directory and its node root must be owner-private mode 0700, not symlinks, with no overlap with Samba state or the model directory. SMB3 encryption is required; SMB2 access to this share is refused. The local SMB probe verifies write/readback against the actual disk path and cleanup, then tests SMB2 denial. The default profile does not expose this extra share. The explicit --share-data flag authorizes exposure to the selected SMB endpoint; keep loopback unless deliberately enrolling trusted private LAN/VPN clients.
+
+This is a common file namespace, not distributed locking or transactional cross-protocol storage. SMB oplocks are disabled on omega-data; other protocols do not share SMB locking semantics. Do not edit the same file concurrently via different protocols. Use separate data namespaces for distinct trust domains. No additional tenant isolation or at-rest encryption is claimed.
+
+Local tests use controlled SMB client boundaries and real filesystem operations, plus actual Python child-process cleanup. Actual Android Samba/Rclone/FTPS interoperability and full repository regression remain unverified.
+
+---
+
 # Complete local storage qualification
 
 To request all four storage protocols, including authenticated SFTP/WebDAV file transfer qualification:

@@ -257,13 +257,15 @@ def wait_transport(name: str, process: subprocess.Popen, endpoint: tuple[str, in
 def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
               context: int, without_webdav: bool, mmproj: Path | None = None, allow_lan: bool = False,
               with_smb: bool = False, smb_bind: str = "127.0.0.1", smb_port: int = 1445,
-              with_ftps: bool = False, with_qualification: bool = False) -> int:
+              with_ftps: bool = False, with_qualification: bool = False, share_data: bool = False) -> int:
     import fcntl
     from contextlib import ExitStack
     from resource_arbiter import OmegaResourceArbiter, AndroidProbe, Job
     arbiter = OmegaResourceArbiter(AndroidProbe())
     paths = state_paths(root)
     validate_sftp_exposure(bind, allow_lan)
+    if share_data and not with_smb:
+        raise ValueError('Shared data requires the SMB service')
     if with_smb:
         from mobile_smb import binding as validate_smb_bind, managed as manage_smb
         smb_bind = validate_smb_bind(smb_bind, smb_port, allow_lan)
@@ -337,7 +339,8 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
         for s, handler in old_handlers.items():
             resources.callback(signal.signal, s, handler)
         try:
-            smb_process = resources.enter_context(manage_smb(smb_bind, smb_port, allow_lan)) if with_smb else None
+            smb_options = {'node_root': root} if share_data else {}
+            smb_process = resources.enter_context(manage_smb(smb_bind, smb_port, allow_lan, **smb_options)) if with_smb else None
             if stopped:
                 return 0
             ftps_process = resources.enter_context(manage_ftps(root)) if with_ftps else None
@@ -444,6 +447,7 @@ def main() -> int:
     ap.add_argument('--root', type=Path, default=Path.home() / 'omega-node')
     ap.add_argument('--without-webdav', action='store_true')
     ap.add_argument('--without-smb', action='store_true', help='Opt out of native SMB service')
+    ap.add_argument('--share-data', action='store_true', help='Expose the existing SFTP/WebDAV/FTPS data root via encrypted SMB3')
     ap.add_argument('--with-ftps', action='store_true', help='Enable loopback-only explicit FTPS')
     ap.add_argument('--qualify', action='store_true', help='Require authenticated SFTP/WebDAV file transfer at startup')
     ap.add_argument('--smb-bind', default='127.0.0.1')
@@ -464,7 +468,7 @@ def main() -> int:
                              threads=args.threads, context=args.context,
                              without_webdav=args.without_webdav, mmproj=args.mmproj, allow_lan=args.allow_lan,
                              with_smb=not args.without_smb, smb_bind=args.smb_bind, smb_port=args.smb_port,
-                             with_ftps=args.with_ftps, with_qualification=args.qualify)
+                             with_ftps=args.with_ftps, with_qualification=args.qualify, share_data=args.share_data)
         else:
             status(sftp_bind=args.sftp_bind, smb_bind=args.smb_bind, smb_port=args.smb_port)
         return 0

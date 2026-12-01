@@ -37,14 +37,40 @@ def private_dir(path):
         raise ValueError('Unsafe private directory: ' + str(path))
 
 
-def config(root, models, user, address, port):
+def shared_data_root(node_root, smb_root, models):
+    """Use only the existing private node data directory; never expose node state."""
+    node_root = Path(node_root)
+    data = node_root/'data'
+    for path in (node_root, data):
+        st = path.lstat()
+        if (not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid()
+                or stat.S_IMODE(st.st_mode) != 0o700):
+            raise ValueError('Unsafe shared node directory: ' + str(path))
+    data = data.resolve(strict=True)
+    for other in (smb_root, models):
+        other = Path(other).resolve()
+        if data == other or data in other.parents or other in data.parents:
+            raise ValueError('Shared node data overlaps Samba state or model storage')
+    return data
+
+
+def verify_shared_bytes(path, expected):
+    """Bounded local readback independently verifies the configured share path."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as stream:
+        if (not stat.S_ISREG(os.fstat(stream.fileno()).st_mode)
+                or stream.read(len(expected)+1) != expected):
+            raise RuntimeError('Shared SMB local read-back mismatch')
+
+
+def config(root, models, user, address, port, *, shared_data=None):
     binding(address, port, True)
-    for p in (root, models):
+    for p in (root, models) if shared_data is None else (root, models, shared_data):
         if not p.is_absolute() or not re.fullmatch(r'/[A-Za-z0-9/_.-]+', str(p)):
             raise ValueError('Unsafe Samba configuration path')
     if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_-]*', user):
         raise ValueError('Unsafe account name')
-    return f'''[global]
+    result = f'''[global]
     server role = standalone server
     security = user
     workgroup = WORKGROUP
@@ -104,6 +130,18 @@ def config(root, models, user, address, port):
     read only = yes
     server smb encrypt = required
 '''
+    if shared_data is not None:
+        result += f'''
+[omega-data]
+    path = {shared_data}
+    valid users = {user}
+    guest ok = no
+    read only = no
+    server smb encrypt = required
+    oplocks = no
+    level2 oplocks = no
+'''
+    return result
 
 
 def client(conf, auth, work, address, port, share, dialect, protection, command, deny=False):
@@ -120,7 +158,7 @@ def client(conf, auth, work, address, port, share, dialect, protection, command,
         raise RuntimeError('SMB command failed: ' + share + ' ' + command.split()[0])
 
 
-def probe(conf, user, password, address, port):
+def probe(conf, user, password, address, port, *, shared_data=None):
     with tempfile.TemporaryDirectory(prefix='omega-smb-', dir=conf.parent) as tmp:
         work = Path(tmp); auth = work/'auth'
         fd = os.open(auth, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -128,18 +166,27 @@ def probe(conf, user, password, address, port):
             out.write(f'username = {user}\npassword = {password}\n')
         payload = secrets.token_bytes(1024)
         (work/'send.bin').write_bytes(payload)
-        for share, dialect, protection in (('omega-compat','SMB2_10','sign'), ('omega-secure','SMB3_11','encrypt')):
+        shares = [('omega-compat','SMB2_10','sign'), ('omega-secure','SMB3_11','encrypt')]
+        if shared_data is not None:
+            shares.append(('omega-data','SMB3_11','encrypt'))
+        for share, dialect, protection in shares:
             name = 'omega-probe-' + secrets.token_hex(16) + '.bin'
             def run(cmd, deny=False):
                 client(conf, auth, work, address, port, share, dialect, protection, cmd, deny)
             (work/'recv.bin').unlink(missing_ok=True)
             try:
                 run('put send.bin ' + name)
+                if share == 'omega-data':
+                    verify_shared_bytes(shared_data/name, payload)
                 run('get ' + name + ' recv.bin')
                 if (work/'recv.bin').read_bytes() != payload:
                     raise RuntimeError('SMB read-back mismatch')
             finally:
                 run('del ' + name)
+                if share == 'omega-data' and os.path.lexists(shared_data/name):
+                    raise RuntimeError('Shared SMB cleanup failed: ' + name)
+        if shared_data is not None:
+            client(conf, auth, work, address, port, 'omega-data', 'SMB2_10', 'sign', 'ls', True)
         client(conf, auth, work, address, port, 'omega-models', 'SMB3_11', 'encrypt', 'ls')
         name = 'omega-probe-' + secrets.token_hex(16)
         try:
@@ -159,7 +206,7 @@ def model_path(shared):
 
 
 @contextmanager
-def managed(address, port, allow):
+def managed(address, port, allow, *, node_root=None):
     address = binding(address, port, allow)
     if os.geteuid() == 0 or not os.environ.get('TERMUX_VERSION'):
         raise RuntimeError('Run inside non-root Termux')
@@ -171,6 +218,7 @@ def managed(address, port, allow):
     home = Path.home().resolve()
     models = model_path(home/'storage/shared')
     root = home/'.omega-mobile-smb'; private_dir(root)
+    shared_data = shared_data_root(node_root, root, models) if node_root is not None else None
     fd = os.open(root/'instance.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, 'rb+') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -179,7 +227,7 @@ def managed(address, port, allow):
         user = subprocess.check_output(['whoami'], text=True, timeout=5).strip()
         conf = root/'smb.conf'
         with tempfile.NamedTemporaryFile(mode='w', dir=root, delete=False) as out:
-            out.write(config(root, models, user, address, port)); temporary = out.name
+            out.write(config(root, models, user, address, port, shared_data=shared_data)); temporary = out.name
         os.replace(temporary, conf)
         subprocess.run(['testparm', '-s', str(conf)], check=True, timeout=15, stdout=subprocess.DEVNULL)
         if not sys.stdin.isatty():
@@ -197,12 +245,15 @@ def managed(address, port, allow):
                 try:
                     with socket.create_connection((address,port), timeout=1): break
                 except OSError: time.sleep(0.5)
-            probe(conf, user, password, address, port)
+            probe(conf, user, password, address, port, shared_data=shared_data)
             del password
             if process.poll() is not None:
                 raise RuntimeError('Samba exited during live probe')
             print(f'SMB local wire probe PASS: {address}:{port}; user={user}', flush=True)
-            print('Shares: omega-compat, omega-secure, omega-models. Ctrl-C to stop.', flush=True)
+            shares = 'omega-compat, omega-secure, omega-models'
+            if shared_data is not None:
+                shares += ', omega-data'
+            print(f'Shares: {shares}. Ctrl-C to stop.', flush=True)
             yield process
         finally:
             try: os.killpg(process.pid, signal.SIGTERM)

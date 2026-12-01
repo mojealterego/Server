@@ -1,3 +1,11 @@
+# MOBILE-SHARED-DATA — common encrypted SMB3 data namespace (2026-12-01)
+
+- IMPLEMENTED / TESTED_LOCAL_FOCUSED: opt-in --share-data adds omega-data to the existing supervised SMB process, mapping the exact SFTP/WebDAV/FTPS data directory without migration. Requires an existing owner-private root and data directory, rejects symlinks and overlap with Samba state/model storage, preserves the existing three shares. Mandatory shared SMB3 readback checks actual local bytes and cleanup; SMB2 denial required. No cross-protocol concurrency or multi-tenant guarantee.
+- Evidence: base 72f7f686722aca66900221a719467d0f257f5e3a; original omega_node and mobile_smb matched base Git SHA; existing test_mobile_smb and test_mobile_stack matched base Git SHA. Python 3.13.5. RED 12 errors (shared-data API missing), 3 errors (supervisor API missing). GREEN: 29/29 (15 new + 14 existing), no failures/errors/skips, `python -m unittest discover -s tests -v` in isolated two-source/four-test subset. Real local filesystem operations and four real Python child processes; Samba client and service/arbiter are controlled substitutes. `python -m compileall -q termux tests` exit 0. SHA-256: omega_node 1a97b1cae45d7b096bfc3c25182cd7fb9238da7852ff78a5728fed9ba27ac222; mobile_smb abbc892d939cb76307363cd974ab82a635e60065ab489073a5be35a70b980c1c; shared data tests df95e30b4f4dbf3ca33e8b3a0b240f9bfafd72e860f57d6eff548d11887e292f; supervisor tests 80c273b7c01e077015c89406b8d7a868d8acdc37f2723a2ede68f5e0c070c3e5.
+- GATE-05/09 OPEN: complete repository checkout still unavailable (DNS failure on git ls-remote; codeload inaccessible); full repository regression NOT_RUN. Actual SMB3 wire, Android client, SFTP/WebDAV/FTPS interoperability, cloud and HA remain unverified. No deployment claim.
+
+---
+
 # MOBILE-QUALIFY — authenticated startup acceptance (2026-12-01)
 
 - IMPLEMENTED / TESTED_LOCAL_FOCUSED: opt-in --qualify requires authenticated SFTP and WebDAV readback and cleanup before optional LLM launch. SFTP uses OpenSSH batch mode with pinned derived Ed25519 host key and private client key; disables password fallback and user SSH configuration. WebDAV uses direct loopback HTTP, interactive credential, bounded readback and cleanup after ambiguous upload acknowledgment. Supervisor tears down services if a probe fails.
