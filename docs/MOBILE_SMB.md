@@ -1,3 +1,25 @@
+# Integrated mobile startup
+
+As of MOBILE-SMB-02, use the existing supervisor instead of launching Samba separately:
+
+    bash termux/install-termux.sh --start
+
+On an already initialized checkout with Samba installed:
+
+    python termux/omega_node.py run
+
+In another Termux session:
+
+    python termux/omega_node.py status
+
+This starts authenticated SMB on 127.0.0.1:1445 after its mandatory live probe, then key-only SFTP on 2022 and authenticated WebDAV on 8081. For optional model inference, supply the existing --model and (when applicable) --mmproj flags. Use --without-smb to opt out. For private LAN only, explicitly supply --allow-lan --smb-bind with the actual assigned private IPv4; SFTP uses its separate --sftp-bind. Pass the same bind/port to status. Status tests TCP only. Stop with Ctrl-C; do not start a second standalone Samba process. SMB failure stops the stack and requires an interactive restart; there is no password persistence in argv or automatic restart. Existing SMB writable shares remain separate from SFTP/WebDAV data. No automatic migration or cloud activation.
+
+The local focused tests passed with simulated protocol boundaries; S24 Ultra execution and full repository regression remain unverified.
+
+---
+
+Historical standalone instructions follow (use for troubleshooting only; do not run concurrently with the integrated supervisor).
+
 # Mobile SMB — native Termux (2026-11-30)
 
 Install official Termux packages on Android, no root, no VPS:

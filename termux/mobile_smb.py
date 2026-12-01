@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Native Termux Samba, foreground lifetime and mandatory local wire probe."""
 import argparse
+from contextlib import contextmanager
 import fcntl
 import getpass
 import ipaddress
@@ -157,7 +158,8 @@ def model_path(shared):
     return models
 
 
-def run(address, port, allow):
+@contextmanager
+def managed(address, port, allow):
     address = binding(address, port, allow)
     if os.geteuid() == 0 or not os.environ.get('TERMUX_VERSION'):
         raise RuntimeError('Run inside non-root Termux')
@@ -196,16 +198,24 @@ def run(address, port, allow):
                     with socket.create_connection((address,port), timeout=1): break
                 except OSError: time.sleep(0.5)
             probe(conf, user, password, address, port)
+            del password
+            if process.poll() is not None:
+                raise RuntimeError('Samba exited during live probe')
             print(f'SMB local wire probe PASS: {address}:{port}; user={user}', flush=True)
             print('Shares: omega-compat, omega-secure, omega-models. Ctrl-C to stop.', flush=True)
-            if process.wait() != 0:
-                raise RuntimeError('Samba exited unsuccessfully')
+            yield process
         finally:
             try: os.killpg(process.pid, signal.SIGTERM)
             except ProcessLookupError: pass
             try: process.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid, signal.SIGKILL); process.wait()
+
+
+def run(address, port, allow):
+    with managed(address, port, allow) as process:
+        if process.wait() != 0:
+            raise RuntimeError('Samba exited unsuccessfully')
 
 
 def main():

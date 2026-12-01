@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OMEGA mobile node: supervised, key-only SFTP, loopback WebDAV, optional local LLM."""
+"""OMEGA mobile node: supervised, key-only SFTP, loopback WebDAV, SMB2/3 and optional local LLM."""
 from __future__ import annotations
 
 import argparse
@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 
-PORTS = {"sftp": 2022, "webdav": 8081, "llm": 8082}
+PORTS = {"sftp": 2022, "webdav": 8081, "llm": 8082, "smb": 1445}
 LOGGER = logging.getLogger("omega")
 
 
@@ -186,13 +186,19 @@ def rotate_once(path: Path) -> None:
 
 
 def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
-              context: int, without_webdav: bool, mmproj: Path | None = None, allow_lan: bool = False) -> int:
+              context: int, without_webdav: bool, mmproj: Path | None = None, allow_lan: bool = False,
+              with_smb: bool = False, smb_bind: str = "127.0.0.1", smb_port: int = 1445) -> int:
     import fcntl
     from contextlib import ExitStack
     from resource_arbiter import OmegaResourceArbiter, AndroidProbe, Job
     arbiter = OmegaResourceArbiter(AndroidProbe())
     paths = state_paths(root)
     validate_sftp_exposure(bind, allow_lan)
+    if with_smb:
+        from mobile_smb import binding as validate_smb_bind, managed as manage_smb
+        smb_bind = validate_smb_bind(smb_bind, smb_port, allow_lan)
+        if smb_port in (PORTS['sftp'], PORTS['webdav'], PORTS['llm']):
+            raise ValueError('SMB port conflicts with a reserved service port')
     if bind != '127.0.0.1':
         LOGGER.warning('SFTP exposed on %s:2022: restrict to private LAN or VPN firewall!', bind)
     if not paths['data'].is_dir() or not valid_authorized_keys(paths['auth']) or not paths['hostkey'].is_file():
@@ -242,7 +248,13 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
         old_handlers = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
         for s in old_handlers:
             signal.signal(s, signal_handler)
+        for s, handler in old_handlers.items():
+            resources.callback(signal.signal, s, handler)
         try:
+            smb_process = resources.enter_context(manage_smb(smb_bind, smb_port, allow_lan)) if with_smb else None
+            if stopped:
+                return 0
+
             def launch(name: str):
                 if not budgets[name].allow(time.monotonic()):
                     raise RuntimeError(f'Restart budget exhausted for {name}')
@@ -258,6 +270,10 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
                 launch(name)
             while not stopped:
                 time.sleep(1)
+                if stopped:
+                    break
+                if smb_process is not None and smb_process.poll() is not None:
+                    raise RuntimeError('SMB exited; stopping node. Restart interactively to requalify.')
                 if model is not None:
                     reading = arbiter.probe.sample().get('thermal_celsius')
                     if reading is not None and reading >= arbiter.high_c and not thermal_paused:
@@ -281,8 +297,10 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
                     if name == 'llm' and thermal_paused:
                         continue
                     time.sleep(2)
+                    if stopped:
+                        break
                     launch(name)
-                if model is not None and not thermal_paused and 'llm' in children and children['llm'].poll() is not None:
+                if not stopped and model is not None and not thermal_paused and 'llm' in children and children['llm'].poll() is not None:
                     launch('llm')
             return 0
         finally:
@@ -304,15 +322,15 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
             for log in logs.values():
                 if not log.closed:
                     log.close()
-            for s, handler in old_handlers.items():
-                signal.signal(s, handler)
 
 
-def status() -> None:
-    for name, port in PORTS.items():
+def status(*, sftp_bind: str = "127.0.0.1", smb_bind: str = "127.0.0.1", smb_port: int = 1445) -> None:
+    for name, default_port in PORTS.items():
+        port = smb_port if name == "smb" else default_port
+        address = smb_bind if name == "smb" else sftp_bind if name == "sftp" else "127.0.0.1"
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.settimeout(.5)
-            ok = sock.connect_ex(('127.0.0.1', port)) == 0
+            ok = sock.connect_ex((address, port)) == 0
             print(f'{name}:{port} {"LISTENING" if ok else "NOT LISTENING"} (port only)')
 
 
@@ -321,8 +339,11 @@ def main() -> int:
     ap.add_argument('command', choices=['init', 'run', 'status'])
     ap.add_argument('--root', type=Path, default=Path.home() / 'omega-node')
     ap.add_argument('--without-webdav', action='store_true')
+    ap.add_argument('--without-smb', action='store_true', help='Opt out of native SMB service')
+    ap.add_argument('--smb-bind', default='127.0.0.1')
+    ap.add_argument('--smb-port', type=int, default=1445)
     ap.add_argument('--sftp-bind', default='127.0.0.1')
-    ap.add_argument('--allow-lan', action='store_true', help='Explicitly permit SFTP on an exact private IP')
+    ap.add_argument('--allow-lan', action='store_true', help='Explicitly permit SFTP/SMB on an exact private IP')
     ap.add_argument('--model', type=Path)
     ap.add_argument('--mmproj',type=Path,help='Only when confirmed matching model lineage; dimensions alone are insufficient')
     ap.add_argument('--threads', type=int, default=4)
@@ -335,11 +356,12 @@ def main() -> int:
         elif args.command == 'run':
             return supervise(args.root, bind=args.sftp_bind, model=args.model,
                              threads=args.threads, context=args.context,
-                             without_webdav=args.without_webdav, mmproj=args.mmproj, allow_lan=args.allow_lan)
+                             without_webdav=args.without_webdav, mmproj=args.mmproj, allow_lan=args.allow_lan,
+                             with_smb=not args.without_smb, smb_bind=args.smb_bind, smb_port=args.smb_port)
         else:
-            status()
+            status(sftp_bind=args.sftp_bind, smb_bind=args.smb_bind, smb_port=args.smb_port)
         return 0
-    except (ValueError, RuntimeError, subprocess.CalledProcessError, OSError) as exc:
+    except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
         LOGGER.error('%s', exc)
         return 1
 

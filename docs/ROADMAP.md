@@ -1,3 +1,11 @@
+# MOBILE-SMB-02 — unified mobile supervisor (2026-12-01)
+
+- **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** existing `omega_node.py run` starts managed native SMB before SFTP/WebDAV and optional admitted GGUF. The SMB context is yielded only after mandatory wire probe; failed probe prevents peer launch; SMB exit stops the node; SIGINT/SIGTERM clean up the managed group and peer processes. Interactive credentials; no silent automatic restart after SMB failure. Existing separate share directories retained. `--without-smb` provides explicit compatibility opt-out. Installer includes Samba and optional `--start`; status includes SMB port and exact bind.
+- **Evidence:** base `7a490d79b9ea6563b8b95958fe1ea3b1d7fc2702`; reconstructed three original files with matching Git blob SHA. Python 3.13.5, isolated source subset, new tests RED 5+7 errors on absent integration API; GREEN 12/12, 0 failures/errors/skips; real Python child processes in supervisor tests, mocked Samba/client and resource arbiter. `python -m unittest discover -s tests -v`, `python -m compileall -q termux tests`, `bash -n termux/install-termux.sh` passed. Source SHA-256: omega_node `ccdda01c1eb77c9393a1d6bfc39ed6aadbc3a03bd49cf9e896409ece5644ea18`; mobile_smb `76e782f8ea52da3d6b52bdb27a982566bb112048f4b4bee258674d0480aa2d17`; installer `6e4cf4ee5f93d8eefdc0805dcdd7e6c1a8844e83f5102b8e5082ab8c1b85891f`. Tests `d8b6f5274a77b4419136caf72a60a527211a27419a8c57013c664b53172d372d`, `6cc240a8216cfeb6b2ee698828c53806a27a95a444ff92a99fb8ce2ab144459d`.
+- **GATE-05/09 OPEN:** full repo checkout unavailable (DNS failure; archive retrieval failed); full regression NOT_RUN. Actual Android Samba/Rclone and LLM coexistence NOT_RUN. FTPS and cloud/distributed services remain separate; no production claim.
+
+---
+
 # MOBILE-SMB-01 — native Android SMB startup (2026-11-30)
 
 - **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** native Termux Samba foreground launcher, unprivileged port 1445, explicit private network opt-in, authenticated SMB2/3 shares and read-only existing model directory; mandatory on-device client probes and fail-closed startup. Existing VPS path unchanged. Single Termux identity, no tenant isolation or combined supervisor integration.
