@@ -1,3 +1,11 @@
+# MOBILE-FTPS — opt-in supervised explicit FTPS (2026-12-01)
+
+- **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** loopback-only FTPS 2121, TLS >=1.2 required on control and data, passive mode, private stable certificate, no password in argv or persistent password file, existing SFTP/WebDAV data root. Supervisor checks control/passive port conflicts, stops all peers when FTPS exits, and qualifies through a local client probe before starting other peers. Installer opt-in pins pyftpdlib/PyOpenSSL artifacts; native dependencies from Termux; no default profile change.
+- **Evidence:** base `070f00a84167fca89c71045c83d5d75acced13f2`; Python 3.13.5, OpenSSL 3.5.5. RED missing module and 2 integration errors (missing with_ftps parameter). GREEN 35/35 local focused tests, actual RSA certificate generation and SSLContext key-pair loading; mocked FTP engine/client and real Python peer processes. `python -m unittest discover -s tests -v`, `python -m compileall -q termux tests`, `bash -n termux/install-termux.sh` succeeded in isolated mobile subset. Source SHA256 `ffebaacf598df746a59d89b4b66a29ebad5f5a6bfa249b5b6f5802157d964093`; supervisor `8f93bfc8eda22ad0d4d370c76ea2dbe5828a1c46a29eaf5f789c461278ffc61a`; installer `4dc18f93e80970cfaf77b23deda104808e3eefb3439ff8380301d62136c22077`; tests `62c3c7afae529912a750795a222432049eda99d9c0db67e0b71c6b9976e2b392`, `34f312be9020a25e24aa55858c76b88d3c3ca75ecfb39d14e6ec169965dff2be`.
+- **GATE-05/09 OPEN:** pyftpdlib unavailable in local runner; package installation and actual FTPS wire E2E NOT_RUN. Full repository clone/archives and physical device unavailable. Cloud providers and distributed services require existing operator configuration and real qualification. No production certification.
+
+---
+
 # MOBILE-READY — startup and transport readiness (2026-12-01)
 
 - **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** preflight rejects occupied service ports before SMB or peers start; SFTP requires SSH-2.0 identification; WebDAV requires an unauthenticated PROPFIND to return 401 with Basic challenge. Bounded retries on connection errors, child liveness checks, cancellation and shared cleanup on failed readiness. Peer restart also checks transport. This does not certify authenticated transfer or LLM readiness. Port preflight cannot eliminate a later bind race.

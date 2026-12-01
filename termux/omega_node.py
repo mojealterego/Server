@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 
-PORTS = {"sftp": 2022, "webdav": 8081, "llm": 8082, "smb": 1445}
+PORTS = {"sftp": 2022, "webdav": 8081, "llm": 8082, "smb": 1445, "ftps": 2121}
 LOGGER = logging.getLogger("omega")
 
 
@@ -256,7 +256,8 @@ def wait_transport(name: str, process: subprocess.Popen, endpoint: tuple[str, in
 
 def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
               context: int, without_webdav: bool, mmproj: Path | None = None, allow_lan: bool = False,
-              with_smb: bool = False, smb_bind: str = "127.0.0.1", smb_port: int = 1445) -> int:
+              with_smb: bool = False, smb_bind: str = "127.0.0.1", smb_port: int = 1445,
+              with_ftps: bool = False) -> int:
     import fcntl
     from contextlib import ExitStack
     from resource_arbiter import OmegaResourceArbiter, AndroidProbe, Job
@@ -268,6 +269,10 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
         smb_bind = validate_smb_bind(smb_bind, smb_port, allow_lan)
         if smb_port in (PORTS['sftp'], PORTS['webdav'], PORTS['llm']):
             raise ValueError('SMB port conflicts with a reserved service port')
+    if with_ftps:
+        from mobile_ftps import managed as manage_ftps, PORT as ftps_port, PASSIVE as ftps_passive
+        if with_smb and (smb_port == ftps_port or smb_port in ftps_passive):
+            raise ValueError('SMB port conflicts with FTPS')
     if bind != '127.0.0.1':
         LOGGER.warning('SFTP exposed on %s:2022: restrict to private LAN or VPN firewall!', bind)
     if not paths['data'].is_dir() or not valid_authorized_keys(paths['auth']) or not paths['hostkey'].is_file():
@@ -312,6 +317,9 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
             preflight['llm'] = ('127.0.0.1', PORTS['llm'])
         if with_smb:
             preflight['smb'] = (smb_bind, smb_port)
+        if with_ftps:
+            preflight['ftps'] = ('127.0.0.1', ftps_port)
+            preflight.update({f'ftps-data-{port}': ('127.0.0.1', port) for port in ftps_passive})
         ensure_ports_free(preflight)
         children: dict[str, subprocess.Popen] = {}
         logs = {}
@@ -330,6 +338,9 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
             resources.callback(signal.signal, s, handler)
         try:
             smb_process = resources.enter_context(manage_smb(smb_bind, smb_port, allow_lan)) if with_smb else None
+            if stopped:
+                return 0
+            ftps_process = resources.enter_context(manage_ftps(root)) if with_ftps else None
             if stopped:
                 return 0
 
@@ -358,6 +369,8 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
                     break
                 if smb_process is not None and smb_process.poll() is not None:
                     raise RuntimeError('SMB exited; stopping node. Restart interactively to requalify.')
+                if ftps_process is not None and ftps_process.poll() is not None:
+                    raise RuntimeError('FTPS exited; stopping node. Restart interactively to requalify.')
                 if model is not None:
                     reading = arbiter.probe.sample().get('thermal_celsius')
                     if reading is not None and reading >= arbiter.high_c and not thermal_paused:
@@ -424,6 +437,7 @@ def main() -> int:
     ap.add_argument('--root', type=Path, default=Path.home() / 'omega-node')
     ap.add_argument('--without-webdav', action='store_true')
     ap.add_argument('--without-smb', action='store_true', help='Opt out of native SMB service')
+    ap.add_argument('--with-ftps', action='store_true', help='Enable loopback-only explicit FTPS')
     ap.add_argument('--smb-bind', default='127.0.0.1')
     ap.add_argument('--smb-port', type=int, default=1445)
     ap.add_argument('--sftp-bind', default='127.0.0.1')
@@ -441,11 +455,12 @@ def main() -> int:
             return supervise(args.root, bind=args.sftp_bind, model=args.model,
                              threads=args.threads, context=args.context,
                              without_webdav=args.without_webdav, mmproj=args.mmproj, allow_lan=args.allow_lan,
-                             with_smb=not args.without_smb, smb_bind=args.smb_bind, smb_port=args.smb_port)
+                             with_smb=not args.without_smb, smb_bind=args.smb_bind, smb_port=args.smb_port,
+                             with_ftps=args.with_ftps)
         else:
             status(sftp_bind=args.sftp_bind, smb_bind=args.smb_bind, smb_port=args.smb_port)
         return 0
-    except (ValueError, RuntimeError, subprocess.SubprocessError, OSError) as exc:
+    except (ValueError, RuntimeError, ImportError, subprocess.SubprocessError, OSError) as exc:
         LOGGER.error('%s', exc)
         return 1
 

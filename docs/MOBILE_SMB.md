@@ -1,3 +1,17 @@
+# Mobile FTPS (explicit opt-in)
+
+To install the optional loopback FTPS adapter and start the unified stack, run:
+
+    bash termux/install-termux.sh --start --with-ftps
+
+Later: `python termux/omega_node.py run --with-ftps`.
+
+FTPS uses 127.0.0.1:2121, passive ports 50000–50007, account omega-ftps, an interactive separate password, TLS >=1.2 and required control/data encryption. It shares the existing SFTP/WebDAV data directory, not the SMB-specific shares or model directory. Use explicit FTPS, passive mode, and trust only the generated certificate at ~/omega-node/ftps-tls/cert.pem (or the configured root). The private key must never be copied to clients. A certificate expires after 365 days; planned offline rotation is required. All local services share one Android UID; this is not multi-tenant isolation.
+
+The adapter uses pyftpdlib and PyOpenSSL pinned to PyPI artifact hashes; native cryptography comes from Termux. If setuptools is missing it is installed with a pinned wheel hash. Package installation and live TLS transfer have not run on the target device. The launcher refuses readiness if the local FTPS probe fails. No plaintext FTP or public exposure. The existing base profile is unchanged when --with-ftps is absent.
+
+References: https://pyftpdlib.readthedocs.io/en/latest/tutorial.html , https://pypi.org/project/pyftpdlib/ , https://pypi.org/project/pyOpenSSL/ .
+
 # Integrated mobile startup
 
 As of MOBILE-SMB-02, use the existing supervisor instead of launching Samba separately:

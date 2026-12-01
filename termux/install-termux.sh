@@ -11,6 +11,21 @@ elif (( $# > 0 )); then
 fi
 pkg update
 pkg install -y python rclone openssh apache2 coreutils findutils util-linux git cmake ninja clang samba
+for arg in "$@"; do
+  if [[ "$arg" == '--with-ftps' ]]; then
+    pkg install -y python-pip python-cryptography openssl
+    if ! python -c 'import setuptools' >/dev/null 2>&1; then
+      python -m pip install --no-deps --require-hashes -r <(printf '%s\n' 'setuptools==84.2.1 --hash=sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc')
+    fi
+    python -m pip install --no-build-isolation --no-deps --require-hashes -r <(cat <<'FTPS_REQUIREMENTS'
+pyftpdlib==2.2.0 --hash=sha256:4ba0642078792df63dd3b2e9c8f838f2a3ecf428c7518d5921c0530d53512acf
+pyOpenSSL==26.4.0 --hash=sha256:f0eb0cb2d581d3ad2b9c489468485e7f2ab6727d08401bcf9d824c3caddf3c1c
+FTPS_REQUIREMENTS
+)
+    python -c 'from pyftpdlib.handlers import TLS_FTPHandler; from OpenSSL import SSL; assert hasattr(SSL.Context,"set_min_proto_version")'
+    break
+  fi
+done
 if [[ ! -d "$HOME/storage/shared" ]]; then
   termux-setup-storage
   echo 'Grant Android storage permission; re-run if not immediately available.'

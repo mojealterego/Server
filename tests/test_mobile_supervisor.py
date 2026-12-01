@@ -119,4 +119,37 @@ class SupervisorSmbTests(unittest.TestCase):
         self.assertIn('smb:2445 LISTENING',out.getvalue())
         self.assertIn(('127.0.0.2',2445), [c.args[0] for c in sock.return_value.__enter__.return_value.connect_ex.call_args_list])
 
+class SupervisorFTPSIntegrationTests(unittest.TestCase):
+    setUp = SupervisorSmbTests.setUp
+    reap = SupervisorSmbTests.reap
+    supervise = SupervisorSmbTests.supervise
+    def test_ftps_service_exit_closes_smb_and_peers(self):
+        from termux import mobile_ftps
+        lifecycle=[]
+        @contextlib.contextmanager
+        def smb(*args):
+            proc=MagicMock(); proc.poll.return_value=None
+            try: yield proc
+            finally: lifecycle.append('smb-stop')
+        @contextlib.contextmanager
+        def ftps(*args):
+            proc=MagicMock(); proc.poll.return_value=1
+            try: yield proc
+            finally: lifecycle.append('ftps-stop')
+        with patch.dict(sys.modules, {'mobile_ftps':mobile_ftps}), patch.object(mobile_smb,'managed',smb), patch.object(mobile_ftps,'managed',ftps):
+            with self.assertRaisesRegex(RuntimeError,'FTPS'): self.supervise(with_smb=True,with_ftps=True)
+        self.assertEqual(lifecycle,['ftps-stop','smb-stop'])
+        self.assertEqual(len(self.children),2)
+        self.assertTrue(all(c.poll() is not None for c in self.children))
+
+    def test_ftps_start_failure_prevents_peer_launch(self):
+        from termux import mobile_ftps
+        @contextlib.contextmanager
+        def service(*args):
+            raise RuntimeError('FTPS probe failed')
+            yield
+        with patch.dict(sys.modules, {'mobile_ftps':mobile_ftps}), patch.object(mobile_ftps,'managed',service):
+            with self.assertRaisesRegex(RuntimeError,'probe failed'): self.supervise(with_ftps=True)
+        self.assertEqual(self.children,[])
+
 if __name__ == '__main__': unittest.main()
