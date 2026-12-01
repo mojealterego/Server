@@ -1,3 +1,29 @@
+## Extended mobile storage regression — 2026-12-01
+
+- Tested code commit: `ed10dac3e4db4bdee332f42e5a9c8c345122cecc`. Reconstructed four implementation modules and eight test files from exact Git blobs. Checked all 12 blob SHAs against the published tree; no edits to the tests for this run.
+- Linux x86_64, Python 3.13.5, OpenSSL 3.5.5. Command `python -m unittest discover -s tests -v` in the isolated mobile storage subset: 69 executed, 0 failures, 0 errors, 0 skips, exit 0, 6.097 seconds. `python -m compileall -q termux tests`: exit 0. Real local HTTP/TCP fixture servers, real file operations, generated TLS certificate, and real Python peer subprocesses. Samba, OpenSSH, Rclone, actual pyftpdlib engine and Android were not executed.
+- Log SHA-256: `f9d7d9bec52ed186da1433ce2025391757f03fddcde69264eda713af756a331a`.
+- Exact Git blobs:
+
+| File | Blob SHA |
+| --- | --- |
+| termux/mobile_ftps.py | 4f3441119e90d6ff904211bbec4ce059a82ca53a |
+| termux/mobile_qualify.py | f0d3e9d4009cd50964bd873e98e0a5e64c51d5f6 |
+| termux/mobile_smb.py | 11c017852ebc5be1ed9f16e3d4f969a909a44a05 |
+| termux/omega_node.py | c70261d662033966b7a72f5af2372ae6ab497a2e |
+| tests/test_mobile_ftps.py | a31699635de4ea06d7b05ceb425bf5eae3e8b2af |
+| tests/test_mobile_qualify.py | d63e42db1dc65de5da96a777cfdc846e38c733dd |
+| tests/test_mobile_readiness.py | 2ac52c0475a3dccee485e6af3bde74dc084e1460 |
+| tests/test_mobile_shared_data.py | 3827f2e1e191573fcc2934172af0d645108da6bf |
+| tests/test_mobile_shared_supervisor.py | cfa41e2a35f9b050d61de5279798e5d679ec87a8 |
+| tests/test_mobile_smb.py | a6efe5d426a68044122c2c1ff0d9239e1ce93472 |
+| tests/test_mobile_stack.py | aeb4e881f832a013463e59d1c812327a567419ff |
+| tests/test_mobile_supervisor.py | 99b27ffce6f8012a42dc3fc3879d8a359a204d02 |
+
+GATE-04: PASS for this isolated mobile storage regression only. Full repository regression, model/device tests, physical Android execution, cloud transfers and HA: NOT_RUN in this session. No release certification.
+
+---
+
 # MOBILE-SHARED-DATA — common encrypted SMB3 data namespace (2026-12-01)
 
 - IMPLEMENTED / TESTED_LOCAL_FOCUSED: opt-in --share-data adds omega-data to the existing supervised SMB process, mapping the exact SFTP/WebDAV/FTPS data directory without migration. Requires an existing owner-private root and data directory, rejects symlinks and overlap with Samba state/model storage, preserves the existing three shares. Mandatory shared SMB3 readback checks actual local bytes and cleanup; SMB2 denial required. No cross-protocol concurrency or multi-tenant guarantee.
