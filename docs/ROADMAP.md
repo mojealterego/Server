@@ -1,3 +1,11 @@
+# MOBILE-QUALIFY — authenticated startup acceptance (2026-12-01)
+
+- IMPLEMENTED / TESTED_LOCAL_FOCUSED: opt-in --qualify requires authenticated SFTP and WebDAV readback and cleanup before optional LLM launch. SFTP uses OpenSSH batch mode with pinned derived Ed25519 host key and private client key; disables password fallback and user SSH configuration. WebDAV uses direct loopback HTTP, interactive credential, bounded readback and cleanup after ambiguous upload acknowledgment. Supervisor tears down services if a probe fails.
+- Evidence: base 18def64e7cad95d373d37bdb28fc5fab926b7c8e; Python 3.13.5; RED missing module and integration API; GREEN 45/45 focused local tests, real HTTP fixture transfers including wrong credentials, corruption, lost upload acknowledgment and cleanup; controlled OpenSSH adapter, real child-process cleanup. Commands: `python -m unittest discover -s tests -v`, `python -m compileall -q termux tests`, `bash -n termux/install-termux.sh` succeeded in isolated mobile subset. Source SHA256: mobile_qualify 0123c8095cafba5f1a23e642673105b794b69c988b33a95240c1078c79e89aca; omega_node 11c858ec5e3ba2f90bd65eaf344aa53a28284d4972b50d499ce4745f45c02434; tests b99ed97796bef59b975417e520235abc797c38a16860d3429fd8b2f723205d88, 591402bc7495653bbdd3e9a1c25eb3b9c168265252bac98a29dd964fd5c5c1a4.
+- GATE-05/09 OPEN: actual S24/Termux/OpenSSH/Rclone/Samba/FTPS wire E2E and full repository regression NOT_RUN. Cloud and physical HA qualification remain open. No production certification.
+
+---
+
 # MOBILE-FTPS — opt-in supervised explicit FTPS (2026-12-01)
 
 - **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** loopback-only FTPS 2121, TLS >=1.2 required on control and data, passive mode, private stable certificate, no password in argv or persistent password file, existing SFTP/WebDAV data root. Supervisor checks control/passive port conflicts, stops all peers when FTPS exits, and qualifies through a local client probe before starting other peers. Installer opt-in pins pyftpdlib/PyOpenSSL artifacts; native dependencies from Termux; no default profile change.

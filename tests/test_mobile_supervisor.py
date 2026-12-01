@@ -152,4 +152,22 @@ class SupervisorFTPSIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'probe failed'): self.supervise(with_ftps=True)
         self.assertEqual(self.children,[])
 
+class SupervisorQualificationTests(unittest.TestCase):
+    setUp = SupervisorSmbTests.setUp
+    reap = SupervisorSmbTests.reap
+    supervise = SupervisorSmbTests.supervise
+
+    def test_auth_failure_stops_started_peers(self):
+        from termux import mobile_qualify
+        with patch.dict(sys.modules, {'mobile_qualify':mobile_qualify}), patch.object(mobile_qualify,'qualify',side_effect=RuntimeError('auth failure')):
+            with self.assertRaisesRegex(RuntimeError,'auth failure'):
+                self.supervise(with_qualification=True)
+        self.assertEqual(len(self.children),2)
+        self.assertTrue(all(c.poll() is not None for c in self.children))
+
+    def test_cli_enables_qualification(self):
+        with patch.object(sys,'argv',['omega_node','run','--qualify']), patch.object(node,'supervise',return_value=0) as call:
+            self.assertEqual(node.main(),0)
+        self.assertTrue(call.call_args.kwargs['with_qualification'])
+
 if __name__ == '__main__': unittest.main()

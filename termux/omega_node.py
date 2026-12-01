@@ -257,7 +257,7 @@ def wait_transport(name: str, process: subprocess.Popen, endpoint: tuple[str, in
 def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
               context: int, without_webdav: bool, mmproj: Path | None = None, allow_lan: bool = False,
               with_smb: bool = False, smb_bind: str = "127.0.0.1", smb_port: int = 1445,
-              with_ftps: bool = False) -> int:
+              with_ftps: bool = False, with_qualification: bool = False) -> int:
     import fcntl
     from contextlib import ExitStack
     from resource_arbiter import OmegaResourceArbiter, AndroidProbe, Job
@@ -360,7 +360,14 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
             for name in specs:
                 if stopped:
                     return 0
-                launch(name)
+                if name != 'llm':
+                    launch(name)
+            if with_qualification and not stopped:
+                from mobile_qualify import qualify
+                qualify(root, bind, without_webdav)
+                LOGGER.info('Authenticated SFTP/WebDAV startup qualification completed')
+            if 'llm' in specs and not stopped:
+                launch('llm')
             if not stopped:
                 LOGGER.info('Storage startup checks passed; optional LLM readiness not certified')
             while not stopped:
@@ -438,6 +445,7 @@ def main() -> int:
     ap.add_argument('--without-webdav', action='store_true')
     ap.add_argument('--without-smb', action='store_true', help='Opt out of native SMB service')
     ap.add_argument('--with-ftps', action='store_true', help='Enable loopback-only explicit FTPS')
+    ap.add_argument('--qualify', action='store_true', help='Require authenticated SFTP/WebDAV file transfer at startup')
     ap.add_argument('--smb-bind', default='127.0.0.1')
     ap.add_argument('--smb-port', type=int, default=1445)
     ap.add_argument('--sftp-bind', default='127.0.0.1')
@@ -456,7 +464,7 @@ def main() -> int:
                              threads=args.threads, context=args.context,
                              without_webdav=args.without_webdav, mmproj=args.mmproj, allow_lan=args.allow_lan,
                              with_smb=not args.without_smb, smb_bind=args.smb_bind, smb_port=args.smb_port,
-                             with_ftps=args.with_ftps)
+                             with_ftps=args.with_ftps, with_qualification=args.qualify)
         else:
             status(sftp_bind=args.sftp_bind, smb_bind=args.smb_bind, smb_port=args.smb_port)
         return 0
