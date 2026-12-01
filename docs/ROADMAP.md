@@ -1,3 +1,11 @@
+# MOBILE-READY — startup and transport readiness (2026-12-01)
+
+- **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** preflight rejects occupied service ports before SMB or peers start; SFTP requires SSH-2.0 identification; WebDAV requires an unauthenticated PROPFIND to return 401 with Basic challenge. Bounded retries on connection errors, child liveness checks, cancellation and shared cleanup on failed readiness. Peer restart also checks transport. This does not certify authenticated transfer or LLM readiness. Port preflight cannot eliminate a later bind race.
+- **Evidence:** base `ca3a229f047eca350ca7341ee570c2b46306a4e0`; five prior source/test blobs matched base Git SHA. Python 3.13.5. RED `python -m unittest discover -s tests -p test_mobile_readiness.py -v`: 10 errors (missing APIs); GREEN `python -m unittest discover -s tests -v`: 23/23, 0 failures/errors/skips, isolated mobile source/test subset. Real local TCP fixture listeners and real Python peer processes; Samba and Rclone protocol implementations not executed. `python -m compileall -q termux tests` and `bash -n termux/install-termux.sh` succeeded. Source SHA-256 `39946ff59aa738eb07279dd15581dd26061ecc806d25f37e35e5d8ade410917b`; new tests `d2cf94a80d437f77038e8975a2e10fbb4f328595e2f5cf6210273058a5c701f7`; supervisor tests `8c38d590cd74a6e36e9ace8029e4daf3f72681ab89e09bf49a4a5498d029d29c`.
+- **GATE-05/09 OPEN:** full repository suite unavailable: direct clone DNS failure, archive inaccessible. Android physical device and FTPS/cloud integration remain unverified. No deployment claim.
+
+---
+
 # MOBILE-SMB-02 — unified mobile supervisor (2026-12-01)
 
 - **IMPLEMENTED / TESTED_LOCAL_FOCUSED:** existing `omega_node.py run` starts managed native SMB before SFTP/WebDAV and optional admitted GGUF. The SMB context is yielded only after mandatory wire probe; failed probe prevents peer launch; SMB exit stops the node; SIGINT/SIGTERM clean up the managed group and peer processes. Interactive credentials; no silent automatic restart after SMB failure. Existing separate share directories retained. `--without-smb` provides explicit compatibility opt-out. Installer includes Samba and optional `--start`; status includes SMB port and exact bind.

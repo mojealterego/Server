@@ -24,6 +24,8 @@ class SupervisorSmbTests(unittest.TestCase):
         self.addCleanup(patch.stopall)
         patch.dict(sys.modules, {'resource_arbiter':module, 'mobile_smb':mobile_smb}).start()
         patch.object(node.shutil,'which',return_value='/usr/bin/rclone').start()
+        patch.object(node,'ensure_ports_free').start()
+        patch.object(node,'wait_transport',return_value=True).start()
         command = [sys.executable,'-c','import time; time.sleep(60)']
         patch.object(node,'sftp_command',return_value=command).start()
         patch.object(node,'webdav_command',return_value=command).start()
@@ -84,6 +86,21 @@ class SupervisorSmbTests(unittest.TestCase):
             self.assertEqual(self.supervise(with_smb=False),0)
             service.assert_not_called()
         self.assertEqual(len(self.children),2)
+
+    def test_peer_readiness_failure_cleans_samba_and_children(self):
+        lifecycle = []
+        @contextlib.contextmanager
+        def service(*args):
+            try:
+                yield MagicMock()
+            finally:
+                lifecycle.append('stop')
+        with patch.object(mobile_smb, 'managed', service), patch.object(node, 'wait_transport', side_effect=RuntimeError('readiness failure')):
+            with self.assertRaisesRegex(RuntimeError, 'readiness failure'):
+                self.supervise(with_smb=True)
+        self.assertEqual(lifecycle, ['stop'])
+        self.assertEqual(len(self.children), 1)
+        self.assertIsNotNone(self.children[0].poll())
 
     def test_rejects_port_collision(self):
         with self.assertRaisesRegex(ValueError,'port'): self.supervise(with_smb=True,smb_port=2022)

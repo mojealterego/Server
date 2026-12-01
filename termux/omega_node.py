@@ -185,6 +185,75 @@ def rotate_once(path: Path) -> None:
         path.replace(path.with_suffix(path.suffix + '.1'))
 
 
+def ensure_ports_free(endpoints: dict[str, tuple[str, int]]) -> None:
+    """Reject pre-existing listeners before any managed service is started."""
+    from contextlib import ExitStack
+    with ExitStack() as stack:
+        for name, endpoint in endpoints.items():
+            sock = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+            try:
+                sock.bind(endpoint)
+            except OSError as exc:
+                raise RuntimeError(f'{name} address unavailable or port occupied: {endpoint}') from exc
+
+
+def check_transport(name: str, address: str, port: int) -> None:
+    """Check protocol identity, not merely TCP. No authentication success claim."""
+    if name == 'sftp':
+        deadline = time.monotonic() + 1.0
+        with socket.create_connection((address, port), timeout=1.0) as sock:
+            banner = bytearray()
+            while len(banner) < 255 and b'\n' not in banner:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError('SSH identification timed out')
+                sock.settimeout(remaining)
+                chunk = sock.recv(255 - len(banner))
+                if not chunk:
+                    break
+                banner.extend(chunk)
+            first = bytes(banner).split(b'\n', 1)[0].rstrip(b'\r')
+            if b'\n' not in banner or not first.startswith(b'SSH-2.0-') or len(first) <= 8:
+                raise RuntimeError('SFTP endpoint did not return an SSH-2.0 identification')
+    elif name == 'webdav':
+        from http.client import HTTPConnection, HTTPException
+        connection = HTTPConnection(address, port, timeout=1.0)
+        try:
+            connection.request('PROPFIND', '/', headers={'Depth': '0', 'Connection': 'close'})
+            response = connection.getresponse()
+            challenge = response.getheader('WWW-Authenticate', '').strip().lower()
+            if response.status != 401 or not challenge.startswith('basic '):
+                raise RuntimeError('WebDAV did not require Basic authentication')
+        except HTTPException as exc:
+            raise RuntimeError('WebDAV endpoint returned an invalid HTTP response') from exc
+        finally:
+            connection.close()
+    else:
+        raise ValueError(f'Unsupported transport probe: {name}')
+
+
+def wait_transport(name: str, process: subprocess.Popen, endpoint: tuple[str, int],
+                   cancelled, *, timeout: float = 20.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while not cancelled():
+        if process.poll() is not None:
+            raise RuntimeError(f'{name} exited before transport readiness')
+        try:
+            check_transport(name, *endpoint)
+        except OSError:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError(f'{name} transport readiness timed out') from None
+            time.sleep(min(0.25, remaining))
+            continue
+        if cancelled():
+            return False
+        if process.poll() is not None:
+            raise RuntimeError(f'{name} exited during transport readiness')
+        return True
+    return False
+
+
 def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
               context: int, without_webdav: bool, mmproj: Path | None = None, allow_lan: bool = False,
               with_smb: bool = False, smb_bind: str = "127.0.0.1", smb_port: int = 1445) -> int:
@@ -235,6 +304,15 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise RuntimeError('An OMEGA node is already active') from exc
+        endpoints = {'sftp': (bind, PORTS['sftp'])}
+        if not without_webdav:
+            endpoints['webdav'] = ('127.0.0.1', PORTS['webdav'])
+        preflight = dict(endpoints)
+        if model is not None:
+            preflight['llm'] = ('127.0.0.1', PORTS['llm'])
+        if with_smb:
+            preflight['smb'] = (smb_bind, smb_port)
+        ensure_ports_free(preflight)
         children: dict[str, subprocess.Popen] = {}
         logs = {}
         budgets = {name: RestartBudget() for name in specs}
@@ -265,9 +343,15 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
                 children[name] = subprocess.Popen(specs[name], stdout=log, stderr=subprocess.STDOUT,
                                                    stdin=subprocess.DEVNULL, start_new_session=True)
                 LOGGER.info('Started %s pid=%d', name, children[name].pid)
+                if name in endpoints and wait_transport(name, children[name], endpoints[name], lambda: stopped):
+                    LOGGER.info('%s transport ready (authenticated file transfer not tested)', name)
 
             for name in specs:
+                if stopped:
+                    return 0
                 launch(name)
+            if not stopped:
+                LOGGER.info('Storage startup checks passed; optional LLM readiness not certified')
             while not stopped:
                 time.sleep(1)
                 if stopped:
