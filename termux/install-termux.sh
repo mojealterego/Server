@@ -41,9 +41,11 @@ command -v ssh-keygen >/dev/null
 command -v rclone >/dev/null
 command -v htpasswd >/dev/null
 for binary in smbd smbclient smbpasswd testparm; do command -v "$binary" >/dev/null; done
-python "$(dirname "$0")/omega_node.py" init
+if (( ! START )); then
+  python "$(dirname "$0")/omega_node.py" init
+fi
 python "$(dirname "$0")/model_inventory.py" --dir "$MODEL_DIR" --json-out "$HOME/.omega-x/models.json" || true
 if (( START )); then
-  exec python "$(dirname "$0")/omega_node.py" run "$@"
+  exec python "$(dirname "$0")/omega_node.py" init-run "$@"
 fi
 printf '\nOMEGA Termux installed. Start: python termux/omega_node.py run\n'

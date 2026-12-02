@@ -1,3 +1,12 @@
+# MOBILE-INSTALL-PROFILE — correct installer initialization (2026-12-02)
+
+- Fixed install-termux.sh --start to initialize and run using the same parsed options via omega_node.py init-run. Previously --root and --without-webdav were ignored during initialization, causing a second unrelated state root or unnecessary credentials. Existing init and run commands retain their behavior. A failed initialization prevents startup.
+- Evidence: base 57a23be9e8bef664d3bb22d0ba6b08aab05b51d8; original omega_node.py, install-termux.sh, node_guard.py and mobile_backup.py matched Git SHA. RED: 2 argparse errors (missing init-run); subsequent real Bash fixture reproduced wrong forwarding (1 failure). GREEN: 39/39, zero errors/failures/skips, 6.806 s, Python 3.13.5 Linux x86_64. Command python -m unittest discover -s tests -v in isolated mobile guard/backup/installer subset; bash -n termux/install-termux.sh and python -m compileall -q termux tests passed. Bash executed with only Android environment guard substituted and package/client binaries mocked; not a native Termux install.
+- Tested blobs: omega_node.py 4b857ff200db3129f926c5df63fc0ed80f6a65ea; install-termux.sh ee30790014f08b251bbce6a0596ad721a8612d86; test_mobile_install_start.py 3b6a7a0c854372e7e16710223b77af6fb9de77e8. Log SHA256 c504f292cc584fb0ca4fbfb8d0000e1ce77984d34d8e57cac031a1f31de7ad16.
+- Full regression remains NOT_RUN (fresh git ls-remote exit 128, DNS failure). Actual Android SMB/Rclone/FTPS, cloud, HA and cross-protocol write synchronization remain open. No production certification.
+
+---
+
 # MOBILE-CRASH-GUARD — fail-closed supervisor/backup recovery (2026-12-02)
 
 - IMPLEMENTED / TESTED_LOCAL_FOCUSED: safe exclusive node lock (reject symlink, hardlink, unsafe owner/mode and changed inode); durable owner-private .node-active marker created and fsynced before launching managed services. The supervisor closes peer processes and managed SMB/FTPS resources before explicitly marking clean. Controlled failure after successful resource acquisition and cleanup permits restart. Abrupt termination, uncertain managed startup failure or cleanup failure retains the marker. Mobile backup checks it under the same .node.lock before executing the cloud script.

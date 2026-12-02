@@ -452,7 +452,7 @@ def status(*, sftp_bind: str = "127.0.0.1", smb_bind: str = "127.0.0.1", smb_por
 
 def main() -> int:
     ap = argparse.ArgumentParser(description='OMEGA Mobile Node')
-    ap.add_argument('command', choices=['init', 'run', 'status'])
+    ap.add_argument('command', choices=['init', 'run', 'status', 'init-run'])
     ap.add_argument('--root', type=Path, default=Path.home() / 'omega-node')
     ap.add_argument('--without-webdav', action='store_true')
     ap.add_argument('--without-smb', action='store_true', help='Opt out of native SMB service')
@@ -470,9 +470,11 @@ def main() -> int:
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     try:
-        if args.command == 'init':
+        if args.command in ('init', 'init-run'):
             initialize(args.root, without_webdav=args.without_webdav)
-        elif args.command == 'run':
+            if args.command == 'init':
+                return 0
+        if args.command in ('run', 'init-run'):
             return supervise(args.root, bind=args.sftp_bind, model=args.model,
                              threads=args.threads, context=args.context,
                              without_webdav=args.without_webdav, mmproj=args.mmproj, allow_lan=args.allow_lan,
