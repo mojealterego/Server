@@ -1,3 +1,13 @@
+# MOBILE-BACKUP — guarded offline cloud snapshots (2026-12-02)
+
+- IMPLEMENTED / TESTED_LOCAL_FOCUSED: `python termux/mobile_backup.py crypt1:backup crypt2:backup` invokes existing cloud/backup.sh for the exact private node data directory. Use actual configured distinct rclone crypt aliases and paths. Stop the supervisor first; the adapter acquires its .node.lock nonblocking, returns 75 if busy, refuses unsafe lock and root/data paths, and retains the locked descriptor across the child process (above the existing shell's reserved fd 9). No files migrated, no provider activated. This is offline coordinated backup, not live snapshot isolation. Direct generic backup.sh and unmanaged writers are not protected by this node lock.
+- Fixed backup.sh leaf-source symlink rejection before canonicalization (including trailing slashes) and removed --one-way from downloaded remote checks to require matching file sets before commit marker upload. An existing snapshot with extra metadata may now fail closed; use a fresh snapshot ID. Remote authenticity still depends on restore verification and operator-controlled configuration. Distinct aliases do not prove independent providers.
+- Evidence: base b808db3a096e15783a247229939bd0b8772a72a8; original cloud/backup.sh, tests/test_backup.py and tools/snapshot_manifest.py matched Git SHA. RED missing new module, two failures in old backup contract, then one descriptor conflict failure. GREEN 15/15, 0 failures/errors/skips, 11.513 seconds, Python 3.13.5 Linux. Command `python -m unittest discover -s tests -v` in isolated backup subset. Actual flock, shell processes, file operations and snapshot manifest HMAC; controlled rclone boundary. `python -m compileall -q termux tests tools` and `bash -n cloud/backup.sh` exit 0. Log SHA256 182c341defba47bf7838a861ed6b396e0b4cb276a4e163e5c227fb4697d5ab22.
+- Tested blob SHA: cloud/backup.sh 7b49598f90cd2549d74dfb8021165bfe850c7aa5; tests/test_backup.py 08099c6d5d273057af7c35c12daacc4f7a838038; termux/mobile_backup.py ef1600b0c200576b9dd3ca4b67cb3dd905deb32c; tests/test_mobile_backup.py ff5da6d5bbb5f4420223db77fbf9a2b06b20e8ca. Unchanged manifest fa5e7c40c46d8caa083002cac9e61db3ed5f64c3.
+- GATE-05/09 OPEN: no real cloud transfer/restore, no physical S24 runtime, full repository regression unavailable (git DNS failure). Cross-protocol concurrent writes and HA remain unresolved. No release certification.
+
+---
+
 ## Extended mobile storage regression — 2026-12-01
 
 - Tested code commit: `ed10dac3e4db4bdee332f42e5a9c8c345122cecc`. Reconstructed four implementation modules and eight test files from exact Git blobs. Checked all 12 blob SHAs against the published tree; no edits to the tests for this run.

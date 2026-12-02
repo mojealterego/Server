@@ -6,9 +6,11 @@ if (( $# < 3 )); then
   echo 'Usage: backup.sh SOURCE crypt1:path crypt2:path [...]' >&2; exit 2
 fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SOURCE="$(realpath -- "$1")"; shift
+source_arg="$1"; shift
+while [[ "$source_arg" != / && "$source_arg" == */ ]]; do source_arg="${source_arg%/}"; done
+[[ ! -L "$source_arg" ]] || { echo 'Source symlink refused' >&2; exit 2; }
+SOURCE="$(realpath -- "$source_arg")"
 [[ -d "$SOURCE" ]] || { echo 'Source missing' >&2; exit 2; }
-[[ ! -L "$SOURCE" ]] || { echo 'Source symlink refused' >&2; exit 2; }
 if [[ -n "$(find "$SOURCE" \( -type l -o -type p -o -type s -o -type b -o -type c \) -print -quit)" ]]; then
   echo 'Source contains symlink or nonregular file; refusing backup' >&2; exit 2
 fi
@@ -49,7 +51,7 @@ for remote in "${remotes[@]}";do
        --retries 3 --low-level-retries 5 --stats 30s;then
     echo "[FAIL] remote copy $target" >&2;failed=1;continue
   fi
-  if ! rclone check "$SOURCE" "$target" --download --one-way;then
+  if ! rclone check "$SOURCE" "$target" --download;then
     echo "[FAIL] remote byte verification $target" >&2;failed=1;continue
   fi
   if ! python3 "$ROOT/tools/snapshot_manifest.py" verify-files "$SOURCE" "$work/SHA256SUMS";then

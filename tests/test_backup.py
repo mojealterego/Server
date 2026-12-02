@@ -60,4 +60,20 @@ class BackupContracts(unittest.TestCase):
         self.assertNotEqual(p.returncode,0)
         self.assertIn('Duplicate remote alias',p.stderr)
 
+    def test_remote_extra_files_cannot_be_ignored(self):
+        p=self.run_backup()
+        self.assertEqual(p.returncode,0,p.stderr)
+        checks=[x for x in self.log.read_text().splitlines() if x.startswith('check ')]
+        self.assertEqual(len(checks),2)
+        self.assertTrue(all('--download' in x and '--one-way' not in x for x in checks))
+
+    def test_source_symlink_rejected_before_cloud_operations(self):
+        alias=self.base/'alias'; alias.symlink_to(self.base/'models')
+        for path in (str(alias),str(alias)+'///'):
+            p=subprocess.run(['bash',str(ROOT/'cloud/backup.sh'),path,'r1:models','r2:models'],
+                             env=self.env,text=True,capture_output=True,timeout=20)
+            self.assertEqual(p.returncode,2,p.stderr)
+            self.assertIn('Source symlink refused',p.stderr)
+            self.assertFalse(self.log.exists())
+
 if __name__=='__main__':unittest.main()
