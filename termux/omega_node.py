@@ -16,6 +16,11 @@ import subprocess
 import sys
 import time
 
+if __package__:
+    from .node_guard import running as guard_running, locked as guard_locked
+else:
+    from node_guard import running as guard_running, locked as guard_locked
+
 PORTS = {"sftp": 2022, "webdav": 8081, "llm": 8082, "smb": 1445, "ftps": 2121}
 LOGGER = logging.getLogger("omega")
 
@@ -297,7 +302,7 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
         if not admitted:
             raise RuntimeError(f'LLM admission blocked: {reason}; inspect free RAM / temperature')
     paths['logs'].mkdir(mode=0o700, parents=True, exist_ok=True)
-    with paths['lock'].open('a+') as lock, ExitStack() as resources:
+    with guard_locked(root), ExitStack() as guard_stack, ExitStack() as resources:
         if model is not None:
             # Shared cross-process lock: cloud/backup.sh uses the same path.
             lock_dir = Path.home()/'.omega-x'
@@ -307,10 +312,6 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
                 fcntl.flock(heavy_lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
                 raise RuntimeError('Bulk backup is active; local LLM waits for idle I/O') from exc
-        try:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise RuntimeError('An OMEGA node is already active') from exc
         endpoints = {'sftp': (bind, PORTS['sftp'])}
         if not without_webdav:
             endpoints['webdav'] = ('127.0.0.1', PORTS['webdav'])
@@ -323,6 +324,7 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
             preflight['ftps'] = ('127.0.0.1', ftps_port)
             preflight.update({f'ftps-data-{port}': ('127.0.0.1', port) for port in ftps_passive})
         ensure_ports_free(preflight)
+        mark_clean = guard_stack.enter_context(guard_running(root))
         children: dict[str, subprocess.Popen] = {}
         logs = {}
         budgets = {name: RestartBudget() for name in specs}
@@ -338,12 +340,14 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
             signal.signal(s, signal_handler)
         for s, handler in old_handlers.items():
             resources.callback(signal.signal, s, handler)
+        resources_entered = False
         try:
             smb_options = {'node_root': root} if share_data else {}
             smb_process = resources.enter_context(manage_smb(smb_bind, smb_port, allow_lan, **smb_options)) if with_smb else None
             if stopped:
                 return 0
             ftps_process = resources.enter_context(manage_ftps(root)) if with_ftps else None
+            resources_entered = True
             if stopped:
                 return 0
 
@@ -429,6 +433,11 @@ def supervise(root: Path, *, bind: str, model: Path | None, threads: int,
             for log in logs.values():
                 if not log.closed:
                     log.close()
+            # Close SMB/FTPS and all other managed resources before marking clean.
+            # If any cleanup raises, preserve the durable marker.
+            resources.close()
+            if resources_entered:
+                mark_clean()
 
 
 def status(*, sftp_bind: str = "127.0.0.1", smb_bind: str = "127.0.0.1", smb_port: int = 1445) -> None:

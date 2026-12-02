@@ -12,6 +12,11 @@ import subprocess
 import sys
 from collections.abc import Sequence
 
+if __package__:
+    from .node_guard import ensure_quiescent
+else:
+    from node_guard import ensure_quiescent
+
 REMOTE = re.compile(r'[A-Za-z][A-Za-z0-9_-]*:[A-Za-z0-9_./-]+')
 BACKUP_SCRIPT = Path(__file__).resolve().parents[1] / 'cloud' / 'backup.sh'
 
@@ -62,6 +67,7 @@ def run(root: Path, remotes: Sequence[str], script: Path = BACKUP_SCRIPT) -> int
         current = (root / '.node.lock').lstat()
         if (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
             raise ValueError('Mobile node lock changed')
+        ensure_quiescent(root)
         # Inherit the locked descriptor so the backup stays protected even if
         # this parent dies while the backup shell is still running.
         result = subprocess.run(['bash', str(script), str(data), *remotes],
@@ -81,7 +87,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except BlockingIOError:
         print('Stop the mobile node before starting an offline backup.', file=sys.stderr)
         return 75
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         print('Mobile backup failed: ' + str(exc), file=sys.stderr)
         return 1
 
