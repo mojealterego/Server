@@ -182,7 +182,12 @@ def process_claim(
                 )
         except ReplicationError as exc:
             raise ReplicationWorkerError("REPLICA_UNAVAILABLE") from exc
-        except (ArtifactError, OSError, ValueError) as exc:
+        except (ArtifactError, OSError) as exc:
+            raise ReplicationWorkerError("SOURCE_MISSING") from exc
+        except ValueError as exc:
+            from .replication_mesh import ReplicationMeshError
+            if isinstance(exc, ReplicationMeshError):
+                raise ReplicationWorkerError("REPLICA_UNAVAILABLE") from exc
             raise ReplicationWorkerError("SOURCE_MISSING") from exc
 
         receipt_path = payload["receipt_path"]
