@@ -502,7 +502,16 @@ def _context(ca: Path, cert: Path, key: Path, *, server: bool) -> ssl.SSLContext
     ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.TLSv1_3
     ctx.verify_mode = ssl.CERT_REQUIRED
     ctx.load_verify_locations(cafile=str(ca))
-    ctx.load_cert_chain(str(cert), str(key), password="")
+    # Load the exact bytes that passed O_NOFOLLOW/mode/link checks. Reopening
+    # the operator path here would reintroduce a key-file TOCTOU window.
+    with tempfile.TemporaryDirectory(prefix="omega-replication-tls-key-") as directory:
+        staged_key = Path(directory) / "key.pem"
+        descriptor = os.open(staged_key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(key_data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        ctx.load_cert_chain(str(cert), str(staged_key), password="")
     if not server:
         ctx.check_hostname = True
         ctx.hostname_checks_common_name = False
