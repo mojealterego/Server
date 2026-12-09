@@ -83,14 +83,15 @@ class ReplicationGcCliTests(unittest.TestCase):
                     command,
                 ])
 
-    def test_gc_plan_needs_at_least_one_remote_and_signed_receipt(self):
-        with self.assertRaises(SystemExit):
-            replicactl.main([
-                "gc-plan",
-                "--receipt", str(self.receipts[0]),
-                "--public-key", self.public_key,
-                "--complete-retention-set",
-            ])
+    def test_gc_plan_needs_at_least_one_remote(self):
+        code, _, error = self.invoke([
+            "gc-plan",
+            "--receipt", str(self.receipts[0]),
+            "--public-key", self.public_key,
+            "--complete-retention-set",
+        ])
+        self.assertEqual(code, 1)
+        self.assertIn("explicit --remote", error)
 
 
 if __name__ == "__main__":
