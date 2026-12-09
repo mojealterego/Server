@@ -17,6 +17,7 @@ from atlas.replica_gateway import (
     ReplicaGateway,
     ReplicaGatewayError,
     ReplicaGatewayServer,
+    ReplicaGatewayError,
     create_server_context,
 )
 
@@ -128,8 +129,11 @@ class ReplicaGatewayTests(unittest.TestCase):
             },
             method="POST",
         )
-        with urlopen(request, context=self.client_context, timeout=5) as response:
-            return response.status, json.loads(response.read())
+        try:
+            with urlopen(request, context=self.client_context, timeout=5) as response:
+                return response.status, json.loads(response.read())
+        except HTTPError as response:
+            return response.code, json.loads(response.read())
 
     def remote_file(self, namespace, key):
         alias = "one" if namespace == "vaultA" else "two"
@@ -162,13 +166,12 @@ class ReplicaGatewayTests(unittest.TestCase):
         target = self.remote_file("vaultA",key)
         target.parent.mkdir(parents=True)
         target.write_bytes(b"tampered")
-        with self.assertRaises(HTTPError) as error:
-            self.request(
-                {"op":"put-if-absent","namespace":"vaultA","key":key,
-                 "data":base64.b64encode(b"payload").decode()},
-                path="/v1/replica/put-if-absent",
-            )
-        self.assertEqual(error.exception.code, 409)
+        status, conflict = self.request(
+            {"op":"put-if-absent","namespace":"vaultA","key":key,
+             "data":base64.b64encode(b"payload").decode()},
+            path="/v1/replica/put-if-absent",
+        )
+        self.assertEqual((status, conflict), (409, {"status":"CONFLICT"}))
         self.assertEqual(target.read_bytes(),b"tampered")
 
     def test_authorization_and_unknown_operations_fail_closed(self):
@@ -181,7 +184,10 @@ class ReplicaGatewayTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as error:
             urlopen(request,context=self.client_context,timeout=5)
         self.assertEqual(error.exception.code,401)
-        self.assertEqual(self.request({"op":"execute","namespace":"vaultA","key":"blocks/"+"0"*64})[1],{"status":"REJECTED"})
+        self.assertEqual(
+            self.request({"op":"execute","namespace":"vaultA","key":"blocks/"+"0"*64}),
+            (400,{"status":"REJECTED"}),
+        )
 
     def test_unsafe_keys_and_unknown_namespaces_are_rejected(self):
         for namespace,key in [
@@ -191,8 +197,8 @@ class ReplicaGatewayTests(unittest.TestCase):
             ("vaultA","manifests/"+"0"*64+".json/extra"),
         ]:
             self.assertEqual(
-                self.request({"op":"read","namespace":namespace,"key":key})[1],
-                {"status":"REJECTED"},
+                self.request({"op":"read","namespace":namespace,"key":key}),
+                (400,{"status":"REJECTED"}),
             )
 
     def test_duplicate_json_fields_are_rejected(self):
@@ -230,7 +236,7 @@ class ReplicaGatewayTests(unittest.TestCase):
             ReplicaGateway({"vaultA":"one:cas"},"short")
 
     def test_gateway_only_listens_on_explicit_ipv4(self):
-        with self.assertRaises(OSError):
+        with self.assertRaises(ReplicaGatewayError):
             ReplicaGatewayServer(("0.0.0.0",0),self.gateway)
 
 
