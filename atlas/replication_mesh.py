@@ -425,7 +425,9 @@ class ReplicationFenceAuthority:
                 return 409, {"status": "BUSY"}
             except FenceLost:
                 return 409, {"status": "FENCE_LOST"}
-            except (ReplicationMeshError, ReplicationError, ValueError, TypeError, KeyError, OverflowError):
+            except ReplicationError:
+                return 502, {"status": "UNAVAILABLE"}
+            except (ReplicationMeshError, ValueError, TypeError, KeyError, OverflowError):
                 return 400, {"status": "REJECTED"}
 
 
@@ -585,7 +587,10 @@ class FenceClient:
             raise ReplicationMeshError("Lease release rejected.")
 
     def read(self, namespace: str, key: str, limit: int) -> bytes:
-        if type(limit) is not int or not 0 <= limit <= MAX_BLOCK:
+        if not isinstance(namespace, str) or not NAMESPACE.fullmatch(namespace) or not isinstance(key, str) or not KEY.fullmatch(key):
+            raise ReplicationMeshError("Invalid remote namespace or key.")
+        key_limit = MAX_BLOCK if key.startswith("blocks/") else MAX_MANIFEST
+        if type(limit) is not int or not 0 <= limit <= key_limit:
             raise ReplicationMeshError("Invalid remote read bound.")
         response = self.request({"op": "read", "namespace": namespace, "key": key})
         if response.get("status") == "NOT_FOUND":
@@ -601,6 +606,16 @@ class FenceClient:
         return data
 
     def put_if_absent(self, namespace: str, key: str, data: bytes, lease: dict[str, Any]) -> bool:
+        if not isinstance(namespace, str) or not NAMESPACE.fullmatch(namespace) or not isinstance(key, str) or not KEY.fullmatch(key):
+            raise ReplicationMeshError("Invalid remote namespace or key.")
+        if not isinstance(data, bytes):
+            raise ReplicationMeshError("Remote CAS payload must be bytes.")
+        key_limit = MAX_BLOCK if key.startswith("blocks/") else MAX_MANIFEST
+        if not data or len(data) > key_limit:
+            raise ReplicationMeshError("Remote CAS payload exceeds its key bound.")
+        if key.startswith("blocks/"):
+            if not hmac.compare_digest(hashlib.sha256(data).hexdigest(), key[7:]):
+                raise ReplicationMeshError("Block digest does not match the requested key.")
         response = self.request({
             "op": "put-if-absent", "namespace": namespace, "key": key,
             "data": base64.b64encode(data).decode("ascii"),
