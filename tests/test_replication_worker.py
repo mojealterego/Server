@@ -205,20 +205,29 @@ class ReplicationWorkerTests(unittest.TestCase):
         self.assertEqual(error.exception.error_code, "SOURCE_MISSING")
         push.assert_not_called()
 
-    def test_worker_routes_remote_writes_through_mtls_fencing_when_configured(self):
-        payload = self.payload()
+    def test_worker_routes_remote_writes_through_mtls_and_signs_only_cas_fields(self):
+        key = self.root / "mtls-signer.pem"
+        receipt = self.root / "mtls-receipt.json"
+        key.write_text("owner-private-key-fixture", encoding="ascii")
+        key.chmod(0o600)
+        payload = self.payload(receipt_path=receipt, signing_key=key)
         _, claim = self.enqueue_and_claim(payload)
-        result = {
+        receipt_result = {
             "sha256": self.artifact,
             "manifest_sha256": "f" * 64,
             "size_bytes": self.output.stat().st_size,
             "replicas": [{"root": self.remote, "uploaded_blocks": 1, "status": "VERIFIED_READBACK"}],
         }
+        result = {
+            **receipt_result,
+            "fencing": {"resource": "artifact:" + self.artifact, "epoch": 3, "authority": "mTLS_TLS_1_3"},
+        }
         namespaces = {self.remote: "vault"}
         client = object()
         with mock.patch("atlas.replication_worker.Replica", side_effect=FakeReplica), \
              mock.patch("atlas.replication_worker.push") as direct_push, \
-             mock.patch("atlas.replication_mesh.fenced_push", return_value=result) as fenced_push:
+             mock.patch("atlas.replication_mesh.fenced_push", return_value=result) as fenced_push, \
+             mock.patch("atlas.replication_worker.write_or_verify_receipt", return_value={"schema": "signed"}) as writer:
             completed = process_claim(
                 self.queue_path,
                 claim,
@@ -236,7 +245,10 @@ class ReplicationWorkerTests(unittest.TestCase):
             ttl=10,
             heartbeat_seconds=2,
         )
+        writer.assert_called_once_with(receipt, receipt_result, key)
         self.assertEqual(completed["sha256"], self.artifact)
+        self.assertIn("fencing", completed)
+        self.assertEqual(completed["receipt"], str(receipt))
 
     def test_worker_receipt_path_uses_retry_idempotent_writer(self):
         payload = self.payload()
