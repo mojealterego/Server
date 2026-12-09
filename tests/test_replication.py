@@ -66,6 +66,22 @@ class ReplicationTests(unittest.TestCase):
         push(self.src,self.sha,[self.a]);
         with self.assertRaises(ReplicationError):pull(self.dst,self.sha,'0'*64,[self.a])
         self.assertFalse((self.dst.objects/self.sha).exists())
+    def test_receipt_size_pin_checked_before_publish_and_on_cache_hit(self):
+        info=push(self.src,self.sha,[self.a])
+        with self.assertRaises(ReplicationError):
+            pull(self.dst,self.sha,info['manifest_sha256'],[self.a],expected_size=len(self.payload)+1)
+        self.assertFalse((self.dst.objects/self.sha).exists())
+        restored=pull(self.dst,self.sha,info['manifest_sha256'],[self.a],expected_size=len(self.payload))
+        self.assertEqual(restored['status'],'REPLICATED')
+        with self.assertRaises(ReplicationError):
+            pull(self.dst,self.sha,info['manifest_sha256'],[self.a],expected_size=len(self.payload)+1)
+
+    def test_invalid_receipt_size_pin_is_rejected(self):
+        info=push(self.src,self.sha,[self.a])
+        for invalid in (True,-1,MAX_OBJECT+1,'8'):
+            with self.subTest(invalid=invalid),self.assertRaises(ReplicationError):
+                pull(self.dst,self.sha,info['manifest_sha256'],[self.a],expected_size=invalid)
+
     def test_corrupt_existing_remote_not_overwritten(self):
         push(self.src,self.sha,[self.a]);p=self.block('one',self.blocks[0]);p.write_bytes(b'bad')
         with self.assertRaises(ReplicationError):push(self.src,self.sha,[self.a])
