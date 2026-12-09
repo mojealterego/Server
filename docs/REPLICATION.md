@@ -150,6 +150,11 @@ already exist and its parent directory must be owner-private):
 
     python3 tools/replicactl.py --vault "$HOME/.omega-x/cas" \
       --remote crypt1:omega-cas --remote crypt2:omega-cas \
+      --workflow-tasks "$HOME/.omega-x/workflow/tasks.json" \
+      --workflow-nodes "$HOME/.omega-x/workflow/nodes.json" \
+      --workflow-catalog "$HOME/.omega-x/workflow/catalog.json" \
+      --workflow-plan "$HOME/.omega-x/workflow/plan.json" \
+      --workflow-db "$HOME/.omega-x/state/leases.sqlite" \
       push "$ARTIFACT_SHA" --allow-export \
       --receipt "$HOME/.omega-x/receipts/$ARTIFACT_SHA.json" \
       --signing-key "$HOME/.omega-x/keys/replication-ed25519.pem"
