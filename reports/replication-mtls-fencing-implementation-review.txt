@@ -24,6 +24,9 @@ Implementation commits:
 - 6fa7b7676ebc7f8994315a620f15d6f0f6e13147 — initial mTLS fencing authority implementation.
 - 847a9a519487a32643e4badc3257a2126e110353 and e7485aa2aec94e5a87b79fcb1e13de65bc2202e9 — SQLite connection lifetime and context-manager fixes.
 - 1078d22a72a43233a8950aded774aa0ee543449f — bound client CAS requests and map remote errors.
+- 902f80ea9c5399b12c9171857e5ca0b63d4f7629 — drain active handler threads before releasing authority flock.
+- 95b7db31f524d5520cc12409a7d70666a8c1190d — test graceful shutdown while immutable write is in flight.
+- 9b46e60675fad1cf492509defdab54b8befd2949 — fail closed and return bounded unavailable status on SQLite errors.
 - 4dac48ff314780a352ac5edb58711f33035d88fb and 649dda50a91d3504326994d17fb9549efa49d78b — mTLS/fencing tests and adversarial cases.
 - 7dd1a3cc2c5f76f415af580fb065b1a7a4cf5bd7 — worker-to-mTLS route test.
 - f540f6cfff93cefbf2f8b0b6fd1d130a9d31a96d — replication runbook.
@@ -31,12 +34,12 @@ Implementation commits:
 - 5f5983c4b9d7da8dc07cb648e7197e814cb72760 — CHANGELOG.
 
 COMMITTED TEST INVENTORY (NOT RUN IN THIS CONTINUATION)
-- tests/test_replication_mesh.py: 11 cases (certificate pinning, mTLS round trip, lease epochs, expiry, concurrent acquire, hash mismatch, immutable CAS and authority singleton lock).
+- tests/test_replication_mesh.py: 12 cases (certificate pinning, mTLS round trip, lease epochs, expiry, concurrent acquire, hash mismatch, immutable CAS, authority singleton lock and graceful shutdown drain).
 - tests/test_replication_worker.py: 7 cases (including that configured workers call fenced_push and never direct push).
 - tests/test_replication_queue.py: 19 cases.
 - tests/test_replication_gc_plan.py: 11 cases.
 - tests/test_replication_gc_cli.py: 4 cases.
-- Total committed focused cases in these five modules: 52. This is a count of present test functions, NOT a test result. None of these five modules were executed in this continuation.
+- Total committed focused cases in these five modules: 53. This is a count of present test functions, NOT a test result. None of these five modules were executed in this continuation.
 
 WHY NO TEST RESULT IS CLAIMED
 - A complete local checkout was unavailable: git clone/ls-remote to github.com failed due runner DNS resolution.
