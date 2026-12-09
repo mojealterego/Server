@@ -371,7 +371,7 @@ Compute v5.1 autonomous scheduler is still open; no compute completion claim in 
 
 - Implemented: explicit push/pull via Rclone, fixed 4 MiB deduplicated blocks, upload/read-back verification, manifest-last publication, pinned manifest and artifact SHA-256, replica failover, resumable Merkle staging and atomic local CAS publication without duplicating the artifact.
 - Verified: 12 focused tests run in groups, plus explicit CLI authorization and round trip; real upstream ArtifactStore/Merkle code with controlled Rclone subprocess. Full repository regression, real Rclone/provider/VPS/mobile validation remain open.
-- Open: see v4.7.1 receipt record above; automatic workflow privacy policy on exports, repair/GC, background replication, mTLS control plane and distributed fencing remain incomplete. Separate configured remotes do not prove independent failure domains.
+- Open: see v4.7.1 and v4.7.2 records above; receipt signing and workflow privacy admission are implemented. Repair/GC, background replication, mTLS control plane and distributed fencing remain incomplete. Separate configured remotes do not prove independent failure domains.
 
 # v4.6 development — LOCAL RECOVERY
 
