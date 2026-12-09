@@ -1,3 +1,11 @@
+## v4.7.6 — mTLS fenced cross-host CAS workers
+
+- Added `atlas.replication_mesh`: TLS 1.3 mutual authentication, CA/SAN and server leaf-pin validation, enrolled client certificate pins, bounded framed requests, and a private SQLite WAL/FULL fencing authority with durable monotonic per-artifact epochs.
+- Added an authority-side serialized write boundary: each put checks the current lease and node identity, validates block SHA-256 or canonical artifact manifest identity, then performs immutable Rclone ensure/read-back. Lease transitions and writes for the same artifact share a lock. Reads are allowlisted and bounded; no delete/overwrite/command endpoint exists.
+- Added `fenced_push`, worker `--mesh-config` integration, local distributed lease heartbeat and exact receipt-root to authority namespace mapping. The mTLS authority is single-active; this is not multi-master consensus, HA failover or quorum.
+- Added `tests/test_replication_mesh.py` and an mTLS route test in `tests/test_replication_worker.py`. These committed tests were NOT_RUN in this continuation because the runner could not clone the full repository (DNS failure for github.com). Full regression and real Rclone/cloud/VPS/Android remain NOT_RUN. No SIM_PASS or production certification is claimed.
+- Rclone credentials must remain on the authority host. Direct legacy push or any other writer holding those credentials bypasses this fence; keep worker hosts credential-free and route their writes through the authority.
+
 ## v4.7.5 — bounded background CAS replication worker
 
 - Added a durable owner-private SQLite queue with canonical payload validation, deterministic idempotency keys, bounded capacity/retry budget, exponential retry delay, lease token+epoch fencing, heartbeat renewal, and a singleton local worker lock.
