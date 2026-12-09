@@ -1,17 +1,93 @@
 #!/usr/bin/env python3
-"""Explicit CAS export, Ed25519 receipts and verified restore over Rclone."""
+"""Explicit CAS export, PHASESHIFT privacy admission, Ed25519 receipts and restore."""
 from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
+import stat
 import sys
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from atlas.artifacts import ArtifactStore
+from atlas.export_policy import authorize_export
+from atlas.phaselease import LeaseStore
 from atlas.replication import Replica, push, pull
 from atlas.replication_receipt import generate_key, verify_receipt, write_receipt
+
+
+def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON field.")
+        result[key] = value
+    return result
+
+
+def _read_workflow_json(path: Path) -> Any:
+    path = Path(path)
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 8 * 1024 * 1024:
+            raise ValueError("Workflow JSON must be a regular file no larger than 8 MiB.")
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as exc:
+        raise ValueError("Workflow JSON could not be opened safely.") from exc
+    try:
+        before = os.fstat(descriptor)
+        if not stat.S_ISREG(before.st_mode) or before.st_size > 8 * 1024 * 1024:
+            raise ValueError("Workflow JSON must be a bounded regular file.")
+        raw = bytearray()
+        while len(raw) <= 8 * 1024 * 1024:
+            chunk = os.read(descriptor, min(65536, 8 * 1024 * 1024 + 1 - len(raw)))
+            if not chunk:
+                break
+            raw.extend(chunk)
+        after = os.fstat(descriptor)
+        if len(raw) > 8 * 1024 * 1024:
+            raise ValueError("Workflow JSON exceeds 8 MiB.")
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
+            after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns
+        ):
+            raise ValueError("Workflow JSON changed while being read.")
+    finally:
+        os.close(descriptor)
+    try:
+        return json.loads(bytes(raw).decode("utf-8"), object_pairs_hook=_unique_pairs)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise ValueError("Invalid workflow JSON.") from exc
+
+
+def _workflow_privacy_context(args, artifact_sha256: str, replicas: list[Replica]) -> dict[str, Any]:
+    required = (
+        args.workflow_tasks,
+        args.workflow_nodes,
+        args.workflow_catalog,
+        args.workflow_plan,
+        args.workflow_db,
+    )
+    if any(path is None for path in required):
+        raise ValueError(
+            "push requires --workflow-tasks, --workflow-nodes, --workflow-catalog, "
+            "--workflow-plan and --workflow-db for privacy admission."
+        )
+    tasks = _read_workflow_json(args.workflow_tasks)
+    nodes = _read_workflow_json(args.workflow_nodes)
+    catalog = _read_workflow_json(args.workflow_catalog)
+    plan = _read_workflow_json(args.workflow_plan)
+    if not args.workflow_db.exists() or args.workflow_db.is_symlink():
+        raise ValueError("Workflow lease database must already exist and must not be a symlink.")
+    with LeaseStore(args.workflow_db, plan, tasks, nodes, catalog) as leases:
+        return authorize_export(
+            leases,
+            artifact_sha256,
+            replicas,
+            remote_policy=args.remote_policy,
+        )
 
 
 def main(argv=None):
@@ -23,6 +99,12 @@ def main(argv=None):
     )
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--workers", type=int, choices=range(1, 9), default=4)
+    parser.add_argument("--workflow-tasks", type=Path, help="Verified PHASESHIFT task input for export privacy admission.")
+    parser.add_argument("--workflow-nodes", type=Path, help="Verified PHASESHIFT node input for export privacy admission.")
+    parser.add_argument("--workflow-catalog", type=Path, help="Verified PHASESHIFT model catalog for export privacy admission.")
+    parser.add_argument("--workflow-plan", type=Path, help="Admitted PHASESHIFT certificate for export privacy admission.")
+    parser.add_argument("--workflow-db", type=Path, help="Existing lease database recording the completed artifact.")
+    parser.add_argument("--remote-policy", type=Path, help="Owner-private exact remote trust map required for trusted_only exports.")
     sub = parser.add_subparsers(dest="action", required=True)
 
     keygen = sub.add_parser("keygen", help="Create a new Ed25519 receipt signing key.")
@@ -55,10 +137,12 @@ def main(argv=None):
         if args.action == "push":
             if (args.receipt is None) != (args.signing_key is None):
                 raise ValueError("--receipt and --signing-key must be supplied together.")
+            authorization = _workflow_privacy_context(args, args.sha256, replicas)
             result = push(store, args.sha256, replicas, workers=args.workers)
             if args.receipt is not None:
                 write_receipt(args.receipt, result, args.signing_key)
                 result = {**result, "receipt": str(args.receipt)}
+            result = {**result, "export_authorization": authorization}
         else:
             receipt_mode = args.receipt is not None or args.public_key is not None
             expected_size = None
