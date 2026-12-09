@@ -352,3 +352,166 @@ def repair_missing(sha, manifest_sha, replicas, *, expected_size=None):
         'status': 'BLOCKED' if any(item['status'] == 'BLOCKED' for item in results) else 'VERIFIED',
         'replicas': results,
     }
+
+
+def plan_gc(replicas, retained_receipts, *, retention_set_complete=False,
+            max_inventory_bytes=64*1024*1024, max_inventory_entries=250_000,
+            max_candidates=100_000):
+    """Produce a read-only mark/sweep inventory. This function never deletes.
+
+    retained_receipts must contain payloads returned by verify_receipt after
+    independent public-key pin validation. The operator must explicitly attest
+    that the supplied receipt set is complete. Any unavailable/missing/corrupt
+    object referenced by a receipt blocks candidate generation for that root.
+    """
+    _replicas(replicas)
+    if retention_set_complete is not True:
+        raise ReplicationError('Complete retention receipt set must be explicitly confirmed')
+    if not isinstance(retained_receipts,list) or not 1<=len(retained_receipts)<=10_000:
+        raise ReplicationError('GC plan requires 1..10000 verified retention receipts')
+    if type(max_candidates) is not int or not 1<=max_candidates<=100_000:
+        raise ReplicationError('Invalid GC candidate output bound')
+
+    records={}
+    for receipt in retained_receipts:
+        if not isinstance(receipt,dict):
+            raise ReplicationError('Invalid verified retention receipt')
+        sha=receipt.get('artifact_sha256')
+        manifest_sha=receipt.get('manifest_sha256')
+        size=receipt.get('size_bytes')
+        rows=receipt.get('replicas')
+        _check_digest(sha)
+        _check_digest(manifest_sha)
+        if type(size) is not int or not 0<=size<=MAX_OBJECT:
+            raise ReplicationError('Invalid retained artifact size')
+        if not isinstance(rows,list) or not 1<=len(rows)<=8:
+            raise ReplicationError('Invalid retained receipt replica list')
+        roots=set()
+        for row in rows:
+            if not isinstance(row,dict) or set(row)!={'root','uploaded_blocks','status'}:
+                raise ReplicationError('Invalid retained receipt replica entry')
+            root=row['root']
+            if not isinstance(root,str) or len(root)>512 or not ROOT.fullmatch(root):
+                raise ReplicationError('Invalid retained receipt remote root')
+            if type(row['uploaded_blocks']) is not int or row['uploaded_blocks']<0:
+                raise ReplicationError('Invalid retained receipt upload count')
+            if row['status']!='VERIFIED_READBACK' or root in roots:
+                raise ReplicationError('Retained receipt contains an unverified/duplicate replica')
+            roots.add(root)
+        old=records.get(sha)
+        if old is not None:
+            if old['manifest_sha256']!=manifest_sha or old['size_bytes']!=size:
+                raise ReplicationError('Conflicting retention receipts for one artifact')
+            old['roots'].update(roots)
+        else:
+            records[sha]={
+                'artifact_sha256':sha,
+                'manifest_sha256':manifest_sha,
+                'size_bytes':size,
+                'roots':roots,
+            }
+
+    selected={replica.root for replica in replicas}
+    represented=set().union(*(record['roots'] for record in records.values()))
+    if represented!=selected:
+        raise ReplicationError('Selected remotes must exactly match the retained signed receipt set')
+
+    manifests={}
+    for sha,record in records.items():
+        raw=_fetch(
+            replicas,'manifests/'+sha+'.json',MAX_MANIFEST,
+            record['manifest_sha256'],
+        )
+        manifest=_decode(raw,sha)
+        if manifest['size_bytes']!=record['size_bytes']:
+            raise ReplicationError('Retained receipt size does not match pinned manifest')
+        manifests[sha]=(raw,manifest)
+
+    results=[]
+    for replica in replicas:
+        live_keys=set()
+        expected_objects={}
+        for sha,record in records.items():
+            if replica.root not in record['roots']:
+                continue
+            raw,manifest=manifests[sha]
+            manifest_key='manifests/'+sha+'.json'
+            live_keys.add(manifest_key)
+            for index,block_hash in enumerate(manifest['chunks']):
+                length=min(CHUNK,manifest['size_bytes']-index*CHUNK)
+                prior=expected_objects.get(block_hash)
+                if prior is not None and prior!=length:
+                    raise ReplicationError('Conflicting live block lengths')
+                expected_objects[block_hash]=length
+                live_keys.add('blocks/'+block_hash)
+
+        issues=[]
+        # Validate all live objects on this replica before classifying any
+        # unreferenced object as a candidate.
+        for sha,record in records.items():
+            if replica.root not in record['roots']:
+                continue
+            key='manifests/'+sha+'.json'
+            raw,_=manifests[sha]
+            try:
+                current=replica.read(key,MAX_MANIFEST)
+            except ReplicationError:
+                issues.append({'key':key,'status':'LIVE_MANIFEST_UNAVAILABLE'})
+            else:
+                if current!=raw:
+                    issues.append({'key':key,'status':'LIVE_MANIFEST_MISMATCH'})
+        for block_hash,length in sorted(expected_objects.items()):
+            key='blocks/'+block_hash
+            try:
+                current=replica.read(key,length)
+            except ReplicationError:
+                issues.append({'key':key,'status':'LIVE_BLOCK_UNAVAILABLE'})
+            else:
+                if len(current)!=length or digest(current)!=block_hash:
+                    issues.append({'key':key,'status':'LIVE_BLOCK_MISMATCH'})
+
+        try:
+            inventory=replica.list_keys(
+                max_bytes=max_inventory_bytes,
+                max_entries=max_inventory_entries,
+            )
+        except ReplicationError as exc:
+            issues.append({'key':'*','status':'INVENTORY_UNAVAILABLE'})
+            inventory=[]
+            inventory_error=str(exc)
+        else:
+            inventory_error=None
+
+        candidates=[]
+        candidate_count=0
+        if not issues:
+            for key in inventory:
+                if key not in live_keys:
+                    candidate_count+=1
+                    if len(candidates)<max_candidates:
+                        candidates.append(key)
+
+        results.append({
+            'root':replica.root,
+            'status':'BLOCKED' if issues else 'PLAN_ONLY',
+            'retained_artifacts':sum(replica.root in r['roots'] for r in records.values()),
+            'inventory_objects':len(inventory),
+            'live_objects':len(live_keys),
+            'candidate_objects':candidate_count if not issues else 0,
+            'candidate_list_truncated':candidate_count>len(candidates),
+            'candidates':candidates if not issues else [],
+            'issues':issues,
+            'inventory_error':inventory_error,
+            'delete_performed':False,
+        })
+
+    return {
+        'schema':'omega.atlas.replication-gc-plan.v1',
+        'status':'BLOCKED' if any(r['status']=='BLOCKED' for r in results) else 'PLAN_ONLY',
+        'retained_receipts':len(records),
+        'complete_retention_set_confirmed':True,
+        'replicas':results,
+        'delete_performed':False,
+        'apply_supported':False,
+        'note':'Read-only inventory and mark/sweep plan. No remote object is deleted or modified.',
+    }
