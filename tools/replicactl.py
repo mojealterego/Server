@@ -93,6 +93,80 @@ def _workflow_privacy_context(args, artifact_sha256: str, replicas: list[Replica
         )
 
 
+
+def _run_worker(args) -> int:
+    if args.queue is None:
+        raise ValueError("worker requires --queue.")
+    if type(args.max_jobs) is not int or not 1 <= args.max_jobs <= 100_000:
+        raise ValueError("--max-jobs must be 1..100000.")
+    if type(args.poll_seconds) is not int or not 1 <= args.poll_seconds <= 300:
+        raise ValueError("--poll-seconds must be 1..300.")
+    if type(args.max_idle_seconds) is not int or not 0 <= args.max_idle_seconds <= 86_400:
+        raise ValueError("--max-idle-seconds must be 0..86400.")
+    if type(args.lease_seconds) is not int or not 30 <= args.lease_seconds <= 3600:
+        raise ValueError("--lease-seconds must be 30..3600.")
+    if type(args.heartbeat_seconds) is not int or not 1 <= args.heartbeat_seconds < args.lease_seconds:
+        raise ValueError("--heartbeat-seconds must be positive and shorter than the lease.")
+    with ReplicationQueue(args.queue) as queue:
+        lock_fd = queue.acquire_worker_lock()
+        processed = 0
+        idle_deadline = time.monotonic() + args.max_idle_seconds if args.max_idle_seconds else None
+        try:
+            while processed < args.max_jobs:
+                claim = queue.claim(args.worker_id, lease_seconds=args.lease_seconds)
+                if claim is None:
+                    if idle_deadline is None:
+                        break
+                    remaining = idle_deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    time.sleep(min(args.poll_seconds, remaining))
+                    continue
+                processed += 1
+                try:
+                    result = process_claim(
+                        args.queue,
+                        claim,
+                        lease_seconds=args.lease_seconds,
+                        heartbeat_seconds=args.heartbeat_seconds,
+                    )
+                    queue.complete(claim["job_id"], claim["token"], claim["epoch"], result)
+                    state = "COMPLETED"
+                    error_code = None
+                except ReplicationWorkerError as failure:
+                    retry_delay = min(3600, 5 * (2 ** min(claim["attempt"] - 1, 9)))
+                    try:
+                        failed = queue.fail(
+                            claim["job_id"], claim["token"], claim["epoch"],
+                            failure.error_code, retry_delay_seconds=retry_delay,
+                        )
+                        state = failed["status"]
+                    except ReplicationQueueError:
+                        state = "LEASE_LOST"
+                    error_code = failure.error_code
+                except Exception:
+                    try:
+                        failed = queue.fail(
+                            claim["job_id"], claim["token"], claim["epoch"],
+                            "QUEUE_EXECUTION_ERROR", retry_delay_seconds=30,
+                        )
+                        state = failed["status"]
+                    except ReplicationQueueError:
+                        state = "LEASE_LOST"
+                    error_code = "QUEUE_EXECUTION_ERROR"
+                print(json.dumps({
+                    "job_id": claim["job_id"],
+                    "status": state,
+                    "error_code": error_code,
+                    "attempt": claim["attempt"],
+                }, sort_keys=True))
+            if processed == 0:
+                print(json.dumps({"worker_id": args.worker_id, "status": "IDLE"}, sort_keys=True))
+            return 0
+        finally:
+            os.close(lock_fd)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vault", type=Path, help="Private local CAS vault.")
