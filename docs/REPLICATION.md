@@ -482,14 +482,14 @@ of this version. No remote deletion or destructive overwrite was added.
 
 ### Verification status
 
-`tests/test_replication_mesh.py` adds local TLS/certificate, SQLite epoch and
-restart invalidation, concurrent lease acquisition, heartbeat during a blocked
-remote put, request-deadline validation, immutable-write, fail-closed
-key-validation, graceful shutdown and namespace-root binding tests (19 cases). `tests/test_replication_worker.py`
-includes the mTLS routing and receipt-shape boundary case (7 cases); the queue,
-GC-plan and GC-CLI modules contain 19, 11 and 4 cases respectively (60 focused
-test functions total). The tests were committed, but were not executed in this continuation
-because a complete checkout could not be obtained in the runner (DNS resolution
-for github.com failed). Therefore this code review is IMPLEMENTED, while the
-committed test modules and full regression remain NOT_RUN; this is not a
-SIM_PASS or production certification.
+The focused verification runner `bash tools/verify_replication_v47.sh`
+executes, in order, `test_export_policy.py` (17), `test_replicactl_receipts.py`
+(13), `test_replication.py` (21), `test_replication_gc_plan.py` (11),
+`test_replication_gc_cli.py` (4), `test_replication_queue.py` (19),
+`test_replication_worker.py` (7), and `test_replication_mesh.py` (19),
+then compiles `atlas`, `tools` and `tests`. That is 111 committed test
+functions across eight modules. The runner is committed but was NOT_RUN in
+this continuation because the local execution environment could not resolve
+`github.com` and the connected GDP Desktop executor returned
+`Missing Authorization: Bearer`. The tests and `tools/verify.sh` remain
+NOT_RUN; this is not a SIM_PASS or production certification.
