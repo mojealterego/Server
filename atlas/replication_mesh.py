@@ -26,6 +26,7 @@ import ssl
 import stat
 import struct
 import sys
+import tempfile
 import threading
 import time
 from typing import Any
