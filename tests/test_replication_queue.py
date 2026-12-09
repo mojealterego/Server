@@ -151,6 +151,20 @@ class ReplicationQueueTests(unittest.TestCase):
         self.queue.complete(second["job_id"], second["token"], second["epoch"], {"ok": True}, now_ns=109)
         self.assertEqual(self.queue.status(second["job_id"])["status"], "COMPLETED")
 
+    def test_renew_extends_lease_and_stale_owner_is_fenced(self):
+        self.queue.enqueue(self.payload, now_ns=100)
+        first = self.queue.claim("worker-a", now_ns=101, lease_seconds=5)
+        renewed = self.queue.renew(
+            first["job_id"], first["token"], first["epoch"],
+            lease_seconds=10, now_ns=104,
+        )
+        self.assertEqual(renewed["lease_expires_ns"], 104 + 10_000_000_000)
+        self.assertIsNone(self.queue.claim("worker-b", now_ns=106))
+        second = self.queue.claim("worker-b", now_ns=115, lease_seconds=10)
+        self.assertGreater(second["epoch"], first["epoch"])
+        with self.assertRaises(ReplicationQueueError):
+            self.queue.renew(first["job_id"], first["token"], first["epoch"], now_ns=116)
+
     def test_failure_retries_then_blocks_after_attempt_budget(self):
         self.queue.enqueue(self.payload, max_attempts=2, now_ns=100)
         first = self.queue.claim("worker-a", now_ns=101)
