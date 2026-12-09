@@ -1,0 +1,50 @@
+OMEGA-X v4.7.3 — conservative missing-object CAS repair
+Date: 2026-12-09
+Branch: main
+
+Implementation commits:
+- 598201a690ecab506c145b18569f61e0004d7c52 — repair_missing in atlas/replication.py
+- 12e9ed428939b23e2f9950db296e524ee4ac22a9 — missing/corrupt/no-source/size-pin repair cases
+- d7871036cbffe8f36c8ff257c360971d5c05b38d — replicactl repair parser and no-local-vault mode
+- ab8176f120fb7350b37b080c78f87d9a504d0173 — workflow privacy gate and receipt-root binding for repair
+- cd3173d74fe054c94b3d375977142187012e23e6 — repair CLI contract cases
+- 00ab2f6f7365eeda165dc6f54c9328d69bf00539 — workflow/repair error wording
+- 3461d8775886d381a5378c9127edebf5b749af97 — operator repair instructions
+- fd5947fabc3fac7c2473abc11c8956a650a3b141 — corrupt manifest and expected-size tests
+- 4a89bf98ec4900b8b5798e0c94ecf8a89a0c2dd1 — repair safety evidence documentation
+- 66c238b9a810740108dafa4178a1002c3fdfb8bd — receipt push example aligned with workflow gate
+- 6b1e4206ef1d203d5b39436f67200ff5cbe7f206 — changelog entry
+- 141aa991286e9457be697213229c7cadd52c58c1 — README update
+
+Implemented:
+- repair_missing verifies the canonical artifact manifest against an independent manifest SHA-256 pin and optional receipt size pin.
+- Every block is checked by exact length and SHA-256. A missing block may be fetched from another configured replica and inserted with existing read-before-write / immutable / read-back semantics.
+- A missing manifest is published only after every block on that target verifies.
+- Existing corrupt blocks and manifests are never overwritten or deleted. They remain BLOCKED with explicit issue codes. This avoids making assumptions about provider-specific conditional replacement or atomic rename.
+- replicactl repair supports a signed Ed25519 receipt (artifact SHA, manifest SHA, size and exact replica-root set) or a separately trusted manifest pin. Before any mutation it requires the same PHASESHIFT workflow privacy admission as push. Explicit --allow-export remains mandatory.
+- The repair subcommand works without a local CAS vault; it only operates on the explicitly configured remote replica set.
+
+Focused verification:
+- Seven deterministic local filesystem-adapter simulations passed:
+  1. repair one missing block from another healthy replica;
+  2. publish a missing manifest only after blocks verify;
+  3. preserve a corrupt existing block and mark the replica BLOCKED;
+  4. preserve a corrupt existing manifest and mark the replica BLOCKED;
+  5. refuse a bad manifest pin before any mutation;
+  6. refuse a mismatched receipt size before any mutation;
+  7. remain BLOCKED when no replica has a valid source block.
+- These seven cases used an in-process filesystem replica adapter; they did not execute the committed subprocess FAKE Rclone tests or a real Rclone binary/provider.
+- CLI repair contract tests were added but not executed as a complete committed module.
+
+Not run / remaining:
+- tests/test_replication.py, tests/test_replicactl_receipts.py, tests/test_export_policy.py as full modules, full tests/ discovery and tools/verify.sh are NOT_RUN.
+- Fresh clone failed DNS resolution for github.com. No complete source checkout or full regression is claimed.
+- Real Rclone binary, cloud provider, VPS, Android/Termux, cross-host recovery and remote timing/race qualification remain NOT_RUN.
+- Corrupt object replacement is intentionally not implemented; operator must quiesce writers and perform backend-specific recovery outside this command. No remote object is deleted.
+- GC, background replication, mTLS control plane and distributed fencing remain open.
+
+Evidence classification:
+- Missing-object repair in-process simulation: LOCAL_PASS (7/7).
+- Full committed test modules / full repository regression: NOT_RUN.
+- Real Rclone/cloud/VPS/Android: NOT_RUN / DEVICE_NOT_RUN.
+- Production release certification: NOT_GRANTED.
