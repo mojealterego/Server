@@ -847,28 +847,30 @@ def main(argv: list[str] | None = None) -> int:
         # each independently bounded by --timeout. The frame/handler deadline
         # must cover the whole operation, not just one child process.
         request_timeout = min(240, max(15, args.timeout * 3 + 5))
-        with MeshServer((str(bind), args.port), authority,
-                        create_server_context(args.ca, args.cert, args.key),
-                        timeout=request_timeout, max_clients=args.max_clients,
-                        allow_network=args.allow_network) as server:
-            print("Replication fencing authority listening on " + str(server.server_address), file=sys.stderr, flush=True)
-            previous_sigterm = signal.getsignal(signal.SIGTERM)
-            shutdown_requested = threading.Event()
+        previous_sigterm = signal.getsignal(signal.SIGTERM)
+        shutdown_requested = threading.Event()
+        try:
+            with MeshServer((str(bind), args.port), authority,
+                            create_server_context(args.ca, args.cert, args.key),
+                            timeout=request_timeout, max_clients=args.max_clients,
+                            allow_network=args.allow_network) as server:
+                print("Replication fencing authority listening on " + str(server.server_address), file=sys.stderr, flush=True)
 
-            def request_shutdown(_signum: int, _frame: Any) -> None:
-                if not shutdown_requested.is_set():
-                    shutdown_requested.set()
-                    threading.Thread(
-                        target=server.shutdown,
-                        name="omega-replication-authority-shutdown",
-                        daemon=True,
-                    ).start()
+                def request_shutdown(_signum: int, _frame: Any) -> None:
+                    if not shutdown_requested.is_set():
+                        shutdown_requested.set()
+                        threading.Thread(
+                            target=server.shutdown,
+                            name="omega-replication-authority-shutdown",
+                            daemon=True,
+                        ).start()
 
-            signal.signal(signal.SIGTERM, request_shutdown)
-            try:
+                signal.signal(signal.SIGTERM, request_shutdown)
                 server.serve_forever(poll_interval=0.25)
-            finally:
-                signal.signal(signal.SIGTERM, previous_sigterm)
+        finally:
+            # Keep the graceful handler installed while server_close drains
+            # active writes and releases the singleton authority flock.
+            signal.signal(signal.SIGTERM, previous_sigterm)
         return 0
     except KeyboardInterrupt:
         return 130
