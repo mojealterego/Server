@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from atlas.artifacts import ArtifactStore
 from atlas.export_policy import authorize_export
 from atlas.phaselease import LeaseStore
-from atlas.replication import Replica, push, pull
+from atlas.replication import Replica, push, pull, repair_missing
 from atlas.replication_receipt import generate_key, verify_receipt, write_receipt
 
 
@@ -122,17 +122,26 @@ def main(argv=None):
     restore.add_argument("--receipt", type=Path, help="Ed25519-signed receipt to verify before restore.")
     restore.add_argument("--public-key", help="Base64 Ed25519 SPKI pin delivered out of band.")
 
+    repair = sub.add_parser("repair", help="Repair missing CAS blocks without overwriting corrupt objects.")
+    repair.add_argument("sha256")
+    repair.add_argument("--manifest-sha256")
+    repair.add_argument("--receipt", type=Path)
+    repair.add_argument("--public-key")
+    repair.add_argument("--allow-export", action="store_true", required=True)
+
     args = parser.parse_args(argv)
     try:
         if args.action == "keygen":
             print(json.dumps(generate_key(args.key), sort_keys=True))
             return 0
 
-        if args.vault is None or not args.remote:
-            raise ValueError("push/pull require --vault and at least one --remote.")
+        if not args.remote:
+            raise ValueError("An explicit --remote is required.")
+        if args.action in ("push", "pull") and args.vault is None:
+            raise ValueError("push/pull require --vault.")
 
         replicas = [Replica(remote, timeout=args.timeout) for remote in args.remote]
-        store = ArtifactStore(args.vault)
+        store = ArtifactStore(args.vault) if args.vault is not None else None
 
         if args.action == "push":
             if (args.receipt is None) != (args.signing_key is None):
