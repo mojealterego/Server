@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import stat
 import sys
+import time
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -17,6 +18,8 @@ from atlas.export_policy import authorize_export
 from atlas.phaselease import LeaseStore
 from atlas.replication import Replica, push, pull, repair_missing, plan_gc
 from atlas.replication_receipt import generate_key, verify_receipt, write_receipt
+from atlas.replication_queue import ReplicationQueue, ReplicationQueueError, SCHEMA as QUEUE_SCHEMA
+from atlas.replication_worker import ReplicationWorkerError, process_claim
 
 
 def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -93,6 +96,7 @@ def _workflow_privacy_context(args, artifact_sha256: str, replicas: list[Replica
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vault", type=Path, help="Private local CAS vault.")
+    parser.add_argument("--queue", type=Path, help="Owner-private SQLite replication queue.")
     parser.add_argument(
         "--remote", action="append", default=[],
         help="Configured Rclone remote:relative-vault; repeat for replicas.",
@@ -133,6 +137,25 @@ def main(argv=None):
     gc.add_argument("--receipt", type=Path, action="append", required=True)
     gc.add_argument("--public-key", required=True)
     gc.add_argument("--complete-retention-set", action="store_true", required=True)
+
+    enqueue = sub.add_parser("enqueue-push", help="Queue a privacy-admitted CAS push for a background worker.")
+    enqueue.add_argument("sha256")
+    enqueue.add_argument("--allow-export", action="store_true", required=True)
+    enqueue.add_argument("--max-attempts", type=int, default=5)
+    enqueue.add_argument("--receipt", type=Path)
+    enqueue.add_argument("--signing-key", type=Path)
+
+    worker = sub.add_parser("worker", help="Run the bounded, single-instance CAS replication worker.")
+    worker.add_argument("--worker-id", required=True)
+    worker.add_argument("--max-jobs", type=int, default=1)
+    worker.add_argument("--poll-seconds", type=int, default=5)
+    worker.add_argument("--max-idle-seconds", type=int, default=0)
+    worker.add_argument("--lease-seconds", type=int, default=300)
+    worker.add_argument("--heartbeat-seconds", type=int, default=30)
+
+    status = sub.add_parser("queue-status", help="Show redacted queue job status.")
+    status.add_argument("--job-id")
+    status.add_argument("--limit", type=int, default=100)
 
     args = parser.parse_args(argv)
     try:
