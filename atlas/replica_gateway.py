@@ -351,6 +351,10 @@ class ReplicaGatewayHandler(BaseHTTPRequestHandler):
     server: ReplicaGatewayServer
     protocol_version = "HTTP/1.1"
 
+    def setup(self) -> None:
+        super().setup()
+        self.connection.settimeout(15)
+
     def log_message(self, _format: str, *args: Any) -> None:
         # Never log Authorization, namespace paths, object digests or payload metadata.
         return
@@ -380,7 +384,15 @@ class ReplicaGatewayHandler(BaseHTTPRequestHandler):
             return
         content_types = self.headers.get_all("Content-Type", [])
         lengths = self.headers.get_all("Content-Length", [])
-        if len(content_types) != 1 or content_types[0].split(";", 1)[0].strip().lower() != "application/json" or len(lengths) != 1:
+        transfer_encodings = self.headers.get_all("Transfer-Encoding", [])
+        content_encodings = self.headers.get_all("Content-Encoding", [])
+        if (
+            len(content_types) != 1
+            or content_types[0].split(";", 1)[0].strip().lower() != "application/json"
+            or len(lengths) != 1
+            or transfer_encodings
+            or (content_encodings and content_encodings != ["identity"])
+        ):
             self._reply(400, {"status": "REJECTED"})
             return
         try:
