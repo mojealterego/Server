@@ -427,6 +427,8 @@ class ReplicationFenceAuthority:
                 return 409, {"status": "FENCE_LOST"}
             except ReplicationError:
                 return 502, {"status": "UNAVAILABLE"}
+            except sqlite3.Error:
+                return 503, {"status": "UNAVAILABLE"}
             except (ReplicationMeshError, ValueError, TypeError, KeyError, OverflowError):
                 return 400, {"status": "REJECTED"}
 
@@ -527,7 +529,7 @@ class MeshHandler(socketserver.BaseRequestHandler):
                 request = _recv(peer, deadline)
                 status, result = server.authority.handle(request, owner)
                 _send(peer, {"http_status": status, **result}, deadline)
-        except (OSError, ValueError, ssl.SSLError, RecursionError):
+        except (OSError, ValueError, ssl.SSLError, sqlite3.Error, RecursionError):
             return
 
 
