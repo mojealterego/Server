@@ -14,6 +14,8 @@ from atlas.replication_receipt import (
     sign_result,
     verify_receipt,
     write_receipt,
+    public_key_for_private,
+    write_or_verify_receipt,
 )
 
 
@@ -164,6 +166,25 @@ class ReplicationReceiptTests(unittest.TestCase):
         with self.assertRaises(ReceiptError):
             sign_result(self.result, weak, issued_ns=1)
 
+    def test_public_key_derivation_and_receipt_retry_are_idempotent(self):
+        self.assertEqual(public_key_for_private(self.private), self.public)
+        before = self.receipt.read_bytes()
+        first = write_or_verify_receipt(self.receipt, self.result, self.private)
+        second = write_or_verify_receipt(self.receipt, self.result, self.private)
+        self.assertEqual(first["artifact_sha256"], self.result["sha256"])
+        self.assertEqual(second["manifest_sha256"], self.result["manifest_sha256"])
+        self.assertEqual(self.receipt.read_bytes(), before)
+
+    def test_receipt_retry_refuses_different_manifest_or_size(self):
+        altered = dict(self.result)
+        altered["manifest_sha256"] = "0" * 64
+        with self.assertRaises(ReceiptError):
+            write_or_verify_receipt(self.receipt, altered, self.private)
+        altered = dict(self.result)
+        altered["size_bytes"] += 1
+        with self.assertRaises(ReceiptError):
+            write_or_verify_receipt(self.receipt, altered, self.private)
+        self.assertTrue(self.verify())
     def test_existing_receipt_is_never_overwritten(self):
         original = self.receipt.read_bytes()
         with self.assertRaises(ReceiptError):
