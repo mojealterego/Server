@@ -146,7 +146,7 @@ class ReplicationMeshTests(unittest.TestCase):
         openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
                 "-nodes", "-days", "2", "-subj", "/CN=replication-test-ca",
                 "-keyout", cls.root / "ca.key", "-out", cls.root / "ca.pem")
-        for name, usage in (("authority", "serverAuth"), ("worker", "clientAuth"), ("foreign", "clientAuth")):
+        for name, usage in (("authority", "serverAuth"), ("worker", "clientAuth"), ("unregistered", "clientAuth"), ("foreign", "clientAuth")):
             ca = "ca"
             if name == "foreign":
                 openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
@@ -251,6 +251,47 @@ class ReplicationMeshTests(unittest.TestCase):
         )
         with self.assertRaises(ReplicationMeshError):
             foreign.acquire("artifact:" + "c" * 64, ttl=20)
+
+    def test_unenrolled_and_missing_client_certificates_are_refused(self) -> None:
+        unregistered = FenceClient(
+            "127.0.0.1",
+            self.server.server_address[1],
+            create_client_context(
+                self.__class__.root / "ca.pem",
+                self.__class__.root / "unregistered.pem",
+                self.__class__.root / "unregistered.key",
+            ),
+            self.server_pin,
+            timeout=3,
+        )
+        with self.assertRaises(ReplicationMeshError):
+            unregistered.acquire("artifact:" + "1" * 64, ttl=20)
+
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.minimum_version = ssl.TLSVersion.TLSv1_3
+        context.maximum_version = ssl.TLSVersion.TLSv1_3
+        context.verify_mode = ssl.CERT_REQUIRED
+        context.check_hostname = True
+        context.load_verify_locations(cafile=str(self.__class__.root / "ca.pem"))
+        no_certificate = FenceClient(
+            "127.0.0.1", self.server.server_address[1], context, self.server_pin, timeout=3
+        )
+        with self.assertRaises(ReplicationMeshError):
+            no_certificate.acquire("artifact:" + "2" * 64, ttl=20)
+
+    def test_tls12_client_context_is_refused(self) -> None:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.maximum_version = ssl.TLSVersion.TLSv1_2
+        context.verify_mode = ssl.CERT_REQUIRED
+        context.check_hostname = True
+        context.load_verify_locations(cafile=str(self.__class__.root / "ca.pem"))
+        context.load_cert_chain(
+            str(self.__class__.root / "worker.pem"),
+            str(self.__class__.root / "worker.key"),
+        )
+        with self.assertRaises(ReplicationMeshError):
+            FenceClient("127.0.0.1", self.server.server_address[1], context, self.server_pin, timeout=3)
 
     def test_wrong_server_pin_is_rejected(self) -> None:
         client = FenceClient(
