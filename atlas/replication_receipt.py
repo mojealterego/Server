@@ -292,6 +292,66 @@ def _reject_constant(_: str) -> None:
     raise ReceiptError("Non-finite JSON numbers are not permitted.")
 
 
+def public_key_for_private(private_key: Path) -> str:
+    """Derive the exact Ed25519 public pin from an owner-private PEM key."""
+    key_bytes = _read_private_file(Path(private_key), MAX_PRIVATE_KEY_BYTES, purpose="Ed25519 private key")
+    with tempfile.TemporaryDirectory(prefix="omega-replication-public-") as directory:
+        key_file = Path(directory) / "private.pem"
+        key_file.write_bytes(key_bytes)
+        key_file.chmod(0o600)
+        public_der = _openssl(
+            "pkey", "-in", key_file, "-passin", "pass:", "-pubout", "-outform", "DER"
+        )
+    encoded = base64.b64encode(public_der).decode("ascii")
+    _public_bytes(encoded)
+    return encoded
+
+
+def write_or_verify_receipt(
+    path: Path,
+    result: dict[str, Any],
+    private_key: Path,
+) -> dict[str, Any]:
+    """Publish a receipt once, or verify/reuse an identical receipt after retry.
+
+    This closes the crash window after receipt publication but before the
+    queue marks the replication job COMPLETED. A conflicting existing receipt
+    is never replaced.
+    """
+    path = Path(path)
+    public_key = public_key_for_private(private_key)
+
+    def verify_existing() -> dict[str, Any]:
+        existing = verify_receipt(
+            path,
+            public_key,
+            expected_artifact_sha256=result.get("sha256"),
+        )
+        expected_roots = {
+            item["root"] for item in result.get("replicas", [])
+            if isinstance(item, dict) and item.get("status") == "VERIFIED_READBACK"
+        }
+        existing_roots = {item["root"] for item in existing["replicas"]}
+        _require(
+            existing["manifest_sha256"] == result.get("manifest_sha256")
+            and existing["size_bytes"] == result.get("size_bytes")
+            and existing_roots == expected_roots,
+            "Existing replication receipt conflicts with the completed push result.",
+        )
+        return existing
+
+    if path.exists() or path.is_symlink():
+        return verify_existing()
+    try:
+        return write_receipt(path, result, private_key)
+    except ReceiptError:
+        # A concurrent worker may have completed the identical publication.
+        # Reuse only a receipt that verifies under this exact key and result.
+        if path.exists() or path.is_symlink():
+            return verify_existing()
+        raise
+
+
 def verify_receipt(
     path: Path,
     pinned_public_key: str,
