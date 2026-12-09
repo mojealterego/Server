@@ -72,7 +72,7 @@ def _workflow_privacy_context(args, artifact_sha256: str, replicas: list[Replica
     )
     if any(path is None for path in required):
         raise ValueError(
-            "push requires --workflow-tasks, --workflow-nodes, --workflow-catalog, "
+            "push/repair requires --workflow-tasks, --workflow-nodes, --workflow-catalog, "
             "--workflow-plan and --workflow-db for privacy admission."
         )
     tasks = _read_workflow_json(args.workflow_tasks)
