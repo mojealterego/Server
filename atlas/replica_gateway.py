@@ -27,6 +27,9 @@ from typing import Any
 MAX_BLOCK_BYTES = 4 * 1024 * 1024
 MAX_MANIFEST_BYTES = 512 * 1024
 MAX_REQUEST_BYTES = 6 * 1024 * 1024
+MAX_CONFIG_BYTES = 64 * 1024
+MAX_TOKEN_FILE_BYTES = 513
+MAX_LOCK_STRIPES = 64
 MAX_TIMEOUT_SECONDS = 120
 NAMESPACE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,47}\Z")
 REMOTE = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}:[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\Z")
@@ -40,6 +43,36 @@ class ReplicaGatewayError(ValueError):
 
 class RemoteMissing(ReplicaGatewayError):
     pass
+
+
+def _read_owner_private_file(path: Path, limit: int) -> bytes:
+    if type(limit) is not int or not 1 <= limit <= MAX_CONFIG_BYTES:
+        raise ReplicaGatewayError("Invalid private file size limit.")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as failure:
+        raise ReplicaGatewayError("Private configuration file could not be opened safely.") from failure
+    try:
+        info = os.fstat(descriptor)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_mode & 0o077
+            or info.st_size > limit
+        ):
+            raise ReplicaGatewayError("Private configuration file must be owner-only, regular and bounded.")
+        content = bytearray()
+        while len(content) <= limit:
+            part = os.read(descriptor, min(65536, limit + 1 - len(content)))
+            if not part:
+                break
+            content.extend(part)
+        if len(content) > limit:
+            raise ReplicaGatewayError("Private configuration file exceeds its byte limit.")
+        return bytes(content)
+    finally:
+        os.close(descriptor)
 
 
 def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -237,17 +270,15 @@ class ReplicaGateway:
         }
         if len(self.remotes) != len(remotes):
             raise ReplicaGatewayError("Replica namespace is invalid.")
-        self._locks: dict[tuple[str, str], threading.Lock] = {}
-        self._locks_guard = threading.Lock()
+        # A fixed number of lock stripes bounds memory independently of the
+        # number of unique object keys. Hash collisions only serialize unrelated
+        # writes; they never weaken same-key no-overwrite protection.
+        self._put_locks = tuple(threading.Lock() for _ in range(MAX_LOCK_STRIPES))
 
     def _lock_for(self, namespace: str, key: str) -> threading.Lock:
-        identity = (namespace, key)
-        with self._locks_guard:
-            lock = self._locks.get(identity)
-            if lock is None:
-                lock = threading.Lock()
-                self._locks[identity] = lock
-            return lock
+        identity = (namespace + "\\0" + key).encode("utf-8")
+        stripe = int.from_bytes(hashlib.sha256(identity).digest()[:4], "big") % MAX_LOCK_STRIPES
+        return self._put_locks[stripe]
 
     def authorize(self, supplied: str | None) -> bool:
         if not isinstance(supplied, str) or not supplied.startswith("Bearer "):
@@ -305,6 +336,8 @@ class ReplicaGateway:
 
 def create_server_context(cert_file: Path, key_file: Path) -> ssl.SSLContext:
     cert_file, key_file = Path(cert_file), Path(key_file)
+    if cert_file.is_symlink() or not cert_file.is_file():
+        raise ReplicaGatewayError("TLS certificate must be a regular file.")
     if key_file.is_symlink() or not key_file.is_file():
         raise ReplicaGatewayError("TLS private key must be a regular file.")
     key_stat = key_file.stat()
@@ -435,14 +468,13 @@ def main(argv: list[str] | None = None) -> int:
             raise ReplicaGatewayError("Non-loopback bind requires explicit --allow-network.")
         if type(args.port) is not int or not 1 <= args.port <= 65535:
             raise ReplicaGatewayError("Invalid TCP port.")
-        token_path = args.token_file
-        if token_path.is_symlink() or not token_path.is_file():
-            raise ReplicaGatewayError("Token file must be a regular file.")
-        token_stat = token_path.stat()
-        if token_stat.st_uid != os.getuid() or token_stat.st_mode & 0o077:
-            raise ReplicaGatewayError("Token file must be owner-only.")
-        token = token_path.read_text(encoding="ascii").strip()
-        raw_config = _read_json(args.remotes.read_bytes())
+        token_raw = _read_owner_private_file(args.token_file, MAX_TOKEN_FILE_BYTES)
+        try:
+            token = token_raw.decode("ascii").strip()
+        except UnicodeDecodeError as failure:
+            raise ReplicaGatewayError("Token file must contain ASCII bearer token text.") from failure
+        remotes_raw = _read_owner_private_file(args.remotes, MAX_CONFIG_BYTES)
+        raw_config = _read_json(remotes_raw)
         if set(raw_config) != {"replicas"} or not isinstance(raw_config["replicas"], dict):
             raise ReplicaGatewayError("Remote configuration must contain only a replicas object.")
         gateway = ReplicaGateway(
