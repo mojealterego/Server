@@ -6,7 +6,7 @@ Repository: mojealterego/Server
 IMPLEMENTED IN MAIN
 
 Authority and protocol:
-- atlas/replication_mesh.py adds a mutually authenticated TLS 1.3 gateway for bounded CAS read and put-if-absent, with explicit CA validation, server SAN validation on clients, independent server leaf SHA-256 pin, and enrolled client certificate leaf pins mapped to stable node IDs.
+- atlas/replication_mesh.py adds a mutually authenticated TLS 1.3 gateway for bounded CAS read and put-if-absent, with explicit CA validation, server SAN validation on clients, independent server leaf SHA-256 pin, and enrolled client certificate leaf pins mapped to stable node IDs. The client fetches the authority's authenticated namespace-to-Rclone-root map and checks it against receipt roots before lease acquisition or writes.
 - The authority owns Rclone Replica adapters and credentials. Worker clients do not send Rclone arguments or credentials.
 - FenceStore persists a monotonic epoch, node owner, hash of an unguessable token and lease expiry per artifact:<sha256> resource in SQLite WAL with synchronous=FULL.
 - Owner-only DB/config/key files, O_NOFOLLOW, hardlink rejection, file-stability checks, bounded JSON frames, duplicate-key and non-finite JSON rejection, connection bounds, deadlines and fixed-size lock stripes are implemented.
@@ -27,6 +27,13 @@ Implementation commits:
 - 902f80ea9c5399b12c9171857e5ca0b63d4f7629 — drain active handler threads before releasing authority flock.
 - 95b7db31f524d5520cc12409a7d70666a8c1190d — test graceful shutdown while immutable write is in flight.
 - 9b46e60675fad1cf492509defdab54b8befd2949 — fail closed and return bounded unavailable status on SQLite errors.
+- ad067b2c58e2bb26800accf8a44b3e54de3e077b — canonical TLS certificate fingerprint helper.
+- a1d181c0a1b88f043e5d57f060466e91a7bbc4f6 — authenticated namespace-root discovery and receipt root binding.
+- bedce79264353e73480a8c1b535ce13ab4dccac7 — tests for wrong namespace-to-root binding.
+- abc73c7d6e6769ff2c186dc3f20d9d84282d65cf — keep worker fencing metadata outside the signed receipt schema.
+- 5fad5e3bab999c83c27edd9a5cf7f89ac112b97a — mTLS worker receipt-shape regression test.
+- 42e24142321ad2f52821a6d5ffb3ad03a915a60d — reject missing/un-enrolled client certificates and TLS 1.2.
+- 83104d3a71e127458d7780e1eb002bdbe5c2f4e2 — mTLS certificate setup and namespace-root runbook.
 - 4dac48ff314780a352ac5edb58711f33035d88fb and 649dda50a91d3504326994d17fb9549efa49d78b — mTLS/fencing tests and adversarial cases.
 - 7dd1a3cc2c5f76f415af580fb065b1a7a4cf5bd7 — worker-to-mTLS route test.
 - f540f6cfff93cefbf2f8b0b6fd1d130a9d31a96d — replication runbook.
@@ -39,7 +46,7 @@ COMMITTED TEST INVENTORY (NOT RUN IN THIS CONTINUATION)
 - tests/test_replication_queue.py: 19 cases.
 - tests/test_replication_gc_plan.py: 11 cases.
 - tests/test_replication_gc_cli.py: 4 cases.
-- Total committed focused cases in these five modules: 53. This is a count of present test functions, NOT a test result. None of these five modules were executed in this continuation.
+- Total committed focused cases in these five modules: 56. This is a count of present test functions, NOT a test result. None of these five modules were executed in this continuation.
 
 WHY NO TEST RESULT IS CLAIMED
 - A complete local checkout was unavailable: git clone/ls-remote to github.com failed due runner DNS resolution.
