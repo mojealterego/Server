@@ -358,6 +358,26 @@ class ReplicationMeshTests(unittest.TestCase):
         finally:
             second.close()
 
+    def test_heartbeat_can_renew_lease_while_remote_put_is_in_flight(self) -> None:
+        slow = SlowReplica("test:cas")
+        self.authority.replicas["vault"] = slow
+        lease = self.client.acquire("artifact:" + "8" * 64, ttl=10)
+        payload = b"heartbeat while remote put is busy"
+        key = "blocks/" + hashlib.sha256(payload).hexdigest()
+        result: list[bool] = []
+        writer = threading.Thread(
+            target=lambda: result.append(self.client.put_if_absent("vault", key, payload, lease)),
+            daemon=True,
+        )
+        writer.start()
+        self.assertTrue(slow.entered.wait(3))
+        self.client.renew(lease, ttl=20)
+        slow.finish.set()
+        writer.join(5)
+        self.assertFalse(writer.is_alive())
+        self.assertEqual(result, [True])
+        self.client.release(lease)
+
     def test_authority_shutdown_drains_active_put_before_releasing_lock(self) -> None:
         slow = SlowReplica("test:cas")
         self.authority.replicas["vault"] = slow
