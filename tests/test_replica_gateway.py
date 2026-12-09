@@ -19,6 +19,8 @@ from atlas.replica_gateway import (
     ReplicaGatewayServer,
     ReplicaGatewayError,
     create_server_context,
+    _read_owner_private_file,
+    MAX_LOCK_STRIPES,
 )
 
 FAKE_RCLONE = """#!/usr/bin/env python3
@@ -254,6 +256,38 @@ class ReplicaGatewayTests(unittest.TestCase):
             with self.assertRaises(HTTPError) as error:
                 urlopen(request,context=self.client_context,timeout=5)
             self.assertEqual(error.exception.code,400)
+
+
+    def test_replica_lock_memory_is_bounded_for_arbitrary_object_key_space(self):
+        locks = {
+            id(self.gateway._lock_for("vaultA", "blocks/" + hashlib.sha256(str(index).encode()).hexdigest()))
+            for index in range(10_000)
+        }
+        self.assertLessEqual(len(locks), MAX_LOCK_STRIPES)
+        self.assertEqual(len(self.gateway._put_locks), MAX_LOCK_STRIPES)
+
+    def test_private_config_reader_rejects_symlink_oversized_and_group_readable_files(self):
+        safe = self.root / "private-token"
+        safe.write_text("a" * 64, encoding="ascii")
+        safe.chmod(0o600)
+        self.assertEqual(_read_owner_private_file(safe, 513), b"a" * 64)
+
+        oversized = self.root / "oversized-token"
+        oversized.write_bytes(b"a" * 514)
+        oversized.chmod(0o600)
+        with self.assertRaises(ReplicaGatewayError):
+            _read_owner_private_file(oversized, 513)
+
+        readable = self.root / "readable-token"
+        readable.write_text("a" * 64, encoding="ascii")
+        readable.chmod(0o644)
+        with self.assertRaises(ReplicaGatewayError):
+            _read_owner_private_file(readable, 513)
+
+        linked = self.root / "linked-token"
+        linked.symlink_to(safe)
+        with self.assertRaises(ReplicaGatewayError):
+            _read_owner_private_file(linked, 513)
 
     def test_gateway_only_listens_on_explicit_ipv4(self):
         with self.assertRaises(ReplicaGatewayError):
