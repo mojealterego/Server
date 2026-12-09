@@ -33,6 +33,7 @@ EVIDENCE_REPORTS = {
     'e21a-verification.txt', 'e21b-tenant-verification.txt',
     'e22a-verification.txt', 'e22b-simulation-verification.txt', 'evolution-11-verification.txt',
     'ha-storage-hardening-verification.txt', 'release-pin-verification.txt',
+    'replication-receipts-verification.txt', 'export-policy-verification.txt',
 }
 VPS_ALLOWED={
     'compose.yaml','.dockerignore','init.sh','media_worker.py',
