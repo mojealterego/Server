@@ -267,7 +267,7 @@ class FenceStore:
 
     def renew(self, lease: dict[str, Any], ttl: int) -> None:
         ttl = self._ttl(ttl)
-        with self._connect() as db:
+        with self._database() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 self._owned(db, lease["resource"], lease["owner"], lease["token"], lease["epoch"])
@@ -280,7 +280,7 @@ class FenceStore:
                 raise
 
     def release(self, lease: dict[str, Any]) -> None:
-        with self._connect() as db:
+        with self._database() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 self._owned(db, lease["resource"], lease["owner"], lease["token"], lease["epoch"])
@@ -292,8 +292,27 @@ class FenceStore:
                 if db.in_transaction: db.execute("ROLLBACK")
                 raise
 
+    def invalidate_active_leases(self) -> None:
+        """Fence every token from a prior authority process before accepting clients."""
+        now = time.time_ns()
+        invalid_token_hash = hashlib.sha256(
+            b"OMEGA replication authority startup invalidation v1" + secrets.token_bytes(32)
+        ).hexdigest()
+        with self._database() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                db.execute(
+                    "UPDATE fences SET token_hash=?,expires_ns=0,updated_ns=?",
+                    (invalid_token_hash, now),
+                )
+                db.execute("COMMIT")
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
+
     def assert_active(self, resource: str, owner: str, token: str, epoch: int) -> None:
-        with self._connect() as db:
+        with self._database() as db:
             self._owned(db, resource, owner, token, epoch)
 
 
@@ -351,6 +370,13 @@ class ReplicationFenceAuthority:
             os.close(fd)
             raise ReplicationMeshError("Another authority already owns this fence DB.") from exc
         self.lock_fd = fd
+        try:
+            # The DB may have been restored after a crash. Never accept leases
+            # minted by the previous authority process after a new boot.
+            self.store.invalidate_active_leases()
+        except BaseException:
+            self.close()
+            raise
 
     def close(self) -> None:
         if self.lock_fd is not None:
