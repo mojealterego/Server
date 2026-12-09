@@ -34,7 +34,7 @@ EVIDENCE_REPORTS = {
     'e22a-verification.txt', 'e22b-simulation-verification.txt', 'evolution-11-verification.txt',
     'ha-storage-hardening-verification.txt', 'release-pin-verification.txt',
     'replication-receipts-verification.txt', 'export-policy-verification.txt',
-    'replication-repair-verification.txt',
+    'replication-repair-verification.txt', 'replication-gc-plan-verification.txt',
 }
 VPS_ALLOWED={
     'compose.yaml','.dockerignore','init.sh','media_worker.py',
