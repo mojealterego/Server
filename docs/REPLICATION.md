@@ -410,9 +410,17 @@ root in the queued job to one unique authority namespace:
     "crypt1:omega-cas":"vaultA",
     "crypt2:omega-cas":"vaultB"
   },
-  "timeout":15
+  "timeout":240
 }
 ```
+
+The authority's `--timeout` is the per-Rclone-child timeout (1..60 seconds).
+Its framed TLS request deadline is calculated to cover the worst-case
+read + upload + read-back sequence (`max(15, 3 * --timeout + 5)`, capped at
+240 seconds) and is advertised in the authenticated namespace response.
+The worker profile's `timeout` must be at least that advertised deadline;
+`fenced_push` rejects a shorter value before acquiring a lease. Set 240 in
+the example profile to cover the full supported authority timeout range.
 
 Run the existing bounded queue worker with the additional profile:
 
@@ -476,10 +484,10 @@ of this version. No remote deletion or destructive overwrite was added.
 
 `tests/test_replication_mesh.py` adds local TLS/certificate, SQLite epoch and
 restart invalidation, concurrent lease acquisition, heartbeat during a blocked
-remote put, immutable-write, fail-closed key-validation, graceful shutdown and
-namespace-root binding tests (17 cases). `tests/test_replication_worker.py`
+remote put, request-deadline validation, immutable-write, fail-closed
+key-validation, graceful shutdown and namespace-root binding tests (18 cases). `tests/test_replication_worker.py`
 includes the mTLS routing and receipt-shape boundary case (7 cases); the queue,
-GC-plan and GC-CLI modules contain 19, 11 and 4 cases respectively (58 focused
+GC-plan and GC-CLI modules contain 19, 11 and 4 cases respectively (59 focused
 test functions total). The tests were committed, but were not executed in this continuation
 because a complete checkout could not be obtained in the runner (DNS resolution
 for github.com failed). Therefore this code review is IMPLEMENTED, while the
