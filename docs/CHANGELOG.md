@@ -1,3 +1,10 @@
+## v4.7.4 — read-only receipt-pinned remote GC planning
+
+- Added bounded recursive `rclone lsf` inventory with a CAS-key allowlist, finite byte/entry limits, timeout and fail-closed handling for unknown paths.
+- Added mark/sweep planning from a complete, Ed25519-verified retention receipt set. Pinned manifests and all live blocks are checked on each receipt-declared remote before candidates are emitted.
+- Output is always `PLAN_ONLY`; `delete_performed=false`, `apply_supported=false`. There is no delete/apply/force command. Missing/corrupt live data or incomplete inventory blocks candidate output for that remote.
+- Eleven isolated local harness checks passed, including orphan classification without mutating remote bytes and the live-data failure cases. Committed GC tests/CLI contract tests and real Rclone/cloud were not run. Actual destructive GC remains unimplemented by design under the no-deletion constraint.
+
 ## v4.7.3 — conservative CAS missing-object repair
 
 - Added `replicactl repair`: verifies a pinned canonical manifest and fills only absent blocks/manifests from another healthy replica after exact size/SHA-256 checks and read-back.
