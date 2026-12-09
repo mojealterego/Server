@@ -385,15 +385,18 @@ operator fencing of the old authority and controlled transfer of the latest
 database state. If the authority is unavailable, remote writes fail closed.
 
 The resource lock serializes lease transitions with each immutable remote
-operation, but the module does not claim that a process kill can forcibly
-terminate every external Rclone child on every OS. Use a supervisor that kills
-the full service process group and retain the remote immutable/hash checks.
-Because objects are content-addressed and put-if-absent only, a late orphaned
-Rclone process cannot overwrite a different object, but deployment process
-containment still requires qualification. A direct legacy `replicactl push`
-or another process holding usable Rclone credentials bypasses this authority;
-production topology must keep those credentials on the authority host and
-route worker writes through `--mesh-config`.
+operation. Graceful server shutdown drains active request-handler threads
+before releasing the authority `flock`, so a second cooperating authority
+cannot start while an accepted write is still in its critical section. A
+forced process kill still cannot guarantee termination of every external
+Rclone child on every OS. Use a supervisor that kills the full service process
+group and retain the remote immutable/hash checks. Because objects are
+content-addressed and put-if-absent only, a late orphaned Rclone process cannot
+overwrite a different object, but deployment process containment still
+requires qualification. A direct legacy `replicactl push` or another process
+holding usable Rclone credentials bypasses this authority; production topology
+must keep those credentials on the authority host and route worker writes
+through `--mesh-config`.
 
 The enrollment pin list is the authorization boundary: each enrolled worker
 certificate can read and acquire artifact write leases for the configured
