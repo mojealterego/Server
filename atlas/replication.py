@@ -99,6 +99,67 @@ class Replica:
         return True
 
 
+    def list_keys(self, *, max_bytes=64*1024*1024, max_entries=250_000):
+        """Read a bounded recursive inventory of CAS object keys (read-only)."""
+        if type(max_bytes) is not int or not 1<=max_bytes<=256*1024*1024:
+            raise ReplicationError('Invalid remote inventory byte bound')
+        if type(max_entries) is not int or not 1<=max_entries<=1_000_000:
+            raise ReplicationError('Invalid remote inventory entry bound')
+        process=None
+        output=bytearray()
+        try:
+            process=subprocess.Popen(
+                [self.rclone,'lsf',self.root,'--recursive','--files-only','--format','p'],
+                stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                env=self.env,shell=False,
+            )
+            if process.stdout is None:
+                raise ReplicationError('Remote inventory pipe is unavailable')
+            deadline=time.monotonic()+self.timeout
+            with selectors.DefaultSelector() as selector:
+                selector.register(process.stdout,selectors.EVENT_READ)
+                while True:
+                    remaining=deadline-time.monotonic()
+                    if remaining<=0 or not selector.select(remaining):
+                        raise ReplicationError('Remote inventory timeout')
+                    part=os.read(process.stdout.fileno(),min(65536,max_bytes+1-len(output)))
+                    if not part:
+                        break
+                    output.extend(part)
+                    if len(output)>max_bytes:
+                        raise ReplicationError('Remote inventory exceeds byte bound')
+            try:
+                code=process.wait(timeout=max(.01,deadline-time.monotonic()))
+            except subprocess.TimeoutExpired as exc:
+                raise ReplicationError('Remote inventory timeout') from exc
+            if code!=0:
+                raise ReplicationError('Remote inventory failed')
+        except (OSError,subprocess.SubprocessError) as exc:
+            raise ReplicationError('Remote inventory failed') from exc
+        finally:
+            if process is not None:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                if process.stdout is not None:
+                    process.stdout.close()
+
+        try:
+            text=bytes(output).decode('ascii')
+        except UnicodeDecodeError as exc:
+            raise ReplicationError('Remote inventory contains non-ASCII paths') from exc
+        if text and not text.endswith('\n'):
+            raise ReplicationError('Remote inventory is truncated')
+        keys=text[:-1].split('\n') if text else []
+        if len(keys)>max_entries:
+            raise ReplicationError('Remote inventory exceeds entry bound')
+        if len(set(keys))!=len(keys):
+            raise ReplicationError('Remote inventory contains duplicate keys')
+        if any(not isinstance(key,str) or not KEY.fullmatch(key) for key in keys):
+            raise ReplicationError('Remote inventory contains an unknown CAS key')
+        return sorted(keys)
+
+
 def _replicas(replicas):
     if not isinstance(replicas,list) or not 1<=len(replicas)<=8 or any(not isinstance(r,Replica) for r in replicas):
         raise ReplicationError('Expected 1..8 replicas')
