@@ -278,10 +278,13 @@ The SQLite fence database stores a monotonically increasing epoch, owner ID,
 hash of an unguessable lease token and expiry for each resource
 `artifact:<sha256>`. It uses WAL, FULL synchronous commits, owner-only file
 permissions and a persistent authority `flock`. The lock table is fixed-size.
-Acquire, renew, release and each remote put for the same artifact serialize on
-one authority-side resource lock. The lock remains held until the immutable
-remote put and read-back finish, so a newer epoch cannot be granted while an
-older request is still in that critical section.
+Acquire, release and each remote put for the same artifact serialize on one
+authority-side resource lock. The lock remains held until the immutable remote
+put and read-back finish, so a newer epoch cannot be granted while an older
+request is still in that critical section. Heartbeat renewal is deliberately
+not blocked by the long I/O lock: it performs an atomic SQLite token+epoch
+check and expiry update, allowing a valid worker to extend its lease while a
+remote object is being read back. An expired or superseded token cannot renew.
 
 The write API accepts only `blocks/<sha256>` and the matching
 `manifests/<artifact-sha256>.json`. Block content must hash to its path.
@@ -444,12 +447,16 @@ to another host or place it on SMB/NFS. Recovery to another host requires
 operator fencing of the old authority and controlled transfer of the latest
 database state. If the authority is unavailable, remote writes fail closed.
 
-The resource lock serializes lease transitions with each immutable remote
-operation. Graceful server shutdown drains active request-handler threads
-before releasing the authority `flock`, so a second cooperating authority
-cannot start while an accepted write is still in its critical section. A
-forced process kill still cannot guarantee termination of every external
-Rclone child on every OS. Use a supervisor that kills the full service process
+The resource lock serializes acquire/release with each immutable remote
+operation; a token-checked heartbeat renewal can run concurrently with that I/O.
+When a new authority acquires the singleton `flock`, it first invalidates all
+prior lease tokens and expires their rows while preserving their epochs. This
+also rejects stale lease tokens after a controlled database snapshot restore.
+Graceful SIGTERM initiates server shutdown, drains active request-handler
+threads before releasing the authority `flock`, so a second cooperating
+authority cannot start while an accepted write is still in its critical
+section. A forced SIGKILL still cannot guarantee termination of every
+external Rclone child on every OS. Use a supervisor that kills the full service process
 group and retain the remote immutable/hash checks. Because objects are
 content-addressed and put-if-absent only, a late orphaned Rclone process cannot
 overwrite a different object, but deployment process containment still
@@ -467,12 +474,13 @@ of this version. No remote deletion or destructive overwrite was added.
 
 ### Verification status
 
-`tests/test_replication_mesh.py` adds local TLS/certificate, SQLite epoch,
-concurrency, immutable-write, fail-closed key-validation, graceful shutdown,
-namespace-root binding and queue-worker routing tests (15 cases).
-`tests/test_replication_worker.py` includes the mTLS routing and receipt-shape
-boundary case (7 cases); the queue, GC-plan and GC-CLI modules contain 19, 11
-and 4 cases respectively. The tests were committed, but were not executed in this continuation
+`tests/test_replication_mesh.py` adds local TLS/certificate, SQLite epoch and
+restart invalidation, concurrent lease acquisition, heartbeat during a blocked
+remote put, immutable-write, fail-closed key-validation, graceful shutdown and
+namespace-root binding tests (17 cases). `tests/test_replication_worker.py`
+includes the mTLS routing and receipt-shape boundary case (7 cases); the queue,
+GC-plan and GC-CLI modules contain 19, 11 and 4 cases respectively (58 focused
+test functions total). The tests were committed, but were not executed in this continuation
 because a complete checkout could not be obtained in the runner (DNS resolution
 for github.com failed). Therefore this code review is IMPLEMENTED, while the
 committed test modules and full regression remain NOT_RUN; this is not a
