@@ -99,6 +99,14 @@ class FenceStoreTests(unittest.TestCase):
             with self.subTest(ttl=ttl), self.assertRaises(ReplicationMeshError):
                 self.store.acquire(self.resource, "worker-a", ttl)
 
+    def test_authority_startup_invalidation_fences_previous_tokens(self) -> None:
+        first = self.store.acquire(self.resource, "worker-a", 30)
+        self.store.invalidate_active_leases()
+        with self.assertRaises(FenceLost):
+            self.store.assert_active(self.resource, "worker-a", first["token"], first["epoch"])
+        second = self.store.acquire(self.resource, "worker-b", 30)
+        self.assertEqual(second["epoch"], first["epoch"] + 1)
+
     def test_concurrent_acquire_has_exactly_one_winner(self) -> None:
         barrier = threading.Barrier(8)
         outcomes: list[object] = []
