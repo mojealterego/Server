@@ -416,17 +416,30 @@ class ReplicationFenceAuthority:
         resource = request.get("resource")
         if not isinstance(resource, str) or not RESOURCE.fullmatch(resource):
             return 400, {"status": "REJECTED"}
+        if op == "renew":
+            # Heartbeats must remain available while a long immutable Rclone
+            # put holds the resource lock. SQLite serializes renew vs expiry/
+            # reclaim atomically; the token+epoch still fences stale owners.
+            try:
+                if set(request) != {"op", "resource", "token", "epoch", "ttl"}:
+                    raise ReplicationMeshError("Invalid renew fields.")
+                self.store.renew(
+                    {"resource": resource, "owner": owner, "token": request["token"], "epoch": request["epoch"]},
+                    request["ttl"],
+                )
+                return 200, {"status": "RENEWED"}
+            except FenceLost:
+                return 409, {"status": "FENCE_LOST"}
+            except sqlite3.Error:
+                return 503, {"status": "UNAVAILABLE"}
+            except (ReplicationMeshError, ValueError, TypeError, KeyError, OverflowError):
+                return 400, {"status": "REJECTED"}
         with self._stripe(self._locks, resource):
             try:
                 if op == "acquire":
                     if set(request) != {"op", "resource", "ttl"}:
                         raise ReplicationMeshError("Invalid acquire fields.")
                     return 200, {"status": "GRANTED", **self.store.acquire(resource, owner, request["ttl"])}
-                if op == "renew":
-                    if set(request) != {"op", "resource", "token", "epoch", "ttl"}:
-                        raise ReplicationMeshError("Invalid renew fields.")
-                    self.store.renew({"resource": resource, "owner": owner, "token": request["token"], "epoch": request["epoch"]}, request["ttl"])
-                    return 200, {"status": "RENEWED"}
                 if op == "release":
                     if set(request) != {"op", "resource", "token", "epoch"}:
                         raise ReplicationMeshError("Invalid release fields.")
@@ -459,8 +472,9 @@ class ReplicationFenceAuthority:
                 token, epoch = request["token"], request["epoch"]
                 self.store.assert_active(resource, owner, token, epoch)
                 with self._stripe(self._put_locks, ns + "\0" + key):
-                    # Acquire/renew/release use the same resource lock. This lock
-                    # spans the actual immutable remote put and read-back.
+                    # Acquire/release use the resource lock. Renewal is deliberately
+                    # allowed during this long I/O section, but remains token+epoch
+                    # checked and atomic in SQLite.
                     self.store.assert_active(resource, owner, token, epoch)
                     created = self.remotes[ns].ensure(key, data)
                 return 200, {"status": "CREATED" if created else "ALREADY_EXISTS"}
