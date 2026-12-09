@@ -363,6 +363,13 @@ class ReplicationFenceAuthority:
         if not isinstance(request, dict) or not isinstance(owner, str):
             return 400, {"status": "REJECTED"}
         op = request.get("op")
+        if op == "namespaces":
+            if set(request) != {"op"}:
+                return 400, {"status": "REJECTED"}
+            return 200, {
+                "status": "NAMESPACES",
+                "namespaces": {name: replica.root for name, replica in self.remotes.items()},
+            }
         if op == "read":
             if set(request) != {"op", "namespace", "key"}:
                 return 400, {"status": "REJECTED"}
@@ -578,6 +585,20 @@ class FenceClient:
         except (OSError, ssl.SSLError, ValueError, KeyError, TypeError, RecursionError) as exc:
             raise ReplicationMeshError("mTLS authority request failed.") from exc
 
+    def namespace_roots(self) -> dict[str, str]:
+        response = self.request({"op": "namespaces"})
+        values = response.get("namespaces")
+        if response.get("status") != "NAMESPACES" or not isinstance(values, dict) or not 1 <= len(values) <= 8:
+            raise ReplicationMeshError("Authority namespace inventory is invalid.")
+        checked: dict[str, str] = {}
+        for namespace, root in values.items():
+            if not isinstance(namespace, str) or not NAMESPACE.fullmatch(namespace) or not isinstance(root, str) or not REMOTE.fullmatch(root):
+                raise ReplicationMeshError("Authority returned an invalid namespace root.")
+            checked[namespace] = root
+        if len(set(checked.values())) != len(checked):
+            raise ReplicationMeshError("Authority namespace roots are not unique.")
+        return checked
+
     def acquire(self, resource: str, *, ttl: int = 120) -> dict[str, Any]:
         response = self.request({"op": "acquire", "resource": resource, "ttl": ttl})
         if response.get("status") == "BUSY":
@@ -717,6 +738,12 @@ def fenced_push(store: Any, artifact_sha: str, namespaces: dict[str, str], clien
         replicas.append((root, namespace))
     if len({ns for _, ns in replicas}) != len(replicas):
         raise ReplicationMeshError("Replica namespaces must be unique.")
+    # Do not sign a receipt for a caller-supplied root unless the authority
+    # confirms that the namespace actually points to that exact Rclone root.
+    configured_roots = client.namespace_roots()
+    for root, namespace in replicas:
+        if configured_roots.get(namespace) != root:
+            raise ReplicationMeshError("Authority namespace does not match the receipt remote root.")
     lease = client.acquire("artifact:" + artifact_sha, ttl=ttl)
     adapters = [_FencedReplica(root, ns, client, lease) for root, ns in replicas]
     try:
