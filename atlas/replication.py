@@ -215,3 +215,79 @@ def pull(store:ArtifactStore,sha,manifest_sha,replicas,*,workers=1,expected_size
         dest.unlink();_sync_directory(staging)
         return {**result,'status':'REPLICATED'}
     finally:os.close(lock)
+
+
+def repair_missing(sha, manifest_sha, replicas, *, expected_size=None):
+    """Fill missing remote CAS objects from a receipt-pinned healthy replica.
+
+    Existing corrupt objects are never deleted or overwritten. A replica with
+    corrupt bytes remains BLOCKED and requires an operator-controlled repair
+    procedure outside this API.
+    """
+    _replicas(replicas)
+    _check_digest(sha)
+    _check_digest(manifest_sha)
+    if expected_size is not None and (
+        type(expected_size) is not int or not 0 <= expected_size <= MAX_OBJECT
+    ):
+        raise ReplicationError('Invalid expected artifact size')
+
+    raw = _fetch(replicas, 'manifests/' + sha + '.json', MAX_MANIFEST, manifest_sha)
+    manifest = _decode(raw, sha)
+    if expected_size is not None and manifest['size_bytes'] != expected_size:
+        raise ReplicationError('Receipt artifact size mismatch')
+
+    results = []
+    for replica in replicas:
+        repaired = []
+        issues = []
+        for index, block_hash in enumerate(manifest['chunks']):
+            length = min(CHUNK, manifest['size_bytes'] - index * CHUNK)
+            key = 'blocks/' + block_hash
+            try:
+                current = replica.read(key, length)
+            except Missing:
+                try:
+                    data = _fetch(replicas, key, length, block_hash, exact=length)
+                    replica.ensure(key, data)
+                except ReplicationError:
+                    issues.append({'key': key, 'status': 'REPAIR_SOURCE_OR_WRITE_UNAVAILABLE'})
+                else:
+                    repaired.append(key)
+            except ReplicationError:
+                issues.append({'key': key, 'status': 'READ_FAILED'})
+            else:
+                if len(current) != length or digest(current) != block_hash:
+                    issues.append({'key': key, 'status': 'CORRUPT_NOT_OVERWRITTEN'})
+
+        manifest_key = 'manifests/' + sha + '.json'
+        if not issues:
+            try:
+                current_manifest = replica.read(manifest_key, MAX_MANIFEST)
+            except Missing:
+                try:
+                    replica.ensure(manifest_key, raw)
+                except ReplicationError:
+                    issues.append({'key': manifest_key, 'status': 'MANIFEST_REPAIR_FAILED'})
+                else:
+                    repaired.append(manifest_key)
+            except ReplicationError:
+                issues.append({'key': manifest_key, 'status': 'MANIFEST_READ_FAILED'})
+            else:
+                if current_manifest != raw:
+                    issues.append({'key': manifest_key, 'status': 'CORRUPT_MANIFEST_NOT_OVERWRITTEN'})
+
+        status = 'BLOCKED' if issues else ('REPAIRED' if repaired else 'HEALTHY')
+        results.append({
+            'root': replica.root,
+            'status': status,
+            'repaired_objects': repaired,
+            'issues': issues,
+        })
+
+    return {
+        'sha256': sha,
+        'manifest_sha256': manifest_sha,
+        'status': 'BLOCKED' if any(item['status'] == 'BLOCKED' for item in results) else 'VERIFIED',
+        'replicas': results,
+    }
