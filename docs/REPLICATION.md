@@ -60,6 +60,65 @@ availability, immutability, or physical separation. A manifest published in
 an earlier successful transfer may remain visible if the remote later loses
 blocks; pull still verifies every byte.
 
+## Ed25519-signed replication receipts
+
+A successful \`push\` can emit a local receipt binding the artifact SHA-256,
+canonical manifest SHA-256, byte size, issuance timestamp and the exact
+configured replica roots whose objects passed read-back verification. The
+receipt uses Ed25519 and a domain-separated canonical JSON payload. A
+\`pull\` supplied with a receipt verifies its signature against an independently
+pinned Ed25519 public key, checks the requested artifact SHA-256, and binds
+the expected size before fetching or publishing any object.
+
+Create a private key directory and generate the key exactly once:
+
+    install -d -m 700 "$HOME/.omega-x/keys" "$HOME/.omega-x/receipts"
+    umask 077
+    python3 tools/replicactl.py keygen \
+      --key "$HOME/.omega-x/keys/replication-ed25519.pem" \
+      > "$HOME/.omega-x/keys/replication-public.json"
+
+The private key is unencrypted PEM, mode 0600, in an owner-private directory.
+Keep it offline or in a protected operator secret store. The public key is
+base64 Ed25519 SPKI DER; distribute and pin it through a trusted channel that
+is independent of the receipt. Do not trust a public key merely because it is
+embedded in the receipt. Do not reuse the model-signing, TLS or worker keys.
+
+Sign a completed push result and write a new receipt (the destination must not
+already exist and its parent directory must be owner-private):
+
+    python3 tools/replicactl.py --vault "$HOME/.omega-x/cas" \
+      --remote crypt1:omega-cas --remote crypt2:omega-cas \
+      push "$ARTIFACT_SHA" --allow-export \
+      --receipt "$HOME/.omega-x/receipts/$ARTIFACT_SHA.json" \
+      --signing-key "$HOME/.omega-x/keys/replication-ed25519.pem"
+
+Verify that receipt before restore. Obtain the public-key pin from the
+independent operator catalog or administrative channel:
+
+    PUBLIC_KEY=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["public_key"])' \
+      "$HOME/.omega-x/keys/replication-public.json")
+    python3 tools/replicactl.py --vault "$HOME/.omega-x/cas" \
+      --remote crypt1:omega-cas --remote crypt2:omega-cas \
+      pull "$ARTIFACT_SHA" \
+      --receipt "$HOME/.omega-x/receipts/$ARTIFACT_SHA.json" \
+      --public-key "$PUBLIC_KEY"
+
+Receipts and private keys require an owner-private parent directory (0700) and
+owner-only regular files (0600); symlinks, hardlinks and group/world-accessible
+files are rejected. Key generation and receipt publication never overwrite
+an existing path. Receipts contain remote root names, so keep them private.
+Older workflows may still use the explicit \`--manifest-sha256\` pull pin, but
+that pin must itself be obtained through a trusted independent channel.
+
+The signature authenticates the signed push observation; it is not a public
+claim that the object will remain available, that configured remotes belong to
+independent providers or failure domains, or that a cloud provider is durable.
+It does not add expiry, revocation, automatic workflow privacy admission,
+repair, garbage collection, background replication, mTLS or distributed
+fencing. A lost signing key does not invalidate already issued receipts as
+long as the corresponding public key remains trusted.
+
 No encryption is implemented by the replication module itself; encryption
 depends on trusted Rclone configuration. Cross-replica deduplication may expose
 equality to a party seeing plaintext names, and this does not authorize
