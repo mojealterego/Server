@@ -176,17 +176,19 @@ The signature authenticates the signed push observation; it is not a public
 claim that the object will remain available, that configured remotes belong to
 independent providers or failure domains, or that a cloud provider is durable.
 It does not add receipt expiry or revocation, remote trust discovery,
-repair, garbage collection, background replication, mTLS or distributed
-fencing. Workflow privacy admission is enforced by replicactl before push;
-its remote trust file remains an operator-managed assertion. A lost signing
-key does not invalidate already issued receipts as long as the corresponding
-public key remains trusted.
+destructive overwrite repair for corrupt existing objects, garbage collection,
+background replication, mTLS or distributed fencing. The repair command fills
+missing objects only. Workflow privacy admission is enforced by replicactl
+before push/repair; its remote trust file remains an operator-managed assertion.
+A lost signing key does not invalidate already issued receipts as long as the
+corresponding public key remains trusted.
 
 No encryption is implemented by the replication module itself; encryption
 depends on trusted Rclone configuration. Cross-replica deduplication may expose
 equality to a party seeing plaintext names, and this does not authorize
-cross-tenant sharing. No automatic GC, remote repair/overwrite, background
-replication, quorum protocol or automatic privacy admission is implemented.
+cross-tenant sharing. There is no destructive overwrite repair for corrupt
+objects, remote garbage collection, background replication, quorum protocol
+or distributed fencing.
 
 ## Evidence
 
@@ -199,5 +201,22 @@ export authorization and push/pull round trip with the same emulator.
 Python compilation passed. Full repository clone is blocked by DNS in this
 runner; full regression, mobile, actual Rclone binary, real network/cloud and
 VPS remain untested. Earlier verification reports are historical.
+
+
+## Missing-object repair evidence (v4.7.3)
+
+- `repair_missing` verifies a pinned canonical manifest, checks every target
+  block, and fills only absent blocks from another replica after exact size and
+  SHA-256 verification. A missing manifest is published only after all blocks
+  on that replica verify.
+- Existing corrupt blocks/manifests are never deleted or overwritten; the
+  affected replica is returned as `BLOCKED`. Partial safe repairs may be
+  reported alongside that blocked status. This avoids relying on Rclone
+  conditional replacement or provider-specific atomic rename semantics.
+- Seven deterministic in-process filesystem-adapter simulation tests passed:
+  missing-block repair, manifest-last repair, corrupt block protection,
+  corrupt manifest protection, no-valid-source fail-closed, manifest pin
+  mismatch and receipt-size mismatch. Real Rclone/provider interoperability
+  and the committed `tests/test_replication.py` module were not run here.
 
     python3 -m unittest discover -s tests -p test_replication.py -v
