@@ -20,6 +20,7 @@ from atlas.replication import Replica, push, pull, repair_missing, plan_gc
 from atlas.replication_receipt import generate_key, verify_receipt, write_receipt
 from atlas.replication_queue import ReplicationQueue, ReplicationQueueError, SCHEMA as QUEUE_SCHEMA
 from atlas.replication_worker import ReplicationWorkerError, process_claim
+from atlas.replication_mesh import load_client_config
 
 
 def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -107,6 +108,10 @@ def _run_worker(args) -> int:
         raise ValueError("--lease-seconds must be 30..3600.")
     if type(args.heartbeat_seconds) is not int or not 1 <= args.heartbeat_seconds < args.lease_seconds:
         raise ValueError("--heartbeat-seconds must be positive and shorter than the lease.")
+    mesh_client = None
+    mesh_namespaces = None
+    if args.mesh_config is not None:
+        mesh_client, mesh_namespaces = load_client_config(args.mesh_config)
     with ReplicationQueue(args.queue) as queue:
         lock_fd = queue.acquire_worker_lock()
         processed = 0
@@ -129,6 +134,8 @@ def _run_worker(args) -> int:
                         claim,
                         lease_seconds=args.lease_seconds,
                         heartbeat_seconds=args.heartbeat_seconds,
+                        mesh_client=mesh_client,
+                        mesh_namespaces=mesh_namespaces,
                     )
                     queue.complete(claim["job_id"], claim["token"], claim["epoch"], result)
                     state = "COMPLETED"
@@ -226,6 +233,10 @@ def main(argv=None):
     worker.add_argument("--max-idle-seconds", type=int, default=0)
     worker.add_argument("--lease-seconds", type=int, default=300)
     worker.add_argument("--heartbeat-seconds", type=int, default=30)
+    worker.add_argument(
+        "--mesh-config", type=Path,
+        help="Owner-private mTLS replication gateway profile; enables cross-host fenced writes.",
+    )
 
     status = sub.add_parser("queue-status", help="Show redacted queue job status.")
     status.add_argument("--job-id")
