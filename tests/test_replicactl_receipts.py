@@ -18,6 +18,8 @@ class ReplicactlReceiptCLITests(unittest.TestCase):
         self.vault = self.root / "vault"
         self.key = self.root / "signer.pem"
         self.receipt = self.root / "receipt.json"
+        self.workflow_paths = [self.root / name for name in ("tasks.json", "nodes.json", "catalog.json", "plan.json", "leases.sqlite")]
+        self.remote_policy = self.root / "remote-policy.json"
         self.sha = hashlib.sha256(b"artifact").hexdigest()
         self.manifest_sha = hashlib.sha256(b"manifest").hexdigest()
         self.public_key = "MCowBQYDK2VwAyEA" + ("A" * 40)
@@ -34,6 +36,10 @@ class ReplicactlReceiptCLITests(unittest.TestCase):
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
             code = replicactl.main(args)
         return code, output.getvalue(), errors.getvalue()
+
+    def workflow_args(self):
+        names = ("--workflow-tasks", "--workflow-nodes", "--workflow-catalog", "--workflow-plan", "--workflow-db")
+        return [item for name, path in zip(names, self.workflow_paths) for item in (name, str(path))]
 
     def patch_runtime(self):
         stack = contextlib.ExitStack()
@@ -55,13 +61,20 @@ class ReplicactlReceiptCLITests(unittest.TestCase):
         stack = self.patch_runtime()
         push = stack.enter_context(mock.patch.object(replicactl, "push", return_value=self.push_result))
         sign = stack.enter_context(mock.patch.object(replicactl, "write_receipt"))
+        admission = stack.enter_context(mock.patch.object(replicactl, "_workflow_privacy_context", return_value={
+            "artifact_sha256": self.sha, "plan_sha256": "a" * 64, "privacy": "any",
+            "task_ids": ["task"], "authorized_remotes": ["crypt1:omega-cas"],
+            "remote_trust": "not_required",
+        }))
         code, output, _ = self.invoke([
             "--vault", str(self.vault), "--remote", "crypt1:omega-cas",
+            *self.workflow_args(),
             "push", self.sha, "--allow-export", "--receipt", str(self.receipt),
             "--signing-key", str(self.key),
         ])
         self.assertEqual(code, 0)
         push.assert_called_once()
+        admission.assert_called_once()
         sign.assert_called_once_with(self.receipt, self.push_result, self.key)
         self.assertIn(str(self.receipt), output)
 
@@ -74,6 +87,33 @@ class ReplicactlReceiptCLITests(unittest.TestCase):
         ])
         self.assertEqual(code, 1)
         self.assertIn("--receipt and --signing-key", error)
+        push.assert_not_called()
+
+    def test_push_refuses_missing_workflow_context_before_transfer(self):
+        stack = self.patch_runtime()
+        push = stack.enter_context(mock.patch.object(replicactl, "push", return_value=self.push_result))
+        code, _, error = self.invoke([
+            "--vault", str(self.vault), "--remote", "crypt1:omega-cas",
+            "push", self.sha, "--allow-export",
+        ])
+        self.assertEqual(code, 1)
+        self.assertIn("--workflow-tasks", error)
+        push.assert_not_called()
+
+    def test_push_privacy_denial_prevents_any_remote_transfer(self):
+        stack = self.patch_runtime()
+        admission = stack.enter_context(mock.patch.object(
+            replicactl, "_workflow_privacy_context",
+            side_effect=ValueError("local_only artifact cannot be exported"),
+        ))
+        push = stack.enter_context(mock.patch.object(replicactl, "push", return_value=self.push_result))
+        code, _, error = self.invoke([
+            "--vault", str(self.vault), "--remote", "crypt1:omega-cas",
+            *self.workflow_args(), "push", self.sha, "--allow-export",
+        ])
+        self.assertEqual(code, 1)
+        self.assertIn("local_only", error)
+        admission.assert_called_once()
         push.assert_not_called()
 
     def test_pull_verifies_receipt_and_passes_manifest_and_size_pins(self):
