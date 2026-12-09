@@ -235,6 +235,26 @@ class ReplicaGatewayTests(unittest.TestCase):
         with self.assertRaises(ReplicaGatewayError):
             ReplicaGateway({"vaultA":"one:cas"},"short")
 
+
+    def test_ambiguous_transfer_and_content_encoding_headers_are_rejected(self):
+        for extra_headers in (
+            {"Transfer-Encoding": "chunked"},
+            {"Content-Encoding": "gzip"},
+        ):
+            request = Request(
+                f"https://127.0.0.1:{self.server.server_port}/v1/replica/read",
+                data=b'{"op":"read","namespace":"vaultA","key":"blocks/' + b"0"*64 + b'"}',
+                headers={
+                    "Content-Type":"application/json",
+                    "Authorization":"Bearer "+self.token,
+                    **extra_headers,
+                },
+                method="POST",
+            )
+            with self.assertRaises(HTTPError) as error:
+                urlopen(request,context=self.client_context,timeout=5)
+            self.assertEqual(error.exception.code,400)
+
     def test_gateway_only_listens_on_explicit_ipv4(self):
         with self.assertRaises(ReplicaGatewayError):
             ReplicaGatewayServer(("0.0.0.0",0),self.gateway)
