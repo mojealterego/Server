@@ -142,10 +142,12 @@ that pin must itself be obtained through a trusted independent channel.
 The signature authenticates the signed push observation; it is not a public
 claim that the object will remain available, that configured remotes belong to
 independent providers or failure domains, or that a cloud provider is durable.
-It does not add expiry, revocation, automatic workflow privacy admission,
+It does not add receipt expiry or revocation, remote trust discovery,
 repair, garbage collection, background replication, mTLS or distributed
-fencing. A lost signing key does not invalidate already issued receipts as
-long as the corresponding public key remains trusted.
+fencing. Workflow privacy admission is enforced by replicactl before push;
+its remote trust file remains an operator-managed assertion. A lost signing
+key does not invalidate already issued receipts as long as the corresponding
+public key remains trusted.
 
 No encryption is implemented by the replication module itself; encryption
 depends on trusted Rclone configuration. Cross-replica deduplication may expose
