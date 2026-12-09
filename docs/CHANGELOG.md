@@ -1,3 +1,10 @@
+## v4.7.3 — conservative CAS missing-object repair
+
+- Added `replicactl repair`: verifies a pinned canonical manifest and fills only absent blocks/manifests from another healthy replica after exact size/SHA-256 checks and read-back.
+- Repair runs through the same PHASESHIFT workflow privacy gate as push. With a signed receipt, the requested remote roots must exactly match the receipt's replica set.
+- Existing corrupt blocks/manifests are never deleted or overwritten; a replica with corruption is returned as `BLOCKED`. No provider-specific atomic replacement or delete semantics are assumed.
+- Seven deterministic in-process filesystem-adapter simulation cases passed. Actual Rclone/provider interoperability and the committed replication test module were not run in this continuation. Remote GC remains open.
+
 ## v4.7.2 — PHASESHIFT workflow privacy admission for CAS export
 
 - `LeaseStore.export_privacy()` resolves a CAS output SHA-256 to completed workflow lease rows from a verified PHASESHIFT plan; shared artifact bytes inherit the strictest privacy class across all matching task records.
