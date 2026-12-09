@@ -58,7 +58,6 @@ class ReplicationGcCliTests(unittest.TestCase):
             mock.call(self.receipts[1], self.public_key),
         ])
         self.assertTrue(planner.called)
-        self.assertIsNone(planner.call_args.kwargs["retention_set_complete"] if "retention_set_complete" not in planner.call_args.kwargs else planner.call_args.kwargs["retention_set_complete"] is False)
         self.assertEqual(planner.call_args.kwargs["retention_set_complete"], True)
         store.assert_not_called()
         self.assertIn('"delete_performed": false', output)
