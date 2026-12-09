@@ -75,7 +75,7 @@ def _workflow_privacy_context(args, artifact_sha256: str, replicas: list[Replica
     )
     if any(path is None for path in required):
         raise ValueError(
-            "push/repair requires --workflow-tasks, --workflow-nodes, --workflow-catalog, "
+            "push/repair/enqueue-push requires --workflow-tasks, --workflow-nodes, --workflow-catalog, "
             "--workflow-plan and --workflow-db for privacy admission."
         )
     tasks = _read_workflow_json(args.workflow_tasks)
@@ -237,7 +237,59 @@ def main(argv=None):
             print(json.dumps(generate_key(args.key), sort_keys=True))
             return 0
 
-        if not args.remote:
+        if args.action == "queue-status":
+            if args.queue is None:
+                raise ValueError("queue-status requires --queue.")
+            with ReplicationQueue(args.queue) as queue:
+                result = queue.status(args.job_id) if args.job_id else queue.list_jobs(limit=args.limit)
+            print(json.dumps(result, sort_keys=True))
+            return 0
+
+        if args.action == "worker":
+            return _run_worker(args)
+
+        if args.action == "enqueue-push":
+            if args.queue is None or args.vault is None:
+                raise ValueError("enqueue-push requires --queue and --vault.")
+            if not args.remote:
+                raise ValueError("enqueue-push requires at least one --remote.")
+            if (args.receipt is None) != (args.signing_key is None):
+                raise ValueError("--receipt and --signing-key must be supplied together.")
+            replicas = [Replica(remote, timeout=args.timeout) for remote in args.remote]
+            authorization = _workflow_privacy_context(args, args.sha256, replicas)
+            store = ArtifactStore(args.vault)
+            store.verify(args.sha256)
+            required_paths = {
+                "tasks": args.workflow_tasks,
+                "nodes": args.workflow_nodes,
+                "catalog": args.workflow_catalog,
+                "plan": args.workflow_plan,
+                "db": args.workflow_db,
+            }
+            if any(path is None for path in required_paths.values()):
+                raise ValueError("All workflow path arguments are required for enqueue-push.")
+            payload = {
+                "schema": QUEUE_SCHEMA,
+                "artifact_sha256": args.sha256,
+                "vault_path": str(args.vault.absolute()),
+                "remote_roots": [replica.root for replica in replicas],
+                "plan_sha256": authorization["plan_sha256"],
+                "privacy": authorization["privacy"],
+                "task_ids": authorization["task_ids"],
+                "workflow_paths": {name: str(path.absolute()) for name, path in required_paths.items()},
+                "remote_policy_path": str(args.remote_policy.absolute()) if args.remote_policy else None,
+                "receipt_path": str(args.receipt.absolute()) if args.receipt else None,
+                "signing_key_path": str(args.signing_key.absolute()) if args.signing_key else None,
+                "timeout_seconds": args.timeout,
+                "workers": args.workers,
+                "allow_export": True,
+            }
+            with ReplicationQueue(args.queue) as queue:
+                queued = queue.enqueue(payload, max_attempts=args.max_attempts)
+            print(json.dumps({**queued, "export_authorization": authorization}, sort_keys=True))
+            return 0
+
+        if args.action in ("push", "pull", "repair", "gc-plan") and not args.remote:
             raise ValueError("An explicit --remote is required.")
         if args.action in ("push", "pull") and args.vault is None:
             raise ValueError("push/pull require --vault.")
