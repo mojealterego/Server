@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import signal
 import socket
 import socketserver
 import sqlite3
@@ -791,7 +792,23 @@ def main(argv: list[str] | None = None) -> int:
                         timeout=args.timeout, max_clients=args.max_clients,
                         allow_network=args.allow_network) as server:
             print("Replication fencing authority listening on " + str(server.server_address), file=sys.stderr, flush=True)
-            server.serve_forever(poll_interval=0.25)
+            previous_sigterm = signal.getsignal(signal.SIGTERM)
+            shutdown_requested = threading.Event()
+
+            def request_shutdown(_signum: int, _frame: Any) -> None:
+                if not shutdown_requested.is_set():
+                    shutdown_requested.set()
+                    threading.Thread(
+                        target=server.shutdown,
+                        name="omega-replication-authority-shutdown",
+                        daemon=True,
+                    ).start()
+
+            signal.signal(signal.SIGTERM, request_shutdown)
+            try:
+                server.serve_forever(poll_interval=0.25)
+            finally:
+                signal.signal(signal.SIGTERM, previous_sigterm)
         return 0
     except KeyboardInterrupt:
         return 130
