@@ -107,6 +107,21 @@ class ReplicationTests(unittest.TestCase):
         self.assertEqual(block.read_bytes(),b'corrupt')
         self.assertIn('CORRUPT_NOT_OVERWRITTEN',[i['status'] for i in result['replicas'][0]['issues']])
 
+    def test_repair_never_overwrites_corrupt_manifest(self):
+        info=push(self.src,self.sha,[self.a,self.b])
+        manifest=self.manifest('one');manifest.write_bytes(b'corrupt')
+        result=repair_missing(self.sha,info['manifest_sha256'],[self.a,self.b])
+        self.assertEqual(result['status'],'BLOCKED')
+        self.assertEqual(manifest.read_bytes(),b'corrupt')
+        self.assertIn('CORRUPT_MANIFEST_NOT_OVERWRITTEN',[i['status'] for i in result['replicas'][0]['issues']])
+
+    def test_repair_enforces_receipt_size_pin_before_mutation(self):
+        info=push(self.src,self.sha,[self.a,self.b])
+        missing=self.block('one',self.blocks[0]);missing.unlink()
+        with self.assertRaises(ReplicationError):
+            repair_missing(self.sha,info['manifest_sha256'],[self.a,self.b],expected_size=len(self.payload)+1)
+        self.assertFalse(missing.exists())
+
     def test_repair_refuses_manifest_pin_mismatch_before_writes(self):
         push(self.src,self.sha,[self.a,self.b])
         missing=self.block('one',self.blocks[0]);missing.unlink()
