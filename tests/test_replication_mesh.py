@@ -227,6 +227,7 @@ class ReplicationMeshTests(unittest.TestCase):
         self.thread.join(3)
 
     def test_mtls_fence_and_immutable_put_round_trip(self) -> None:
+        self.assertEqual(self.client.namespace_roots(), {"vault": "test:cas"})
         lease = self.client.acquire("artifact:" + "b" * 64, ttl=20)
         block = b"small immutable block"
         key = "blocks/" + hashlib.sha256(block).hexdigest()
@@ -390,6 +391,22 @@ class ReplicationMeshTests(unittest.TestCase):
         self.assertEqual(result, [True])
         contender.lock_authority()
         contender.close()
+
+    def test_fenced_push_refuses_namespace_root_mismatch_before_acquire(self) -> None:
+        cas = ArtifactStore(self.root / "cas")
+        payload_file = self.root / "mismatched.bin"
+        payload_file.write_bytes(b"this must not be sent to a different root")
+        artifact_sha = cas.put(payload_file)["sha256"]
+        with self.assertRaises(ReplicationMeshError):
+            fenced_push(
+                cas,
+                artifact_sha,
+                {"wrong:cas": "vault"},
+                self.client,
+                ttl=30,
+                heartbeat_seconds=2,
+            )
+        self.assertEqual(FakeReplica.stores["test:cas"], {})
 
     def test_fenced_push_reuses_existing_cas_protocol(self) -> None:
         cas = ArtifactStore(self.root / "cas")
