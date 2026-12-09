@@ -99,6 +99,29 @@ class FenceStoreTests(unittest.TestCase):
             with self.subTest(ttl=ttl), self.assertRaises(ReplicationMeshError):
                 self.store.acquire(self.resource, "worker-a", ttl)
 
+    def test_concurrent_acquire_has_exactly_one_winner(self) -> None:
+        barrier = threading.Barrier(8)
+        outcomes: list[object] = []
+        guard = threading.Lock()
+
+        def attempt(index: int) -> None:
+            barrier.wait()
+            try:
+                value: object = self.store.acquire(self.resource, f"node-{index}", 30)
+            except FenceBusy as exc:
+                value = exc
+            with guard:
+                outcomes.append(value)
+
+        threads = [threading.Thread(target=attempt, args=(i,)) for i in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(5)
+        self.assertTrue(all(not thread.is_alive() for thread in threads))
+        self.assertEqual(sum(isinstance(value, dict) for value in outcomes), 1)
+        self.assertEqual(sum(isinstance(value, FenceBusy) for value in outcomes), 7)
+
 
 class ReplicationMeshTests(unittest.TestCase):
     @classmethod
@@ -241,6 +264,23 @@ class ReplicationMeshTests(unittest.TestCase):
             "worker-1",
         )
         self.assertEqual(status, 400)
+
+    def test_write_rejects_hash_mismatch_before_remote_mutation(self) -> None:
+        lease = self.client.acquire("artifact:" + "f" * 64, ttl=20)
+        payload = b"wrong bytes for the requested content key"
+        request = {
+            "op": "put-if-absent",
+            "resource": lease["resource"],
+            "token": lease["token"],
+            "epoch": lease["epoch"],
+            "namespace": "vault",
+            "key": "blocks/" + "0" * 64,
+            "data": __import__("base64").b64encode(payload).decode("ascii"),
+        }
+        status, response = self.authority.handle(request, "worker-1")
+        self.assertEqual(status, 400)
+        self.assertEqual(response["status"], "REJECTED")
+        self.assertEqual(FakeReplica.stores["test:cas"], {})
 
     def test_single_authority_lock_prevents_two_writers(self) -> None:
         second = ReplicationFenceAuthority(
