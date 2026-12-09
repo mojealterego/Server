@@ -303,6 +303,28 @@ class ReplicationMeshTests(unittest.TestCase):
         with self.assertRaises(ReplicationMeshError):
             FenceClient("127.0.0.1", self.server.server_address[1], context, self.server_pin, timeout=3)
 
+    def test_tls_private_key_symlink_and_insecure_permissions_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            linked_key = root / "linked.key"
+            linked_key.symlink_to(self.__class__.root / "worker.key")
+            with self.assertRaises(ReplicationMeshError):
+                create_client_context(
+                    self.__class__.root / "ca.pem",
+                    self.__class__.root / "worker.pem",
+                    linked_key,
+                )
+
+            shared_key = root / "shared.key"
+            shared_key.write_bytes((self.__class__.root / "worker.key").read_bytes())
+            shared_key.chmod(0o644)
+            with self.assertRaises(ReplicationMeshError):
+                create_client_context(
+                    self.__class__.root / "ca.pem",
+                    self.__class__.root / "worker.pem",
+                    shared_key,
+                )
+
     def test_wrong_server_pin_is_rejected(self) -> None:
         client = FenceClient(
             "127.0.0.1",
