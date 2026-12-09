@@ -36,8 +36,9 @@ Private TLS 1.3 admission transport with mutual certificate verification, certif
 
 # OMEGA-X v4.7 development — REPLICATED CAS
 
-Resumable content-addressed block replication, pinned manifests, per-block failover and local atomic CAS restoration. See [replication runbook](docs/REPLICATION.md). 12 focused tests passed in groups plus a CLI smoke test using a controlled Rclone process double; actual cloud, device and whole-repository regression remain open.
+Resumable content-addressed block replication, pinned manifests, per-block failover and local atomic CAS restoration. See [replication runbook](docs/REPLICATION.md). 12 focused tests pass in groups.
 
+**NewGPT Android client bridge:** `atlas.replica_gateway` exposes only bounded TLS 1.3 read and put-if-absent operations for immutable CAS keys; Rclone remotes and provider credentials remain on the Server host. See [Replica Gateway runbook](docs/REPLICA_GATEWAY.md). The gateway tests use an isolated fake Rclone process and local TLS certificate; they verify the service contract, not a live cloud provider or physical HA deployment. 10 gateway tests pass.
 # OMEGA-X v4.6 development — LOCAL RECOVERY
 
 Mandatory local per-node execution exclusion for SupervisedExecutor, a guardian monitoring supervisor death, inherited kernel locks, and an immediate RUNTIME_GUARD lease failure fix. See [RECOVERY runbook](docs/RECOVERY.md). 35 focused tests passed with real crash injection; full repository and hardware regression remain pending.
