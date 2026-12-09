@@ -24,6 +24,7 @@ class ReplicationQueueTests(unittest.TestCase):
         self.payload = {
             "schema": SCHEMA,
             "artifact_sha256": "a" * 64,
+            "vault_path": "/private/cas",
             "remote_roots": ["crypt1:omega-cas", "crypt2:omega-cas"],
             "plan_sha256": "b" * 64,
             "privacy": "any",
@@ -54,6 +55,10 @@ class ReplicationQueueTests(unittest.TestCase):
         self.assertEqual(second["status"], "QUEUED")
         self.assertEqual(len(self.queue.list_jobs()), 1)
 
+    def test_idempotent_enqueue_rejects_a_changed_retry_budget(self):
+        self.queue.enqueue(self.payload, max_attempts=3, now_ns=100)
+        with self.assertRaisesRegex(ReplicationQueueError, "different retry budget"):
+            self.queue.enqueue(copy.deepcopy(self.payload), max_attempts=5, now_ns=101)
     def test_payload_change_produces_a_distinct_idempotency_key(self):
         first = self.queue.enqueue(self.payload, now_ns=100)
         altered = copy.deepcopy(self.payload)
