@@ -36,7 +36,7 @@ Private TLS 1.3 admission transport with mutual certificate verification, certif
 
 # OMEGA-X v4.7.6 development — mTLS DISTRIBUTED CAS FENCING
 
-Added a TLS 1.3 mutual-authenticated replication authority. Multiple hosts can run queue workers while the single owner-controlled authority serializes per-artifact fencing epochs with immutable CAS puts and Rclone read-back. The authority owns Rclone credentials; workers use an owner-private `--mesh-config`. See [replication and fencing runbook](docs/REPLICATION.md). No multi-master consensus, HA authority failover, remote delete or overwrite is implemented. The new mesh tests and full repository regression are committed but NOT_RUN in this continuation; no SIM_PASS or production certification is claimed.
+Added a TLS 1.3 mutual-authenticated replication authority. Multiple hosts can run queue workers while the single owner-controlled authority serializes per-artifact fencing epochs with immutable CAS puts and Rclone read-back. The authority owns Rclone credentials; workers use an owner-private `--mesh-config`. Before lease acquisition, the worker verifies the authority's authenticated namespace-to-Rclone-root map against the exact receipt roots. Fencing metadata remains outside the Ed25519 CAS receipt schema. See [replication and fencing runbook](docs/REPLICATION.md). No multi-master consensus, HA authority failover, remote delete or overwrite is implemented. The 56 focused queue/worker/mesh/GC test cases and full repository regression are committed but NOT_RUN in this continuation; no SIM_PASS or production certification is claimed.
 
 # OMEGA-X v4.7.5 development — BOUNDED BACKGROUND CAS REPLICATION
 
