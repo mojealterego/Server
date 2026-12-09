@@ -16,7 +16,7 @@ from typing import Any
 SCHEMA = "omega.atlas.replication-job.v1"
 DOMAIN = b"OMEGA-X replication queue job v1\x00"
 MAX_PAYLOAD_BYTES = 64 * 1024
-MAX_JOBS = 10_000
+MAX_JOBS = 2_048
 MAX_ATTEMPTS = 10
 ROOT = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}:[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\Z")
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
@@ -75,6 +75,7 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     expected = {
         "schema",
         "artifact_sha256",
+        "vault_path",
         "remote_roots",
         "plan_sha256",
         "privacy",
@@ -92,6 +93,11 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     for name in ("artifact_sha256", "plan_sha256"):
         value = payload[name]
         _require(isinstance(value, str) and HEX64.fullmatch(value) is not None, f"Invalid {name}.")
+    _require(
+        isinstance(payload["vault_path"], str)
+        and 0 < len(payload["vault_path"]) <= PATH_LIMIT,
+        "Invalid local CAS vault path.",
+    )
     roots = payload["remote_roots"]
     _require(isinstance(roots, list) and 1 <= len(roots) <= 8, "Expected 1..8 remote roots.")
     _require(
@@ -259,6 +265,7 @@ class ReplicationQueue:
         try:
             row = self.conn.execute("SELECT status,attempt,max_attempts FROM jobs WHERE job_id=?", (job_id,)).fetchone()
             if row is not None:
+                _require(row[2] == max_attempts, "Idempotent queue job already exists with a different retry budget.")
                 self.conn.execute("COMMIT")
                 return {"job_id": job_id, "status": row[0], "attempt": row[1], "max_attempts": row[2], "idempotent": True}
             count = self.conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
