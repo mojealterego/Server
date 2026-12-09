@@ -2,8 +2,8 @@
 
 - Repository: `mojealterego/Server`. Continue on `main` only; do not create branches or delete files. Complete roadmap subpoints in order and update this roadmap plus the evidence report after each completed point. APK/build packaging remains the final gate.
 - Observed HEAD before this checkpoint: `8741f3d9d5b3251e121649acdd258cec649a116b`. Recent main commits cover HTTP request framing/timeouts, fixed-stripe replica write locks, and bounded owner-private token/remote configuration reads.
-- v4.7 Replicated CAS is implemented with focused local/simulated evidence, but is not production-certified. Open work recorded below remains open: signed receipts, workflow-level privacy admission, repair/GC, background replication, mTLS and distributed fencing; actual Rclone/cloud/VPS/mobile qualification and independent failure-domain proof are not established.
-- Verification boundary in this continuation: attempted a fresh shallow clone of `main` to execute tests against current source; the runner failed DNS resolution for `github.com`. No new test run is claimed. Historical focused results stay historical; an unavailable full checkout is not PASS. Preserve `LOCAL_PASS`, `SIM_PASS`, `DEVICE_NOT_RUN` and external deployment evidence as distinct states.
+- v4.7 Replicated CAS remains non-production-certified. The first open subpoint, signed receipts, is now implemented as Ed25519 receipts with independently pinned public-key verification and restore size binding. Remaining work stays ordered: workflow-level privacy admission, repair/GC, background replication, mTLS and distributed fencing. Actual Rclone/cloud/VPS/mobile qualification and independent failure-domain proof are not established.
+- Verification boundary in this continuation: the receipt module's focused isolated harness completed 16/16 tests with real OpenSSL Ed25519 and local filesystem checks (LOCAL_PASS). A fresh shallow clone of main still failed DNS resolution for github.com; therefore tests/test_replication.py, CLI/full import-graph integration and full repository regression remain NOT_RUN. An unavailable full checkout is not PASS. Preserve LOCAL_PASS, SIM_PASS, DEVICE_NOT_RUN and external deployment evidence as distinct states.
 - Resume at the first incomplete roadmap item, not by jumping to a later feature. For each subpoint: inspect current source and tests, implement the smallest complete change, run available targeted and regression tests, then record exact commit, commands, outcomes and remaining limits.
 
 ---
@@ -353,11 +353,17 @@ Compute v5.1 autonomous scheduler is still open; no compute completion claim in 
 - Verified: 16 new local mTLS tests + 10 CAPCTL tests in a single 26/26 passing run with real TLS and separate CLI processes. Full repository and physical-device regression remains open.
 - Open: certificate lifecycle automation and revocation, discovery, independently signed receipts, distributed membership/lease, network telemetry, authenticated dispatch, durable audit and real mobile/VPS deployment. This is an admission transport, not a full peer-to-peer mesh.
 
+# v4.7.1 — ED25519 REPLICATION RECEIPTS
+
+- Implemented: owner-private Ed25519 key generation; canonical, domain-separated receipt signing for a completed CAS push; receipt binds artifact SHA-256, manifest SHA-256, byte size, issuance timestamp and up to eight replica read-back results. Restore verifies against an independently pinned public key and checks artifact hash and expected size before staging.
+- Verified: 16 focused receipt-module tests passed in an isolated minimal harness (Python 3.13.5, OpenSSL 3.5.5), including real signing/verification, wrong key pin, payload/signature tamper, duplicate JSON fields, symlink/hardlink, unsafe mode, size bounds and no-overwrite. This is focused LOCAL_PASS, not full repository regression.
+- Open: automated workflow privacy admission, repair/GC, background replication, mTLS control plane and distributed fencing. Full repository suite, receipt CLI integration within the full import graph, Rclone binary/provider, VPS, Android and cloud restore remain NOT_RUN here. Ed25519 proves signer authenticity, not future availability or physical failure-domain independence.
+
 # v4.7 development — REPLICATED CAS
 
 - Implemented: explicit push/pull via Rclone, fixed 4 MiB deduplicated blocks, upload/read-back verification, manifest-last publication, pinned manifest and artifact SHA-256, replica failover, resumable Merkle staging and atomic local CAS publication without duplicating the artifact.
 - Verified: 12 focused tests run in groups, plus explicit CLI authorization and round trip; real upstream ArtifactStore/Merkle code with controlled Rclone subprocess. Full repository regression, real Rclone/provider/VPS/mobile validation remain open.
-- Open: signed receipts, automatic workflow privacy policy on exports, repair and GC, background replication, mTLS control plane and distributed fencing. Separate configured remotes do not prove independent failure domains.
+- Open: see v4.7.1 receipt record above; automatic workflow privacy policy on exports, repair/GC, background replication, mTLS control plane and distributed fencing remain incomplete. Separate configured remotes do not prove independent failure domains.
 
 # v4.6 development — LOCAL RECOVERY
 
