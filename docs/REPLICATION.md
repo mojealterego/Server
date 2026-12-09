@@ -293,6 +293,62 @@ arbitrary path, shell or arbitrary Rclone-command endpoint.
 
 ### Provision the authority
 
+First issue a private CA, one serverAuth certificate and a distinct clientAuth
+certificate per worker. The server certificate SAN must contain the exact DNS
+name or IP address used by the workers. The CA private key stays offline after
+issuance; the worker keys must never be copied into the authority host. The
+following OpenSSL example uses an EC P-256 lab CA:
+
+```sh
+install -d -m 700 /private/omega-mtls
+cd /private/omega-mtls
+umask 077
+
+cat > ca.ext <<'EOF'
+basicConstraints=critical,CA:TRUE,pathlen:0
+keyUsage=critical,keyCertSign,cRLSign
+subjectKeyIdentifier=hash
+EOF
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+  -days 365 -subj "/CN=OMEGA Replication CA" \
+  -keyout ca.key -out ca.pem -extfile ca.ext
+chmod 600 ca.key
+
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+  -subj "/CN=replication.example.net" \
+  -keyout authority.key -out authority.csr
+cat > authority.ext <<'EOF'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:replication.example.net,IP:192.0.2.10
+EOF
+openssl x509 -req -in authority.csr -CA ca.pem -CAkey ca.key \
+  -CAcreateserial -days 90 -extfile authority.ext -out authority.pem
+chmod 600 authority.key
+
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+  -subj "/CN=s24-worker" -keyout s24-worker.key -out s24-worker.csr
+cat > s24-worker.ext <<'EOF'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=clientAuth
+EOF
+openssl x509 -req -in s24-worker.csr -CA ca.pem -CAkey ca.key \
+  -CAcreateserial -days 90 -extfile s24-worker.ext -out s24-worker.pem
+chmod 600 s24-worker.key
+
+# SHA-256 over DER leaf certificates; copy the lowercase hex values exactly.
+openssl x509 -in authority.pem -outform DER | sha256sum
+openssl x509 -in s24-worker.pem -outform DER | sha256sum
+```
+
+Replace the example DNS/IP values with the authority's real address and issue
+one independent client key/certificate per worker. The certificate pin map
+enrolls each exact client leaf fingerprint as a worker node ID. Rotate pins
+through an operator-controlled procedure; no automatic CRL/OCSP distribution
+is implemented.
+
 Create a private remotes file and a client certificate pin file. Replace the
 example roots and fingerprints with operator-controlled values delivered
 through a trusted channel:
@@ -364,11 +420,15 @@ python3 tools/replicactl.py \
   --mesh-config /private/s24-replication-mtls.json
 ```
 
-The namespace map must exactly match the queued remote roots. The worker still
-revalidates the PHASESHIFT workflow provenance, plan identity, privacy class,
-artifact bytes and remote trust policy immediately before calling
-`fenced_push`. Queue heartbeats remain local SQLite fencing; the mTLS
-authority adds a separate cross-host write fence. A lost authority connection
+The namespace map must exactly match the queued remote roots.
+Before acquiring a lease, `fenced_push` also asks the authenticated authority
+for its current namespace-to-root map and checks each exact Rclone root against
+the queued receipt roots; a profile that points a namespace at the wrong
+remote is rejected before any remote write. The worker still revalidates the
+PHASESHIFT workflow provenance, plan identity, privacy class, artifact bytes
+and remote trust policy immediately before calling `fenced_push`. Queue
+heartbeats remain local SQLite fencing; the mTLS authority adds a separate
+cross-host write fence. A lost authority connection
 or expired/superseded lease fails the job and enters the existing bounded retry
 policy. The receipt writer remains retry-idempotent.
 
@@ -408,9 +468,11 @@ of this version. No remote deletion or destructive overwrite was added.
 ### Verification status
 
 `tests/test_replication_mesh.py` adds local TLS/certificate, SQLite epoch,
-concurrency, immutable-write, fail-closed key-validation and queue-worker
-routing tests. `tests/test_replication_worker.py` includes the mTLS routing
-case. The tests were committed, but were not executed in this continuation
+concurrency, immutable-write, fail-closed key-validation, graceful shutdown,
+namespace-root binding and queue-worker routing tests (15 cases).
+`tests/test_replication_worker.py` includes the mTLS routing and receipt-shape
+boundary case (7 cases); the queue, GC-plan and GC-CLI modules contain 19, 11
+and 4 cases respectively. The tests were committed, but were not executed in this continuation
 because a complete checkout could not be obtained in the runner (DNS resolution
 for github.com failed). Therefore this code review is IMPLEMENTED, while the
 committed test modules and full regression remain NOT_RUN; this is not a
