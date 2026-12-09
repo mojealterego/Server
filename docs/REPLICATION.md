@@ -34,23 +34,51 @@ distributed consensus, remote execution or a distributed lease.
 
 Configure actual independent Rclone remotes, preferably separately encrypted
 crypt remotes (verify SSH host keys where applicable). Keep credentials out of
-Git. Choose an authorized artifact SHA256 returned by casctl put or an
-execution receipt. The CLI requires explicit --allow-export; this is an
-operator decision, not automated workflow privacy enforcement. Never export
-local_only or other restricted data. Use private paths for receipts and CAS.
+Git. CAS export is admitted from the exact PHASESHIFT workflow that produced
+the artifact; an arbitrary hash, a partial task or a manually asserted privacy
+label is not sufficient. The CLI requires explicit \`--allow-export\` and all
+five workflow inputs before any remote write:
 
     python3 tools/replicactl.py --vault "$HOME/.omega-x/cas" \
       --remote crypt1:omega-cas --remote crypt2:omega-cas \
+      --workflow-tasks "$HOME/.omega-x/workflow/tasks.json" \
+      --workflow-nodes "$HOME/.omega-x/workflow/nodes.json" \
+      --workflow-catalog "$HOME/.omega-x/workflow/catalog.json" \
+      --workflow-plan "$HOME/.omega-x/workflow/plan.json" \
+      --workflow-db "$HOME/.omega-x/state/leases.sqlite" \
       push "$ARTIFACT_SHA" --allow-export
 
-Retain the resulting manifest_sha256 independently of the replicas. Restore
-on another host (with configured remotes and an existing private vault parent):
+The exporter verifies the workflow certificate and resolves the artifact SHA
+against completed lease records. If several completed tasks produced identical
+bytes, the strictest effective privacy class wins. Missing provenance, a
+retired plan or an artifact hash recorded under another plan blocks export.
+\`local_only\` is never sent to any remote. \`any\` still requires the explicit
+operator confirmation above. \`trusted_only\` additionally requires a private,
+owner-only policy mapping every exact selected remote root to \`trusted\`:
+
+    install -d -m 700 "$HOME/.omega-x/policy"
+    cat > "$HOME/.omega-x/policy/replicas.json" <<'JSON'
+    {"schema":"omega.atlas.replication-remote-policy.v1","remotes":{"crypt1:omega-cas":"trusted","crypt2:omega-cas":"trusted"}}
+    JSON
+    chmod 600 "$HOME/.omega-x/policy/replicas.json"
+
+Place \`--remote-policy "$HOME/.omega-x/policy/replicas.json"\` before the
+\`push\` subcommand in the command above. The policy must exactly match all
+selected remote roots; missing entries, extra entries or any \`untrusted\`
+destination fail closed. The trust file is an operator assertion about the
+configured Rclone destinations, not an independent provider attestation.
+Use owner-private directories and files. Retain the resulting
+\`manifest_sha256\` independently of replicas.
+
+Restore on another host (with configured remotes and an existing private vault
+parent). A receipt plus an independently pinned public key is preferred:
 
     python3 tools/replicactl.py --vault "$HOME/.omega-x/cas" \
       --remote crypt1:omega-cas --remote crypt2:omega-cas \
-      pull "$ARTIFACT_SHA" --manifest-sha256 "$MANIFEST_SHA"
+      pull "$ARTIFACT_SHA" --receipt "$RECEIPT" --public-key "$PUBLIC_KEY"
 
-    python3 tools/casctl.py --vault "$HOME/.omega-x/cas" verify "$ARTIFACT_SHA"
+Older restore workflows may still use the independently trusted
+\`--manifest-sha256\` pin.
 
 Use casctl restore to materialize a new destination if needed. A failed push
 may already have deposited blocks or a completed manifest on an earlier
