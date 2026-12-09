@@ -344,6 +344,7 @@ class ReplicationFenceAuthority:
         if type(timeout) is not int or not 1 <= timeout <= 60:
             raise ReplicationMeshError("Rclone timeout must be 1..60 seconds.")
         self.store = FenceStore(db)
+        self.request_timeout = 15
         self._locks = tuple(threading.RLock() for _ in range(64))
         self._put_locks = tuple(threading.Lock() for _ in range(64))
         self.lock_fd: int | None = None
@@ -396,6 +397,7 @@ class ReplicationFenceAuthority:
             return 200, {
                 "status": "NAMESPACES",
                 "namespaces": {name: replica.root for name, replica in self.remotes.items()},
+                "request_timeout": self.request_timeout,
             }
         if op == "read":
             if set(request) != {"op", "namespace", "key"}:
@@ -539,6 +541,7 @@ class MeshServer(socketserver.ThreadingTCPServer):
         if context.verify_mode != ssl.CERT_REQUIRED or context.minimum_version != ssl.TLSVersion.TLSv1_3 or context.maximum_version != ssl.TLSVersion.TLSv1_3:
             raise ReplicationMeshError("TLS 1.3 and client certificates are mandatory.")
         self.authority, self.context, self.timeout = authority, context, timeout
+        self.authority.request_timeout = timeout
         self.slots = threading.BoundedSemaphore(max_clients)
         super().__init__(address, MeshHandler)
         try:
@@ -594,7 +597,7 @@ class FenceClient:
     def __init__(self, host: str, port: int, context: ssl.SSLContext, server_pin: str, *, timeout: int = 15):
         if not isinstance(host, str) or not host or len(host) > 253:
             raise ReplicationMeshError("Invalid authority host.")
-        if type(port) is not int or not 1 <= port <= 65535 or type(timeout) is not int or not 1 <= timeout <= 60:
+        if type(port) is not int or not 1 <= port <= 65535 or type(timeout) is not int or not 1 <= timeout <= 240:
             raise ReplicationMeshError("Invalid authority port or timeout.")
         if not isinstance(server_pin, str) or not HEX.fullmatch(server_pin):
             raise ReplicationMeshError("Invalid authority certificate pin.")
@@ -629,8 +632,11 @@ class FenceClient:
     def namespace_roots(self) -> dict[str, str]:
         response = self.request({"op": "namespaces"})
         values = response.get("namespaces")
+        required_timeout = response.get("request_timeout")
         if response.get("status") != "NAMESPACES" or not isinstance(values, dict) or not 1 <= len(values) <= 8:
             raise ReplicationMeshError("Authority namespace inventory is invalid.")
+        if type(required_timeout) is not int or not 1 <= required_timeout <= 240 or self.timeout < required_timeout:
+            raise ReplicationMeshError("Worker timeout is shorter than the authority request deadline.")
         checked: dict[str, str] = {}
         for namespace, root in values.items():
             if not isinstance(namespace, str) or not NAMESPACE.fullmatch(namespace) or not isinstance(root, str) or not REMOTE.fullmatch(root):
