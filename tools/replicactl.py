@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from atlas.artifacts import ArtifactStore
 from atlas.export_policy import authorize_export
 from atlas.phaselease import LeaseStore
-from atlas.replication import Replica, push, pull, repair_missing
+from atlas.replication import Replica, push, pull, repair_missing, plan_gc
 from atlas.replication_receipt import generate_key, verify_receipt, write_receipt
 
 
@@ -129,6 +129,11 @@ def main(argv=None):
     repair.add_argument("--public-key")
     repair.add_argument("--allow-export", action="store_true", required=True)
 
+    gc = sub.add_parser("gc-plan", help="Create a read-only mark/sweep inventory from signed retention receipts.")
+    gc.add_argument("--receipt", type=Path, action="append", required=True)
+    gc.add_argument("--public-key", required=True)
+    gc.add_argument("--complete-retention-set", action="store_true", required=True)
+
     args = parser.parse_args(argv)
     try:
         if args.action == "keygen":
@@ -177,7 +182,7 @@ def main(argv=None):
                 workers=args.workers,
                 expected_size=expected_size,
             )
-        else:
+        elif args.action == "repair":
             receipt_mode = args.receipt is not None or args.public_key is not None
             expected_size = None
             if receipt_mode:
@@ -205,6 +210,16 @@ def main(argv=None):
                 expected_size=expected_size,
             )
             result = {**result, "export_authorization": authorization}
+        else:
+            receipts = [
+                verify_receipt(receipt_path, args.public_key)
+                for receipt_path in args.receipt
+            ]
+            result = plan_gc(
+                replicas,
+                receipts,
+                retention_set_complete=args.complete_retention_set,
+            )
 
         print(json.dumps(result, sort_keys=True))
         return 0
