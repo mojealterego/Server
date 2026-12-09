@@ -123,6 +123,19 @@ class FenceStoreTests(unittest.TestCase):
         self.assertEqual(sum(isinstance(value, FenceBusy) for value in outcomes), 7)
 
 
+class SlowReplica(FakeReplica):
+    def __init__(self, root: str):
+        super().__init__(root)
+        self.entered = threading.Event()
+        self.finish = threading.Event()
+
+    def ensure(self, key: str, data: bytes) -> bool:
+        self.entered.set()
+        if not self.finish.wait(5):
+            raise ReplicationError("simulated Rclone timeout")
+        return super().ensure(key, data)
+
+
 class ReplicationMeshTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -294,6 +307,48 @@ class ReplicationMeshTests(unittest.TestCase):
                 second.lock_authority()
         finally:
             second.close()
+
+    def test_authority_shutdown_drains_active_put_before_releasing_lock(self) -> None:
+        slow = SlowReplica("test:cas")
+        self.authority.replicas["vault"] = slow
+        lease = self.client.acquire("artifact:" + "9" * 64, ttl=30)
+        payload = b"shutdown fencing test"
+        key = "blocks/" + hashlib.sha256(payload).hexdigest()
+        result: list[bool] = []
+        writer = threading.Thread(
+            target=lambda: result.append(self.client.put_if_absent("vault", key, payload, lease)),
+            daemon=True,
+        )
+        writer.start()
+        self.assertTrue(slow.entered.wait(3))
+
+        self.server.shutdown()
+        close_done = threading.Event()
+        closer = threading.Thread(
+            target=lambda: (self.server.server_close(), close_done.set()),
+            daemon=True,
+        )
+        closer.start()
+        time.sleep(0.1)
+
+        contender = ReplicationFenceAuthority(
+            {"vault": "test:cas"},
+            {self.worker_pin: "worker-1"},
+            self.root / "fences.sqlite",
+            timeout=5,
+        )
+        with self.assertRaises(ReplicationMeshError):
+            contender.lock_authority()
+
+        slow.finish.set()
+        writer.join(5)
+        closer.join(5)
+        self.assertFalse(writer.is_alive())
+        self.assertFalse(closer.is_alive())
+        self.assertTrue(close_done.is_set())
+        self.assertEqual(result, [True])
+        contender.lock_authority()
+        contender.close()
 
     def test_fenced_push_reuses_existing_cas_protocol(self) -> None:
         cas = ArtifactStore(self.root / "cas")
