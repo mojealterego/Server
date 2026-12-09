@@ -126,8 +126,8 @@ class ReplicationWorkerTests(unittest.TestCase):
 
     def enqueue_and_claim(self, payload):
         with ReplicationQueue(self.queue_path) as queue:
-            queued = queue.enqueue(payload, now_ns=1_800_000_000_000_000_000)
-            claim = queue.claim("worker-test", lease_seconds=10, now_ns=1_800_000_000_000_000_001)
+            queued = queue.enqueue(payload)
+            claim = queue.claim("worker-test", lease_seconds=10)
         return queued, claim
 
     def test_worker_revalidates_provenance_and_pushes_from_local_cas(self):
