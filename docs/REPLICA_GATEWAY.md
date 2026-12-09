@@ -21,6 +21,9 @@ Server host.
   at 4 MiB; manifests at 512 KiB; requests at 6 MiB.
 - No arbitrary command, path, Rclone arguments, directory listing or delete
   operation is exposed. Authentication and payloads are not written to logs.
+  Request headers/body have bounded framing, transfer/content encodings are
+  rejected unless identity-only, and each accepted connection has a 15-second
+  socket read timeout to bound slow request bodies.
 - Rclone is called with an argument array, no shell, bounded read sizes and
   operation timeout. Only Rclone not-found exit codes 3/4 permit a create.
   Every created object is read back and byte-compared.
