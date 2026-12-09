@@ -3,6 +3,9 @@ set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON_BIN="${PYTHON:-python3}"
+PYCACHE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/omega-v47-pycache.XXXXXX")"
+trap 'rm -rf "$PYCACHE_ROOT"' EXIT
+export PYTHONPYCACHEPREFIX="$PYCACHE_ROOT"
 cd "$ROOT"
 
 "$PYTHON_BIN" --version
