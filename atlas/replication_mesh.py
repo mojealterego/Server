@@ -23,6 +23,7 @@ import sqlite3
 import ssl
 import stat
 import struct
+import sys
 import threading
 import time
 from typing import Any
@@ -151,7 +152,8 @@ class FenceStore:
             except FileExistsError:
                 pass
         self._check_file()
-        with self._connect() as db:
+        db = self._connect()
+        try:
             mode = db.execute("PRAGMA journal_mode=WAL").fetchone()[0]
             if str(mode).lower() != "wal":
                 raise ReplicationMeshError("SQLite WAL mode is required.")
@@ -161,6 +163,8 @@ class FenceStore:
                 owner TEXT NOT NULL, token_hash TEXT NOT NULL,
                 expires_ns INTEGER NOT NULL, updated_ns INTEGER NOT NULL
             )""")
+        finally:
+            db.close()
 
     def _check_file(self) -> None:
         try:
@@ -180,6 +184,13 @@ class FenceStore:
         db.execute("PRAGMA busy_timeout=10000")
         db.execute("PRAGMA synchronous=FULL")
         return db
+
+    def _database(self):
+        db = self._connect()
+        try:
+            yield db
+        finally:
+            db.close()
 
     @staticmethod
     def _resource(value: str) -> str:
@@ -211,7 +222,7 @@ class FenceStore:
         token = secrets.token_urlsafe(48)
         digest = hashlib.sha256(token.encode("ascii")).hexdigest()
         expires = now + ttl * 1_000_000_000
-        with self._connect() as db:
+        with self._database() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 row = db.execute("SELECT epoch,expires_ns FROM fences WHERE resource=?", (resource,)).fetchone()
