@@ -177,15 +177,19 @@ def _decode(raw,sha):
         raise ReplicationError('Invalid pinned manifest') from exc
 
 
-def pull(store:ArtifactStore,sha,manifest_sha,replicas,*,workers=1):
+def pull(store:ArtifactStore,sha,manifest_sha,replicas,*,workers=1,expected_size=None):
     _workers(workers)
+    if expected_size is not None and (type(expected_size) is not int or not 0<=expected_size<=MAX_OBJECT):
+        raise ReplicationError('Invalid expected artifact size')
     _replicas(replicas);_check_digest(sha);_check_digest(manifest_sha)
     target=store._path(sha)
     if target.exists() or target.is_symlink():
         m=_manifest(store,sha)
         if digest(encode(m))!=manifest_sha:raise ReplicationError('Local manifest pin mismatch')
+        if expected_size is not None and m['size_bytes']!=expected_size:raise ReplicationError('Receipt artifact size mismatch')
         return {'status':'ALREADY_PRESENT','sha256':sha,'copied_chunks':0,'reused_chunks':len(m['chunks'])}
     m=_decode(_fetch(replicas,'manifests/'+sha+'.json',MAX_MANIFEST,manifest_sha),sha)
+    if expected_size is not None and m['size_bytes']!=expected_size:raise ReplicationError('Receipt artifact size mismatch')
     staging=store.root/'replication';staging.mkdir(mode=0o700,exist_ok=True);_private_dir(staging)
     # Outer lock covers staging publication AND cleanup, including concurrent pulls.
     lock=os.open(staging/(sha+'.lock'),os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
@@ -195,7 +199,9 @@ def pull(store:ArtifactStore,sha,manifest_sha,replicas,*,workers=1):
             raise ReplicationError('Unsafe transfer lock')
         fcntl.flock(lock,fcntl.LOCK_EX)
         if target.exists() or target.is_symlink():
-            if digest(encode(_manifest(store,sha)))!=manifest_sha:raise ReplicationError('Local manifest pin mismatch')
+            existing=_manifest(store,sha)
+            if digest(encode(existing))!=manifest_sha:raise ReplicationError('Local manifest pin mismatch')
+            if expected_size is not None and existing['size_bytes']!=expected_size:raise ReplicationError('Receipt artifact size mismatch')
             return {'status':'ALREADY_PRESENT','sha256':sha,'copied_chunks':0,'reused_chunks':len(m['chunks'])}
         dest=staging/sha
         def reader(offset,length):
