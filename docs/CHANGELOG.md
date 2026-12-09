@@ -1,3 +1,11 @@
+## v4.7.2 — PHASESHIFT workflow privacy admission for CAS export
+
+- `LeaseStore.export_privacy()` resolves a CAS output SHA-256 to completed workflow lease rows from a verified PHASESHIFT plan; shared artifact bytes inherit the strictest privacy class across all matching task records.
+- `replicactl push` now requires tasks, nodes, catalog, admitted plan and an existing lease database before the first remote operation. Unknown provenance, cross-workflow matches and retired plans fail closed.
+- `local_only` is never remotely exported. `trusted_only` requires an owner-private remote policy mapping every exact selected Rclone root to `trusted`; `any` still requires explicit `--allow-export`.
+- Workflow JSON duplicate fields, symlinks and oversized files are rejected; remote policy input enforces private parent/file permissions, no-follow, hardlink rejection, duplicate-field rejection, exact root matching and bounded size.
+- Focused component harness: 29 checks passed (14 remote-policy cases, 7 SQLite provenance-method cases, 8 CLI flow/input cases). The repository's committed full test modules and full suite were not run because a fresh clone could not resolve github.com. No provider/Android/VPS certification.
+
 ## v4.7.1 — Ed25519 receipts dla replikacji CAS
 
 - Dodano generowanie klucza Ed25519 bez nadpisywania, podpisywanie wyniku zakończonego `push` oraz weryfikację receipt przez niezależny pin klucza publicznego.
