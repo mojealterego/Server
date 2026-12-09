@@ -57,12 +57,15 @@ Implementation commits:
 - 5f5983c4b9d7da8dc07cb648e7197e814cb72760 — CHANGELOG.
 
 COMMITTED TEST INVENTORY (NOT RUN IN THIS CONTINUATION)
-- tests/test_replication_mesh.py: 12 cases (certificate pinning, mTLS round trip, lease epochs, expiry, concurrent acquire, hash mismatch, immutable CAS, authority singleton lock and graceful shutdown drain).
-- tests/test_replication_worker.py: 7 cases (including that configured workers call fenced_push and never direct push).
-- tests/test_replication_queue.py: 19 cases.
+- tests/test_export_policy.py: 17 cases.
+- tests/test_replicactl_receipts.py: 13 cases.
+- tests/test_replication.py: 21 cases.
 - tests/test_replication_gc_plan.py: 11 cases.
 - tests/test_replication_gc_cli.py: 4 cases.
-- Total committed focused cases in these five modules: 58. This is a count of present test functions, NOT a test result. None of these five modules were executed in this continuation.
+- tests/test_replication_queue.py: 19 cases.
+- tests/test_replication_worker.py: 7 cases.
+- tests/test_replication_mesh.py: 19 cases (certificate pinning/enrollment, TLS 1.2 rejection, key-file safety, SQLite epoch/restart invalidation, concurrent acquisition, heartbeat during a blocked remote put, content hash validation, immutable CAS, namespace-root binding, deadline rejection and graceful SIGTERM drain).
+- tools/verify_replication_v47.sh runs all eight modules sequentially and then compiles atlas, tools and tests. Total: 111 test functions. This is a count of present tests, NOT a test result. The runner and all eight modules were NOT_RUN in this continuation.
 
 WHY NO TEST RESULT IS CLAIMED
 - A complete local checkout was unavailable: git clone/ls-remote to github.com failed due runner DNS resolution. The optional connected GDP Desktop executor could not be used because its gateway returned Missing Authorization: Bearer.
@@ -81,7 +84,7 @@ SECURITY / CONSISTENCY BOUNDARIES
 
 STATUS
 - Software implementation: IMPLEMENTED in main, subject to committed-module execution and review gates.
-- New mTLS tests and existing queue/worker/GC tests: NOT_RUN.
+- All eight focused modules (111 tests) and the committed focused runner: NOT_RUN.
 - Full regression / tools/verify.sh: NOT_RUN.
 - Real external deployment: NOT_RUN.
 - Production release certification: NOT_GRANTED.
