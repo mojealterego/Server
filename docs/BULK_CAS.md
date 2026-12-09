@@ -8,7 +8,13 @@ object hashes, remote layout and partial download files are compatible.
 The fixed block size, 16 GiB object limit and replica count are unchanged.
 
     python3 tools/replicactl.py --vault /private/cas \
-      --remote backup1:omega-cas --workers 4 push "$ARTIFACT_SHA" --allow-export
+      --remote backup1:omega-cas --workers 4 \
+      --workflow-tasks /private/workflow/tasks.json \
+      --workflow-nodes /private/workflow/nodes.json \
+      --workflow-catalog /private/workflow/catalog.json \
+      --workflow-plan /private/workflow/plan.json \
+      --workflow-db /private/state/leases.sqlite \
+      push "$ARTIFACT_SHA" --allow-export
 
     python3 tools/replicactl.py --vault /private/cas \
       --remote backup1:omega-cas --remote backup2:omega-cas \
@@ -21,6 +27,13 @@ process RSS; Rclone, hashing, subprocess pipes, read-back buffers and Python
 overhead add to memory consumption. Separate replication invocations do not
 share a global concurrency budget. Each remote operation retains the timeout
 and size guards; there is no hard whole-transfer deadline.
+
+All CAS exports now require a verified PHASESHIFT plan and completed
+lease provenance. The exporter blocks untracked artifacts and `local_only`;
+`trusted_only` additionally requires an exact owner-private trusted-remote
+policy. See [replication and privacy admission](REPLICATION.md#usage) for the
+policy file format and full command. Put workflow arguments before the
+`push` subcommand.
 
 Push hashes local bytes before upload, avoids duplicate uploads of identical
 blocks in a single object, waits for verified read-back of all blocks on a
