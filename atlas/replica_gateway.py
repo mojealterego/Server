@@ -339,7 +339,9 @@ class ReplicaGatewayServer(ThreadingHTTPServer):
             raise ReplicaGatewayError("Wildcard, multicast and IPv6 binds are not supported.")
         if not ip.is_loopback and not allow_network:
             raise ReplicaGatewayError("Non-loopback bind requires explicit network opt-in.")
-        if type(port) is not int or not 1 <= port <= 65535:
+        # Port zero is reserved for ephemeral localhost test fixtures. The CLI
+        # validates operator-facing ports as 1..65535 before constructing the server.
+        if type(port) is not int or not 0 <= port <= 65535:
             raise ReplicaGatewayError("Invalid TCP port.")
         self.gateway = gateway
         super().__init__(address, ReplicaGatewayHandler)
