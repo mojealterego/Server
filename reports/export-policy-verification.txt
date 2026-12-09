@@ -1,0 +1,51 @@
+OMEGA-X v4.7.2 — PHASESHIFT workflow privacy admission
+Date: 2026-12-09
+Branch: main
+Scope: CAS export via tools/replicactl.py push
+
+Implementation commits:
+- bdaf797a2f0c5865ff74fbf78df63bd8117185ef — derive export privacy from completed workflow output rows
+- 2a2b1236e075785325f5a8a52b1c907962e21b2b — private exact-root remote trust policy and fail-closed admission
+- 631108ca952128f0baaa3203979dda4ea9a441ee — require verified workflow context before replicactl push
+- 38591a21ad1a043fa11a8ad3b3b47c43a5a439b8 — workflow and remote policy tests
+- 0bcc779a2b8b3a54e9d1f897850137c89307f8bd — CLI privacy-gate tests
+- 553a440778846639a2ee57ca77d44db469c157ad — replication operator documentation
+- bc6527d753b57d11c5560d1ce5434ab3e95e174d — update bulk CAS instructions
+- faf111269a79c33cfafa4dc2697059478a013f06 — isolate filesystem permission test cases
+- 3941ba63b1ed77ed4563830407500536fc80bc6a — reject unknown workflow privacy class
+- eeb7d217e18c6193e445d9c0a92fab97f46236c5 — workflow JSON parser adversarial tests
+- 49aaa9a7d46787c3597e1522f341b21b1a236403 — align signed-receipt limitations with new policy gate
+- 04388f6cc64df20f5c9cdb6deb3b6dd298814bbd — README update
+- 0a89275b570f1dc9c8553f8f2d4b795e3afb7ff1 — changelog entry
+- 13febfcda5dd59aafacb3efb20a4976c7a323572 — sequential roadmap update
+
+Implemented:
+- LeaseStore.export_privacy resolves an artifact SHA-256 against completed lease rows for the exact PHASESHIFT plan loaded and validated by LeaseStore.
+- Multiple tasks producing the same bytes inherit the strictest effective privacy class.
+- Missing provenance, invalid digest, non-completed state, a matching record under another plan, unknown task or retired plan fails closed.
+- replicactl push now requires tasks, nodes, catalog, admitted workflow certificate and an already existing lease database before it can call push.
+- local_only is never sent to a remote. any requires explicit --allow-export. trusted_only requires an owner-private exact-root map; every selected Rclone root must be listed as trusted.
+- Workflow JSON duplicate fields, symlinks, oversized input and concurrent mutation during read are rejected.
+- Remote policy is bounded to 64 KiB, owner-private (parent 0700 / file 0600), no-follow and hardlink-aware; exact remote-root matching rejects missing/extra destinations.
+
+Focused component verification:
+- Runtime: Python 3.13.5, Linux x86_64, OpenSSL 3.5.5.
+- Total: 29 checks, 0 failures, 0 errors in isolated Python harnesses.
+  1. 14 remote policy checks: any/trusted_only/local_only, untrusted roots, exact root set, duplicate/invalid roots, duplicate JSON, symlink, hardlink, owner permissions, oversized policy, schema/trust validation, unsafe parent and unknown privacy.
+  2. 7 SQLite provenance-method checks: missing output, completed output, strictest privacy across task rows, cross-plan ambiguity, retired plan, invalid digest and unknown task. The method logic was exercised in a minimal SQLite harness, not through the full LeaseStore constructor/PHASESHIFT modules.
+  3. 8 CLI flow/input checks: required workflow context, privacy denial before upload, admission before push, receipt option pairing, receipt verification before pull, duplicate workflow JSON, symlinked workflow JSON and >8 MiB input. The CLI harness used controlled stub adapters; no Rclone process was run.
+- These component checks are local development evidence only. They are not a run of the committed test modules.
+
+Not run / remaining:
+- tests/test_export_policy.py and tests/test_replicactl_receipts.py were committed but not executed as complete modules in this environment.
+- tests/test_replication.py, complete repository test discovery and tools/verify.sh were NOT_RUN.
+- A fresh shallow Git clone failed because the execution environment could not resolve github.com (DNS); this is not treated as PASS.
+- No real Rclone binary/provider, cloud upload/restore, VPS, Android/Termux, cross-host replication or independent failure-domain qualification.
+- The remote trust map is a local operator assertion, not cryptographic/provider attestation. Changing an Rclone profile after trust enrollment is an operational risk and requires a separately controlled configuration process.
+- The privacy gate is implemented for replicactl CAS export. The distinct SMB share snapshot/recovery CLIs retain their own explicit operator-confirmed, quiesced-share workflows and were not migrated by this v4.7 point.
+
+Evidence classification:
+- Isolated component harness: LOCAL_PASS (29/29 checks).
+- Committed new test modules / full repository regression: NOT_RUN.
+- Rclone/provider/VPS/Android/cloud qualification: NOT_RUN / DEVICE_NOT_RUN.
+- Production release certification: NOT_GRANTED.
