@@ -153,6 +153,7 @@ class ExportPolicyTests(unittest.TestCase):
         os.link(self.policy_path, hardlink)
         with self.assertRaises(ExportPolicyError):
             authorize_export(FakeLeaseStore("trusted_only"), self.sha, self.remotes, remote_policy=hardlink)
+        hardlink.unlink()
         self.policy_path.chmod(0o644)
         with self.assertRaises(ExportPolicyError):
             authorize_export(FakeLeaseStore("trusted_only"), self.sha, self.remotes, remote_policy=self.policy_path)
