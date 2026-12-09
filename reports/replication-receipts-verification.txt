@@ -1,0 +1,38 @@
+OMEGA-X v4.7.1 — Ed25519 CAS replication receipts
+Date: 2026-12-09
+Branch: main
+Implementation commits:
+- adb19997a1f03b4173cef5fe93e0718bdfa46987 — receipt signing/verification module
+- 8b01a2b0254afea078c4ff9410b563fd8c3b6487 — 16 focused receipt tests
+- c16f867f1235e2f5721e4d9c7a87fb8426fb5079 — receipt size pin in restore
+- 4bcf8cfcba5ec91447c08b279e3e28988f662d7b — replicactl keygen/push/pull integration
+- 60dce07ebe1a83f0c2a2a0fb956b36a5d234bb7e — restore size regression tests
+- 49c62a35140fae53e9d12a3f72693b59f5e08f0d — test import correction
+- 0954aac2243981a0bfc5a9d7d322a3aff2adfe9f — receipt operator documentation
+- cf5547b2b837c4e4b613bbac88a509de167f3e10 — changelog entry
+
+Implemented:
+- Canonical, domain-separated Ed25519 receipt envelope binds artifact SHA-256, canonical manifest SHA-256, artifact size, issuance timestamp and up to eight replica read-back results.
+- OpenSSL-based key generation; private key and receipt publication are owner-private, bounded, no-follow, hardlink-aware, atomic and no-overwrite.
+- Restore verifies the signature against a separately pinned Ed25519 SPKI public key and binds the requested artifact SHA-256 and expected byte size before staging.
+- Strict JSON duplicate-field rejection, exact schema, input bounds, root validation and fail-closed signature/pin handling.
+- replicactl.py keygen, optional signed receipt on push, and receipt-verified pull. Legacy --manifest-sha256 restore remains compatible.
+
+Focused local verification:
+- Environment: Linux x86_64, Python 3.13.5, OpenSSL 3.5.5.
+- Command: python -m unittest discover -s tests -v in an isolated minimal harness containing the receipt module and tests/test_replication_receipts.py.
+- Result: 16 tests run, 0 failures, 0 errors, 0 skips; exit 0.
+- Real OpenSSL Ed25519 key generation/sign/verify and real local filesystem permission, symlink, hardlink, tamper, duplicate-JSON and no-overwrite checks.
+- Scope is limited to the receipt module. This is not a full repository regression and does not establish integration with real Rclone/cloud remotes, physical Android or VPS systems.
+
+Not run / remaining:
+- Fresh git clone --depth 1 https://github.com/mojealterego/Server.git failed because the execution environment could not resolve github.com (DNS).
+- The newly committed tests/test_replication.py size-pin cases, whole tests/ suite, tools/verify.sh, CLI end-to-end with the full repository import graph, Rclone binary/provider, VPS, Android/Termux and cloud restore were not run here. Do not mark these as PASS.
+- Ed25519 authenticates the signer’s observation at push time; it does not prove future remote availability or independent failure domains.
+- Next v4.7 items remain in order: automated workflow privacy admission; repair/GC; background replication; mTLS control plane; distributed fencing. Provider independence and physical qualification remain external/deployment evidence.
+
+Evidence classification:
+- Receipt module focused local suite: LOCAL_PASS (16/16, isolated harness).
+- Full repository regression: NOT_RUN.
+- Rclone/provider/VPS/Android/cloud qualification: DEVICE_NOT_RUN / NOT_RUN.
+- Production release certification: NOT_GRANTED.
