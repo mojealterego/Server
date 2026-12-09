@@ -34,6 +34,10 @@ Typed local DAG execution for Qwen text, FLUX.1 PNG, Wan T2V/I2V and LTX-2 AVI, 
 
 Private TLS 1.3 admission transport with mutual certificate verification, certificate pinning tied to CAPCTL node identity, Ed25519 policy checks and durable anti-replay state. See [mTLS runbook](docs/MTLS_MESH.md). 26 focused tests passed, including real local TLS and separate CLI processes. Full peer-to-peer mesh and real Android/VPS deployment remain open.
 
+# OMEGA-X v4.7.6 development — mTLS DISTRIBUTED CAS FENCING
+
+Added a TLS 1.3 mutual-authenticated replication authority. Multiple hosts can run queue workers while the single owner-controlled authority serializes per-artifact fencing epochs with immutable CAS puts and Rclone read-back. The authority owns Rclone credentials; workers use an owner-private `--mesh-config`. See [replication and fencing runbook](docs/REPLICATION.md). No multi-master consensus, HA authority failover, remote delete or overwrite is implemented. The new mesh tests and full repository regression are committed but NOT_RUN in this continuation; no SIM_PASS or production certification is claimed.
+
 # OMEGA-X v4.7.5 development — BOUNDED BACKGROUND CAS REPLICATION
 
 Durable owner-private SQLite replication queue, deterministic idempotent enqueue, bounded retries/backoff, lease token+epoch and heartbeat renewal, singleton local worker lock, and bounded worker CLI. Export provenance, privacy and exact remote trust are revalidated immediately before every push; optional Ed25519 receipt publication is retry-idempotent. See [background replication implementation review](reports/replication-worker-implementation-review.txt). The 6 worker and 19 queue tests are present but NOT_RUN in this continuation; full regression and real Rclone/cloud/VPS/Android qualification remain open. Local queue fencing is not cross-host distributed fencing; mTLS remains open.
