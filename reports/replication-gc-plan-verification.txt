@@ -1,0 +1,49 @@
+OMEGA-X v4.7.4 — read-only signed-retention GC planning
+Date: 2026-12-09
+Branch: main
+
+Implementation commits:
+- b3b51251f4f97d5c5c8e90e985b9f44ad09d6307 — bounded read-only Rclone CAS inventory
+- 3f2719bab3172adeda427cbff2aa2ee2982aafa4 — receipt-pinned mark/sweep plan function
+- d38adbc6b3e9aa46441a8c713b0b58627ffd8c32 — replicactl gc-plan CLI
+- 7b4499ea3dc63f63699218e72212dd708a824bd7 — read-only inventory and GC planning tests
+- 2165ce662fdf14f0755399cbd3bad58a9764acea — clean GC test assertion
+- 482c66780a0695ae16dc873d65f41ee43e0e4f3e — CLI contract tests
+- 294db637aa35a8a201775dae8dea329a2a3475c9 — correct CLI remote precondition test
+
+Implemented:
+- Replica.list_keys performs a recursive read-only Rclone lsf inventory using argv, shell=False, bounded timeout, bounded output bytes and entry count, strict ASCII, duplicate-key rejection and an allowlist limited to blocks/<sha256> and manifests/<sha256>.json.
+- plan_gc accepts only receipt payloads verified by the caller against an independently pinned public key, and requires an explicit complete-retention-set assertion.
+- Each retained artifact's manifest is fetched under its signed manifest SHA-256 pin, decoded and checked against artifact identity and size. The selected remote set must exactly equal the union of signed receipt roots.
+- Per target remote, all referenced manifests and blocks must be present and hash-valid before orphan candidates are emitted. Missing/corrupt live data, inaccessible inventory or unknown remote paths block candidate generation for that replica.
+- Output is PLAN_ONLY with candidate object keys, bounded candidate list and truncation metadata. It always reports delete_performed=false and apply_supported=false. No code path deletes, moves or overwrites remote objects.
+- replicactl gc-plan verifies all supplied receipts with one pinned Ed25519 public key, requires --complete-retention-set, and does not need a local CAS vault.
+
+Focused local verification:
+- 11 deterministic isolated harness checks passed, 0 failures/errors:
+  1. recursive bounded inventory returns only relative CAS object keys;
+  2. orphan candidates are listed while both remote stores remain byte-identical;
+  3. missing complete-retention assertion fails closed;
+  4. selected roots must exactly match the retained signed receipt set;
+  5. missing live block blocks candidates for the affected remote;
+  6. corrupt live manifest blocks candidates;
+  7. unknown remote key/path blocks the inventory;
+  8. candidate output truncation is bounded and counted;
+  9. conflicting receipts for the same artifact are rejected;
+  10. invalid receipt roots are rejected;
+  11. inventory output byte bound is enforced.
+- Harness executed the copied GC planner and bounded subprocess inventory adapter with local filesystem remotes and a fake lsf process. This is a focused isolated harness, not a direct import/run of the committed modules or real Rclone.
+- Four committed CLI contract tests were added but not executed as a complete module.
+
+Not run / remaining:
+- tests/test_replication_gc_plan.py, tests/test_replication_gc_cli.py, tests/test_replication.py, full repository discovery and tools/verify.sh were NOT_RUN as committed modules.
+- Fresh clone continues to fail DNS resolution for github.com. No complete source checkout/full regression claimed.
+- Real Rclone lsf behavior, cloud providers, large remote inventories, VPS, Android/Termux, cross-host and concurrency qualification are NOT_RUN.
+- This is a read-only GC plan only. No apply/delete operation exists by design. Actual deletion would conflict with the current no-deletion constraint and requires a separately authorized retention/destructive operation outside this implementation.
+- Background replication, mTLS control plane and distributed fencing remain open.
+
+Evidence classification:
+- Isolated GC-plan / inventory harness: LOCAL_PASS (11/11).
+- Committed GC/CLI tests and full repository regression: NOT_RUN.
+- Real Rclone/cloud/VPS/Android: NOT_RUN / DEVICE_NOT_RUN.
+- Production release certification: NOT_GRANTED.
