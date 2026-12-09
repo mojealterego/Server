@@ -534,7 +534,7 @@ class MeshServer(socketserver.ThreadingTCPServer):
             raise ReplicationMeshError("Network bind requires an explicit IPv4 and opt-in; wildcard refused.")
         if type(port) is not int or not 0 <= port <= 65535:
             raise ReplicationMeshError("Invalid TCP port.")
-        if type(timeout) is not int or not 1 <= timeout <= 60 or type(max_clients) is not int or not 1 <= max_clients <= 32:
+        if type(timeout) is not int or not 1 <= timeout <= 240 or type(max_clients) is not int or not 1 <= max_clients <= 32:
             raise ReplicationMeshError("Invalid server limits.")
         if context.verify_mode != ssl.CERT_REQUIRED or context.minimum_version != ssl.TLSVersion.TLSv1_3 or context.maximum_version != ssl.TLSVersion.TLSv1_3:
             raise ReplicationMeshError("TLS 1.3 and client certificates are mandatory.")
@@ -751,7 +751,7 @@ class LeaseHeartbeat:
 
     def __exit__(self, *_: Any) -> None:
         self.stop.set()
-        self.thread.join(timeout=self.interval + 2)
+        self.thread.join(timeout=max(self.interval, self.client.timeout) + 2)
         if self.thread.is_alive() or self.failure:
             raise FenceLost("Distributed lease heartbeat failed.")
 
@@ -827,9 +827,13 @@ def main(argv: list[str] | None = None) -> int:
             _read_config(args.remotes, "replicas"), _read_config(args.pins, "pins"),
             args.db, timeout=args.timeout,
         )
+        # One put-if-absent may require Rclone read + copyto + read-back,
+        # each independently bounded by --timeout. The frame/handler deadline
+        # must cover the whole operation, not just one child process.
+        request_timeout = min(240, max(15, args.timeout * 3 + 5))
         with MeshServer((str(bind), args.port), authority,
                         create_server_context(args.ca, args.cert, args.key),
-                        timeout=args.timeout, max_clients=args.max_clients,
+                        timeout=request_timeout, max_clients=args.max_clients,
                         allow_network=args.allow_network) as server:
             print("Replication fencing authority listening on " + str(server.server_address), file=sys.stderr, flush=True)
             previous_sigterm = signal.getsignal(signal.SIGTERM)
