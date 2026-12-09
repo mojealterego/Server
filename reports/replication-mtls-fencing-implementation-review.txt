@@ -30,6 +30,9 @@ Implementation commits:
 - 46042cb3ba50aa9501fa09023292dd3d4247f59d — test worker timeout shorter than authority frame deadline.
 - b122a0d03fb22c922a53cb9faf45635e74bed31d — test symlinked and group/world-readable TLS private-key rejection.
 - 1fcbdef2f819781888de9689ad98a531aa30e98a — test SSL imports for certificate rejection cases.
+- be53781f6cd4f5828a2cb8b897afb676f7c22359 — import tempfile for the secure TLS key staging helper.
+- dac42c473d857473e90cbfe28e3e6ebfee2139c9 — keep the graceful SIGTERM handler active through the entire handler-drain/authority-close phase.
+- 8a81eccb4036988c8b77077bb8aea5130361bf38 — deterministic eight-module v4.7 focused test runner (111 test functions plus compileall).
 - 8a42d1435e29ea6bcb85a9a4f10302081445b196 — final replication runbook count and deadline contract.
 - 902f80ea9c5399b12c9171857e5ca0b63d4f7629 — drain active handler threads before releasing authority flock.
 - 95b7db31f524d5520cc12409a7d70666a8c1190d — test graceful shutdown while immutable write is in flight.
