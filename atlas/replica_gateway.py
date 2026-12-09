@@ -323,7 +323,24 @@ class ReplicaGatewayServer(ThreadingHTTPServer):
     allow_reuse_address = False
     request_queue_size = 16
 
-    def __init__(self, address: tuple[str, int], gateway: ReplicaGateway):
+    def __init__(
+        self,
+        address: tuple[str, int],
+        gateway: ReplicaGateway,
+        *,
+        allow_network: bool = False,
+    ):
+        bind, port = address
+        try:
+            ip = ipaddress.ip_address(bind)
+        except ValueError as failure:
+            raise ReplicaGatewayError("Bind must be an explicit IPv4 address.") from failure
+        if ip.version != 4 or ip.is_unspecified or ip.is_multicast:
+            raise ReplicaGatewayError("Wildcard, multicast and IPv6 binds are not supported.")
+        if not ip.is_loopback and not allow_network:
+            raise ReplicaGatewayError("Non-loopback bind requires explicit network opt-in.")
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ReplicaGatewayError("Invalid TCP port.")
         self.gateway = gateway
         super().__init__(address, ReplicaGatewayHandler)
 
@@ -420,7 +437,11 @@ def main(argv: list[str] | None = None) -> int:
             rclone=args.rclone,
             timeout=args.timeout,
         )
-        server = ReplicaGatewayServer((str(bind), args.port), gateway)
+        server = ReplicaGatewayServer(
+            (str(bind), args.port),
+            gateway,
+            allow_network=args.allow_network,
+        )
         server.socket = create_server_context(args.cert, args.key).wrap_socket(
             server.socket, server_side=True
         )
