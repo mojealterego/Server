@@ -116,6 +116,23 @@ class ReplicactlReceiptCLITests(unittest.TestCase):
         admission.assert_called_once()
         push.assert_not_called()
 
+    def test_workflow_json_reader_rejects_duplicate_fields(self):
+        path = self.workflow_paths[0]
+        path.write_text('{"privacy":"any","privacy":"local_only"}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Duplicate JSON"):
+            replicactl._read_workflow_json(path)
+
+    def test_workflow_json_reader_rejects_symlink_and_oversize(self):
+        target = self.workflow_paths[0]
+        target.write_text("{}", encoding="utf-8")
+        link = self.root / "workflow-link.json"
+        link.symlink_to(target)
+        with self.assertRaises(ValueError):
+            replicactl._read_workflow_json(link)
+        target.write_bytes(b"x" * (8 * 1024 * 1024 + 1))
+        with self.assertRaisesRegex(ValueError, "8 MiB"):
+            replicactl._read_workflow_json(target)
+
     def test_pull_verifies_receipt_and_passes_manifest_and_size_pins(self):
         stack = self.patch_runtime()
         verify = stack.enter_context(mock.patch.object(replicactl, "verify_receipt", return_value={
