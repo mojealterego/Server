@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 from pathlib import Path
+import ssl
 import subprocess
 import tempfile
 import threading
