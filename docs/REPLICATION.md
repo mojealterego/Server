@@ -88,6 +88,39 @@ availability, immutability, or physical separation. A manifest published in
 an earlier successful transfer may remain visible if the remote later loses
 blocks; pull still verifies every byte.
 
+## Conservative repair of missing replica objects
+
+The \`repair\` command fills only objects that are absent from a configured
+replica. It requires the artifact SHA-256 and either an independently pinned
+manifest SHA-256 or an Ed25519 receipt. With a receipt, the selected remote
+roots must exactly match the signed replica set. The same PHASESHIFT workflow
+privacy admission as \`push\` is required before any remote write:
+
+    python3 tools/replicactl.py \
+      --remote crypt1:omega-cas --remote crypt2:omega-cas \
+      --workflow-tasks "$HOME/.omega-x/workflow/tasks.json" \
+      --workflow-nodes "$HOME/.omega-x/workflow/nodes.json" \
+      --workflow-catalog "$HOME/.omega-x/workflow/catalog.json" \
+      --workflow-plan "$HOME/.omega-x/workflow/plan.json" \
+      --workflow-db "$HOME/.omega-x/state/leases.sqlite" \
+      repair "$ARTIFACT_SHA" --receipt "$RECEIPT" \
+      --public-key "$PUBLIC_KEY" --allow-export
+
+For each missing block, repair fetches bytes from any configured replica,
+checks exact length and SHA-256, writes only when the target reports a
+compatible not-found response, and verifies read-back. A missing manifest is
+published only after every block on that target verifies. The result is
+\`VERIFIED\` only when every target is healthy after repair.
+
+Existing corrupt blocks or manifests are deliberately not overwritten or
+deleted. They are reported as \`BLOCKED\`, even when another replica has good
+bytes. Provider-neutral Rclone does not promise a transactional conditional
+replace or atomic rename across every backend; replacing a key in place could
+destroy the only readable copy or race a concurrent client. An operator must
+quiesce writers and perform backend-specific recovery outside this command,
+then rerun verification. This command never deletes objects and is not remote
+garbage collection.
+
 ## Ed25519-signed replication receipts
 
 A successful \`push\` can emit a local receipt binding the artifact SHA-256,
