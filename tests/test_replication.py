@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from atlas.artifacts import ArtifactStore
-from atlas.replication import Replica, ReplicationError, push, pull, CHUNK, MAX_OBJECT
+from atlas.replication import Replica, ReplicationError, push, pull, repair_missing, CHUNK, MAX_OBJECT
 
 FAKE = '''#!/usr/bin/env python3
 import os,sys,pathlib
@@ -81,6 +81,48 @@ class ReplicationTests(unittest.TestCase):
         for invalid in (True,-1,MAX_OBJECT+1,'8'):
             with self.subTest(invalid=invalid),self.assertRaises(ReplicationError):
                 pull(self.dst,self.sha,info['manifest_sha256'],[self.a],expected_size=invalid)
+
+    def test_repair_missing_block_from_verified_replica(self):
+        info=push(self.src,self.sha,[self.a,self.b])
+        missing=self.block('one',self.blocks[1]);missing.unlink()
+        result=repair_missing(self.sha,info['manifest_sha256'],[self.a,self.b])
+        self.assertEqual(result['status'],'VERIFIED')
+        self.assertEqual(result['replicas'][0]['status'],'REPAIRED')
+        self.assertEqual(missing.read_bytes(),b'B'*CHUNK)
+
+    def test_repair_missing_manifest_after_all_blocks_verify(self):
+        info=push(self.src,self.sha,[self.a,self.b])
+        manifest=self.manifest('one');manifest.unlink()
+        result=repair_missing(self.sha,info['manifest_sha256'],[self.a,self.b])
+        self.assertEqual(result['status'],'VERIFIED')
+        self.assertEqual(result['replicas'][0]['status'],'REPAIRED')
+        self.assertEqual(manifest.read_bytes(),self.manifest('two').read_bytes())
+
+    def test_repair_never_overwrites_corrupt_block_or_manifest(self):
+        info=push(self.src,self.sha,[self.a,self.b])
+        block=self.block('one',self.blocks[0]);block.write_bytes(b'corrupt')
+        result=repair_missing(self.sha,info['manifest_sha256'],[self.a,self.b])
+        self.assertEqual(result['status'],'BLOCKED')
+        self.assertEqual(result['replicas'][0]['status'],'BLOCKED')
+        self.assertEqual(block.read_bytes(),b'corrupt')
+        self.assertIn('CORRUPT_NOT_OVERWRITTEN',[i['status'] for i in result['replicas'][0]['issues']])
+
+    def test_repair_refuses_manifest_pin_mismatch_before_writes(self):
+        push(self.src,self.sha,[self.a,self.b])
+        missing=self.block('one',self.blocks[0]);missing.unlink()
+        with self.assertRaises(ReplicationError):
+            repair_missing(self.sha,'0'*64,[self.a,self.b])
+        self.assertFalse(missing.exists())
+
+    def test_repair_blocks_when_no_valid_source_block_exists(self):
+        info=push(self.src,self.sha,[self.a,self.b])
+        for remote in ('one','two'):
+            self.block(remote,self.blocks[0]).unlink()
+        result=repair_missing(self.sha,info['manifest_sha256'],[self.a,self.b])
+        self.assertEqual(result['status'],'BLOCKED')
+        self.assertTrue(all(x['status']=='BLOCKED' for x in result['replicas']))
+        self.assertFalse(self.block('one',self.blocks[0]).exists())
+        self.assertFalse(self.block('two',self.blocks[0]).exists())
 
     def test_corrupt_existing_remote_not_overwritten(self):
         push(self.src,self.sha,[self.a]);p=self.block('one',self.blocks[0]);p.write_bytes(b'bad')
