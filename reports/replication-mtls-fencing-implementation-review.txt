@@ -8,9 +8,9 @@ IMPLEMENTED IN MAIN
 Authority and protocol:
 - atlas/replication_mesh.py adds a mutually authenticated TLS 1.3 gateway for bounded CAS read and put-if-absent, with explicit CA validation, server SAN validation on clients, independent server leaf SHA-256 pin, and enrolled client certificate leaf pins mapped to stable node IDs. The client fetches the authority's authenticated namespace-to-Rclone-root map and checks it against receipt roots before lease acquisition or writes.
 - The authority owns Rclone Replica adapters and credentials. Worker clients do not send Rclone arguments or credentials.
-- FenceStore persists a monotonic epoch, node owner, hash of an unguessable token and lease expiry per artifact:<sha256> resource in SQLite WAL with synchronous=FULL. On every successful singleton-authority startup it atomically invalidates all prior active tokens and expires their rows while retaining epochs; a restored old DB snapshot cannot revive a previous worker token.
-- Owner-only DB/config/key files, O_NOFOLLOW, hardlink rejection, file-stability checks, bounded JSON frames, duplicate-key and non-finite JSON rejection, connection bounds, deadlines and fixed-size lock stripes are implemented.
-- Acquire and release serialize with immutable remote writes for the same artifact on the authority-side resource lock. The lock spans lease verification, immutable remote put and read-back. Renewal is deliberately handled outside that long I/O lock and is an atomic SQLite token+epoch/expiry update, so heartbeat can renew a valid lease while Rclone is working; expired or superseded tokens still fail.
+- FenceStore persists a monotonic epoch, node owner, hash of an unguessable token and lease expiry per artifact:<sha256> resource in SQLite WAL with synchronous=FULL. On every successful singleton-authority startup it atomically invalidates all prior active tokens and expires their rows while retaining epochs; a restored old DB snapshot cannot revive a previous worker token. All SQLite connections are explicitly closed after operations.
+- Owner-only DB/config/key files, O_NOFOLLOW, hardlink rejection, file-stability checks, key bytes staged from the validated descriptor before SSLContext loading, bounded JSON frames, duplicate-key and non-finite JSON rejection, connection bounds, deadlines and fixed-size lock stripes are implemented.
+- Acquire and release serialize with immutable remote writes for the same artifact on the authority-side resource lock. The lock spans lease verification, immutable remote put and read-back. Renewal is deliberately handled outside that long I/O lock and is an atomic SQLite token+epoch/expiry update, so heartbeat can renew a valid lease while Rclone is working; expired or superseded tokens still fail. The framed request deadline covers the worst-case Rclone read + upload + read-back sequence (max(15, 3 * Rclone timeout + 5), <=240s); workers discover the deadline and refuse an undersized client timeout before acquiring a lease.
 - Block writes validate SHA-256 against blocks/<digest>. Manifest writes validate canonical encoding and the artifact identity in manifests/<artifact-sha256>.json. Unknown paths/operations and over-limit requests fail closed. There is no remote delete or overwrite endpoint.
 - atlas/replication_mesh.py:fenced_push adapts the existing ArtifactStore/Merkle replication push protocol through an mTLS FenceClient, with a distributed lease heartbeat.
 - atlas/replication_worker.py supports mesh_client/mesh_namespaces and routes to fenced_push when configured; without a mesh profile the existing local Rclone push remains available.
@@ -24,6 +24,13 @@ Implementation commits:
 - 6fa7b7676ebc7f8994315a620f15d6f0f6e13147 — initial mTLS fencing authority implementation.
 - 847a9a519487a32643e4badc3257a2126e110353 and e7485aa2aec94e5a87b79fcb1e13de65bc2202e9 — SQLite connection lifetime and context-manager fixes.
 - 1078d22a72a43233a8950aded774aa0ee543449f — bound client CAS requests and map remote errors.
+- 5f66f1a0c30ecb8c72aa87dea44b45f8013ae6e5 — derive whole-request deadline from per-Rclone operation bound.
+- 6ba65b19b76e27767576bf49b6daf5e267192ed9 — advertise authority request deadline and reject short worker client timeout.
+- dc49ccf2ee7469f93ac5b38ce3a443f60ebeae6b — load staged TLS key bytes that passed private-file validation.
+- 46042cb3ba50aa9501fa09023292dd3d4247f59d — test worker timeout shorter than authority frame deadline.
+- b122a0d03fb22c922a53cb9faf45635e74bed31d — test symlinked and group/world-readable TLS private-key rejection.
+- 1fcbdef2f819781888de9689ad98a531aa30e98a — test SSL imports for certificate rejection cases.
+- 8a42d1435e29ea6bcb85a9a4f10302081445b196 — final replication runbook count and deadline contract.
 - 902f80ea9c5399b12c9171857e5ca0b63d4f7629 — drain active handler threads before releasing authority flock.
 - 95b7db31f524d5520cc12409a7d70666a8c1190d — test graceful shutdown while immutable write is in flight.
 - 9b46e60675fad1cf492509defdab54b8befd2949 — fail closed and return bounded unavailable status on SQLite errors.
