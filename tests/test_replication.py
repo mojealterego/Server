@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from atlas.artifacts import ArtifactStore
-from atlas.replication import Replica, ReplicationError, push, pull, CHUNK
+from atlas.replication import Replica, ReplicationError, push, pull, CHUNK, MAX_OBJECT
 
 FAKE = '''#!/usr/bin/env python3
 import os,sys,pathlib
