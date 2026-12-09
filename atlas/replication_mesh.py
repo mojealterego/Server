@@ -459,7 +459,10 @@ def create_client_context(ca: Path, cert: Path, key: Path) -> ssl.SSLContext:
 
 
 class MeshServer(socketserver.ThreadingTCPServer):
-    daemon_threads = True
+    # Do not release the cross-process authority flock while a handler is
+    # inside an Rclone immutable write. server_close waits for live handlers.
+    daemon_threads = False
+    block_on_close = True
     allow_reuse_address = True
     request_queue_size = 16
 
