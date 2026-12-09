@@ -87,6 +87,10 @@ class ExportPolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(ExportPolicyError, "local_only"):
             authorize_export(FakeLeaseStore("local_only"), self.sha, self.remotes, remote_policy=self.write_policy())
 
+    def test_unknown_workflow_privacy_is_rejected(self):
+        with self.assertRaisesRegex(ExportPolicyError, "Unknown workflow privacy"):
+            authorize_export(FakeLeaseStore("unknown"), self.sha, self.remotes)
+
     def test_trusted_only_requires_policy(self):
         with self.assertRaisesRegex(ExportPolicyError, "requires an explicit"):
             authorize_export(FakeLeaseStore("trusted_only"), self.sha, self.remotes)
