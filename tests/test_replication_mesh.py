@@ -420,6 +420,21 @@ class ReplicationMeshTests(unittest.TestCase):
         contender.lock_authority()
         contender.close()
 
+    def test_namespace_inventory_rejects_too_short_worker_deadline(self) -> None:
+        short_client = FenceClient(
+            "127.0.0.1",
+            self.server.server_address[1],
+            create_client_context(
+                self.__class__.root / "ca.pem",
+                self.__class__.root / "worker.pem",
+                self.__class__.root / "worker.key",
+            ),
+            self.server_pin,
+            timeout=1,
+        )
+        with self.assertRaises(ReplicationMeshError):
+            short_client.namespace_roots()
+
     def test_fenced_push_refuses_namespace_root_mismatch_before_acquire(self) -> None:
         cas = ArtifactStore(self.root / "cas")
         payload_file = self.root / "mismatched.bin"
