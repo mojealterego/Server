@@ -140,6 +140,15 @@ def _private_parent(path: Path) -> None:
         raise ReplicationMeshError("Fence database parent must be owner-private (0700).")
 
 
+def certificate_fingerprint(path: Path) -> str:
+    try:
+        pem = Path(path).read_text(encoding="ascii")
+        der = ssl.PEM_cert_to_DER_cert(pem)
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise ReplicationMeshError("Cannot read TLS certificate for fingerprinting.") from exc
+    return hashlib.sha256(der).hexdigest()
+
+
 class FenceStore:
     """SQLite-backed increasing epoch and unguessable owner token per artifact."""
 
