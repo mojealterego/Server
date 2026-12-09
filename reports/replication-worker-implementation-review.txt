@@ -1,0 +1,35 @@
+OMEGA-X v4.7.5 — bounded background CAS replication worker
+Date: 2026-12-09
+Branch: main
+Repository HEAD inspected: a640aec8365bd1b915beae5e6cfbe9b8f5ec8671
+
+Implementation present on main:
+- 5e556e01d3f3ac58e02e67a4366f46b19695c8bd — privacy-revalidated background replication worker.
+- ab228baf3c093078f81f786e879f33f3317a3355 — enqueue and worker queue CLI.
+- 343bbb65a890dd1746c5560532e8950420796e30 — bounded worker loop and heartbeat.
+- 37afd6270de72ae301da27e8dd2dc42951539a1a — privacy-admitted enqueue and queue status.
+- 7a03b21fdadf8afbfe2aeb4ac44c93c4f8039c97 — worker privacy revalidation tests.
+- a640aec8365bd1b915beae5e6cfbe9b8f5ec8671 — live-clock heartbeat fixture correction.
+- 88333d341c40f1e613ee4a0faef7eb7ce93cb5ab — retry-idempotent receipt publication.
+- 71e2588cef3c5c2ca7d2f6123bc4ccd9141f458c — retry-idempotent receipt tests.
+- c1274dd1c5b0582ab71a66c3ce7eaa1aee687788 and 33f9cd5d7768a25b337f66453520101e8abee0f5 — fenced queue lease renewal and tests.
+
+Inspected implementation:
+- atlas/replication_queue.py: owner-private SQLite WAL queue, FULL synchronous mode, bounded canonical payload, deterministic idempotency key, bounded retry budget/backoff, lease token + epoch fencing, heartbeat renewal, status/result persistence, and singleton local worker lock.
+- atlas/replication_worker.py: validates queued payload; re-reads bounded workflow inputs with O_NOFOLLOW and duplicate-JSON-key rejection; revalidates current PHASESHIFT provenance/privacy and exact remote trust set immediately before export; verifies local CAS bytes before push; optionally writes/verifies an identical Ed25519 receipt after retry.
+- tools/replicactl.py: enqueue-push and bounded worker loop; worker emits structured status/error codes and retries through fenced queue transitions.
+- tests/test_replication_worker.py contains 6 test cases.
+- tests/test_replication_queue.py contains 19 test cases.
+
+Verification status:
+- Source and tests were inspected through GitHub at the recorded HEAD.
+- The 25 worker/queue test cases are present but were NOT_RUN in this continuation. No LOCAL_PASS is claimed.
+- Full repository discovery, tools/verify.sh, direct committed-module execution, real Rclone/cloud, VPS, Android/Termux, mTLS interoperability and cross-host distributed fencing remain NOT_RUN.
+- The queue lease epoch fences local queue state transitions; it does not provide a remote distributed fencing protocol. A worker heartbeat/lease is not proof of multi-host exclusion.
+- No remote deletion or overwrite path was added. Existing read-only GC behavior remains PLAN_ONLY.
+- This is implementation progress only, not production certification.
+
+Next required gate:
+1. Execute tests/test_replication_queue.py and tests/test_replication_worker.py against the exact committed checkout, then add adversarial worker/queue race and failure-injection coverage as needed.
+2. Run the full repository regression and tools/verify.sh from a complete checkout.
+3. Continue with the next ordered v4.7 item: authenticated mTLS control plane and true cross-host fencing; keep device/provider qualification separate.
