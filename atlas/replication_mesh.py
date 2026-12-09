@@ -31,7 +31,7 @@ import threading
 import time
 from typing import Any
 
-from .replication import Replica, ReplicationError, Missing, push, encode, validate_manifest
+from .replication import KEY, Replica, ReplicationError, Missing, push, encode, validate_manifest
 
 MAX_BLOCK = 4 * 1024 * 1024
 MAX_MANIFEST = 512 * 1024
