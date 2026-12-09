@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import hmac
@@ -185,6 +186,7 @@ class FenceStore:
         db.execute("PRAGMA synchronous=FULL")
         return db
 
+    @contextmanager
     def _database(self):
         db = self._connect()
         try:
