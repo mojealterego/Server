@@ -110,6 +110,8 @@ def process_claim(
     *,
     lease_seconds: int = 300,
     heartbeat_seconds: int = 30,
+    mesh_client: Any | None = None,
+    mesh_namespaces: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Revalidate privacy, push one job and renew its fenced queue lease."""
     if type(lease_seconds) is not int or not 5 <= lease_seconds <= 3600:
@@ -126,6 +128,10 @@ def process_claim(
             Replica(root, timeout=payload["timeout_seconds"])
             for root in roots
         ]
+        if (mesh_client is None) != (mesh_namespaces is None):
+            raise ReplicationWorkerError("QUEUE_EXECUTION_ERROR")
+        if mesh_namespaces is not None and set(mesh_namespaces) != set(roots):
+            raise ReplicationWorkerError("QUEUE_EXECUTION_ERROR")
     except (KeyError, TypeError, ValueError, OSError) as exc:
         raise ReplicationWorkerError("QUEUE_EXECUTION_ERROR") from exc
 
@@ -157,12 +163,23 @@ def process_claim(
         except (ArtifactError, OSError, ValueError) as exc:
             raise ReplicationWorkerError("SOURCE_MISSING") from exc
         try:
-            result = push(
-                store,
-                payload["artifact_sha256"],
-                replicas,
-                workers=payload["workers"],
-            )
+            if mesh_client is None:
+                result = push(
+                    store,
+                    payload["artifact_sha256"],
+                    replicas,
+                    workers=payload["workers"],
+                )
+            else:
+                from .replication_mesh import fenced_push
+                result = fenced_push(
+                    store,
+                    payload["artifact_sha256"],
+                    mesh_namespaces,
+                    mesh_client,
+                    ttl=lease_seconds,
+                    heartbeat_seconds=heartbeat_seconds,
+                )
         except ReplicationError as exc:
             raise ReplicationWorkerError("REPLICA_UNAVAILABLE") from exc
         except (ArtifactError, OSError, ValueError) as exc:
