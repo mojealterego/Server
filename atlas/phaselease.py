@@ -8,6 +8,7 @@ import hashlib
 import copy
 import math
 import os
+import re
 from pathlib import Path
 import secrets
 import sqlite3
@@ -320,3 +321,55 @@ class LeaseStore:
         return {'task': task_id, 'node': row[0], 'epoch': row[1],
                 'expires_at': row[3], 'state': row[4], 'output_sha256': row[5],
                 'reserved_ram_mb': row[6], 'last_error': row[7]}
+
+
+    def export_privacy(self, artifact_sha256: str) -> dict:
+        """Return the strictest verified workflow privacy for a completed CAS output.
+
+        The digest must be present in this verified plan's completed lease rows.
+        Any match from another plan or a retired plan makes the provenance
+        ambiguous and therefore blocks export.
+        """
+        if not isinstance(artifact_sha256, str) or re.fullmatch(r'[0-9a-f]{64}', artifact_sha256) is None:
+            raise LeaseError('Invalid artifact SHA-256')
+
+        try:
+            self.conn.execute('BEGIN')
+            matches = self.conn.execute(
+                '''SELECT plan_hash,task_id,state FROM leases
+                   WHERE output_sha256=? ORDER BY plan_hash,task_id''',
+                (artifact_sha256,),
+            ).fetchall()
+            if not matches:
+                raise LeaseError('Artifact has no completed PHASESHIFT provenance')
+            privacy_rank = {'any': 0, 'trusted_only': 1, 'local_only': 2}
+            observed = []
+            for plan_hash, task_id, state in matches:
+                if plan_hash != self.plan_hash:
+                    raise LeaseError('Artifact provenance belongs to another workflow')
+                if task_id not in self.assignments:
+                    raise LeaseError('Artifact provenance references an unknown task')
+                if state != 'COMPLETED':
+                    raise LeaseError('Artifact provenance is not completed')
+                retired = self.conn.execute(
+                    'SELECT 1 FROM retired_plans WHERE plan_hash=?',
+                    (plan_hash,),
+                ).fetchone()
+                if retired is not None:
+                    raise LeaseError('Retired workflow cannot authorize artifact export')
+                privacy = self.assignments[task_id].get('effective_privacy')
+                if privacy not in privacy_rank:
+                    raise LeaseError('Workflow privacy classification is missing or invalid')
+                observed.append((task_id, privacy))
+            effective = max((value for _, value in observed), key=privacy_rank.__getitem__)
+            self.conn.execute('COMMIT')
+            return {
+                'artifact_sha256': artifact_sha256,
+                'plan_sha256': self.plan_hash,
+                'privacy': effective,
+                'task_ids': sorted({task_id for task_id, _ in observed}),
+            }
+        except BaseException:
+            if self.conn.in_transaction:
+                self.conn.execute('ROLLBACK')
+            raise
