@@ -114,9 +114,6 @@ class ReplicationGcPlanTests(unittest.TestCase):
             self.assertEqual(item["status"], "PLAN_ONLY")
             self.assertIn(orphan_block, item["candidates"])
             self.assertIn(orphan_manifest, item["candidates"])
-            self.assertIn("blocks/" + self.sha, [
-                key for key in before[replica.root] if key in item["candidates"]
-            ] if False else []) if False else None
             self.assertEqual(
                 {
                     key: (self.remote(replica) / key).read_bytes()
