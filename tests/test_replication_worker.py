@@ -205,6 +205,39 @@ class ReplicationWorkerTests(unittest.TestCase):
         self.assertEqual(error.exception.error_code, "SOURCE_MISSING")
         push.assert_not_called()
 
+    def test_worker_routes_remote_writes_through_mtls_fencing_when_configured(self):
+        payload = self.payload()
+        _, claim = self.enqueue_and_claim(payload)
+        result = {
+            "sha256": self.artifact,
+            "manifest_sha256": "f" * 64,
+            "size_bytes": self.output.stat().st_size,
+            "replicas": [{"root": self.remote, "uploaded_blocks": 1, "status": "VERIFIED_READBACK"}],
+        }
+        namespaces = {self.remote: "vault"}
+        client = object()
+        with mock.patch("atlas.replication_worker.Replica", side_effect=FakeReplica), \
+             mock.patch("atlas.replication_worker.push") as direct_push, \
+             mock.patch("atlas.replication_mesh.fenced_push", return_value=result) as fenced_push:
+            completed = process_claim(
+                self.queue_path,
+                claim,
+                lease_seconds=10,
+                heartbeat_seconds=2,
+                mesh_client=client,
+                mesh_namespaces=namespaces,
+            )
+        direct_push.assert_not_called()
+        fenced_push.assert_called_once_with(
+            mock.ANY,
+            self.artifact,
+            namespaces,
+            client,
+            ttl=10,
+            heartbeat_seconds=2,
+        )
+        self.assertEqual(completed["sha256"], self.artifact)
+
     def test_worker_receipt_path_uses_retry_idempotent_writer(self):
         payload = self.payload()
         _, claim = self.enqueue_and_claim(payload)
