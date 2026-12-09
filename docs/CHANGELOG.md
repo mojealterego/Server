@@ -1,3 +1,11 @@
+## v4.7.5 — bounded background CAS replication worker
+
+- Added a durable owner-private SQLite queue with canonical payload validation, deterministic idempotency keys, bounded capacity/retry budget, exponential retry delay, lease token+epoch fencing, heartbeat renewal, and a singleton local worker lock.
+- Added privacy-admitted enqueue and a bounded worker CLI. The worker re-reads workflow inputs and revalidates artifact provenance, privacy class, plan identity and exact remote trust policy immediately before push; it verifies the local CAS source before transfer.
+- Added retry-idempotent Ed25519 receipt publication: an existing receipt is reused only when its signature, artifact, manifest, size and replica roots match the completed push.
+- Implementation commits are recorded in reports/replication-worker-implementation-review.txt. The 6 worker tests and 19 queue tests exist but were NOT_RUN in this continuation. Full repository regression, real Rclone/cloud, VPS and Android remain NOT_RUN.
+- Queue epoch fencing protects local SQLite transitions; it is not cross-host distributed fencing. mTLS control plane and cross-host fencing remain open. No remote delete/apply path was added.
+
 ## v4.7.4 — read-only receipt-pinned remote GC planning
 
 - Added bounded recursive `rclone lsf` inventory with a CAS-key allowlist, finite byte/entry limits, timeout and fail-closed handling for unknown paths.
