@@ -356,6 +356,26 @@ class ReplicationQueue:
             _require(type(row[3]) is int and row[3] > now, "Queue lease expired.")
         return row
 
+    def renew(self, job_id: str, token: str, epoch: int, *, lease_seconds: int = 300,
+              now_ns: int | None = None) -> dict[str, Any]:
+        _require(type(lease_seconds) is int and 5 <= lease_seconds <= 3600, "Worker lease must be 5..3600 seconds.")
+        now = _clock(now_ns)
+        expiry = now + lease_seconds * 1_000_000_000
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = self._owned_row(job_id, token, epoch, now)
+            _require(row[0] == "LEASED", "Only a leased job can renew.")
+            self.conn.execute(
+                "UPDATE jobs SET lease_expires_ns=?,updated_ns=? WHERE job_id=?",
+                (expiry, now, job_id),
+            )
+            self.conn.execute("COMMIT")
+            return {"job_id": job_id, "status": "LEASED", "lease_expires_ns": expiry}
+        except BaseException:
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK")
+            raise
+
     def complete(self, job_id: str, token: str, epoch: int, result: dict[str, Any], *, now_ns: int | None = None) -> dict[str, Any]:
         now = _clock(now_ns)
         raw = _json_bytes(result)
