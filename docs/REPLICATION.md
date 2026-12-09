@@ -215,20 +215,23 @@ that pin must itself be obtained through a trusted independent channel.
 The signature authenticates the signed push observation; it is not a public
 claim that the object will remain available, that configured remotes belong to
 independent providers or failure domains, or that a cloud provider is durable.
-It does not add receipt expiry or revocation, remote trust discovery,
-destructive overwrite repair for corrupt existing objects, garbage collection,
-background replication, mTLS or distributed fencing. The repair command fills
-missing objects only. Workflow privacy admission is enforced by replicactl
-before push/repair; its remote trust file remains an operator-managed assertion.
+It does not add receipt expiry or revocation, remote trust discovery or
+destructive overwrite repair for corrupt existing objects. Read-only GC
+planning, background replication and mTLS fencing are separate features
+documented below. The repair command fills missing objects only. Workflow
+privacy admission is enforced by replicactl before push/repair/enqueue; its
+remote trust file remains an operator-managed assertion.
 A lost signing key does not invalidate already issued receipts as long as the
 corresponding public key remains trusted.
 
-No encryption is implemented by the replication module itself; encryption
+No encryption is implemented by the CAS module itself; remote encryption
 depends on trusted Rclone configuration. Cross-replica deduplication may expose
 equality to a party seeing plaintext names, and this does not authorize
-cross-tenant sharing. There is no destructive overwrite repair for corrupt
-objects, remote garbage collection, background replication, quorum protocol
-or distributed fencing.
+cross-tenant sharing. Corrupt existing objects are never deleted or overwritten
+by repair. GC is read-only planning only; destructive collection remains
+outside this no-deletion workflow. The fencing authority described below is a
+single active authority, not a quorum, multi-master consensus service or HA
+cluster.
 
 ## Evidence
 
@@ -260,3 +263,152 @@ VPS remain untested. Earlier verification reports are historical.
   and the committed `tests/test_replication.py` module were not run here.
 
     python3 -m unittest discover -s tests -p test_replication.py -v
+
+
+## mTLS fenced background replication authority (v4.7.6)
+
+The queue worker can route every remote write through one operator-owned mTLS
+authority instead of invoking Rclone directly. The authority is the only host
+that needs Rclone credentials. Workers submit bounded framed JSON over mutual
+TLS 1.3, authenticate the authority CA/SAN and an independently pinned server
+leaf certificate, and are identified by an enrolled client-certificate
+SHA-256 pin. A client certificate pin maps to one stable node ID.
+
+The SQLite fence database stores a monotonically increasing epoch, owner ID,
+hash of an unguessable lease token and expiry for each resource
+`artifact:<sha256>`. It uses WAL, FULL synchronous commits, owner-only file
+permissions and a persistent authority `flock`. The lock table is fixed-size.
+Acquire, renew, release and each remote put for the same artifact serialize on
+one authority-side resource lock. The lock remains held until the immutable
+remote put and read-back finish, so a newer epoch cannot be granted while an
+older request is still in that critical section.
+
+The write API accepts only `blocks/<sha256>` and the matching
+`manifests/<artifact-sha256>.json`. Block content must hash to its path.
+Manifest content must be canonical, pass the existing Merkle validator and
+identify the fenced artifact. Rclone is called only by the authority through
+the existing `Replica.ensure` adapter, which enforces immutable create and
+read-back. Reads are bounded and read-only. There is no delete, overwrite,
+arbitrary path, shell or arbitrary Rclone-command endpoint.
+
+### Provision the authority
+
+Create a private remotes file and a client certificate pin file. Replace the
+example roots and fingerprints with operator-controlled values delivered
+through a trusted channel:
+
+```json
+{"replicas":{"vaultA":"crypt1:omega-cas","vaultB":"crypt2:omega-cas"}}
+```
+
+```json
+{"pins":{"<worker-leaf-certificate-sha256>":"s24-worker"}}
+```
+
+The two configuration files must be owner-only regular files (0600) beneath
+owner-private directories (0700). Keep the Rclone configuration and all
+provider credentials on the authority host. The server CA must issue a
+serverAuth certificate with a SAN matching the exact host/IP used by clients;
+each worker has a distinct clientAuth certificate. Keep all private keys
+outside Git and do not reuse Ed25519 receipt-signing keys.
+
+Start the authority on loopback first:
+
+```sh
+umask 077
+python3 -m atlas.replication_mesh serve \
+  --remotes /private/replica-remotes.json \
+  --pins /private/replica-client-pins.json \
+  --db /private/replication-fences.sqlite \
+  --ca /private/ca.pem \
+  --cert /private/authority.pem \
+  --key /private/authority.key \
+  --bind 127.0.0.1 --port 8447
+```
+
+For a remote worker, choose one explicit assigned IPv4 address and add
+`--allow-network`; do not bind wildcard or multicast addresses. Enforce
+firewall/VPN policy outside this module. The service accepts TLS 1.3 only,
+requires client certificates, checks the enrolled client leaf pin and limits
+active clients and frame deadlines. Certificate rotation requires updating
+the exact pin map and restarting the authority. Automatic revocation
+distribution and certificate issuance are not implemented.
+
+### Configure a worker
+
+Create an owner-only worker profile (0600), mapping every exact Rclone receipt
+root in the queued job to one unique authority namespace:
+
+```json
+{
+  "host":"replication.example.net",
+  "port":8447,
+  "ca_file":"/private/ca.pem",
+  "cert_file":"/private/s24-worker.pem",
+  "key_file":"/private/s24-worker.key",
+  "server_pin":"<authority-leaf-certificate-sha256>",
+  "namespaces":{
+    "crypt1:omega-cas":"vaultA",
+    "crypt2:omega-cas":"vaultB"
+  },
+  "timeout":15
+}
+```
+
+Run the existing bounded queue worker with the additional profile:
+
+```sh
+python3 tools/replicactl.py \
+  --queue "$HOME/.omega-x/replication/queue.sqlite" \
+  worker --worker-id s24-worker --max-jobs 1 \
+  --mesh-config /private/s24-replication-mtls.json
+```
+
+The namespace map must exactly match the queued remote roots. The worker still
+revalidates the PHASESHIFT workflow provenance, plan identity, privacy class,
+artifact bytes and remote trust policy immediately before calling
+`fenced_push`. Queue heartbeats remain local SQLite fencing; the mTLS
+authority adds a separate cross-host write fence. A lost authority connection
+or expired/superseded lease fails the job and enters the existing bounded retry
+policy. The receipt writer remains retry-idempotent.
+
+### Fencing boundary and operational limitations
+
+This design coordinates workers on different hosts through one active
+authority. Its SQLite epochs survive authority process restart and the
+authority's `flock` prevents two cooperating authority processes from using
+the same database concurrently on one host. It is not a distributed database,
+quorum, leader-election protocol, multi-active authority, automatic failover,
+or proof of cross-region availability. Do not copy the live SQLite database
+to another host or place it on SMB/NFS. Recovery to another host requires
+operator fencing of the old authority and controlled transfer of the latest
+database state. If the authority is unavailable, remote writes fail closed.
+
+The resource lock serializes lease transitions with each immutable remote
+operation, but the module does not claim that a process kill can forcibly
+terminate every external Rclone child on every OS. Use a supervisor that kills
+the full service process group and retain the remote immutable/hash checks.
+Because objects are content-addressed and put-if-absent only, a late orphaned
+Rclone process cannot overwrite a different object, but deployment process
+containment still requires qualification. A direct legacy `replicactl push`
+or another process holding usable Rclone credentials bypasses this authority;
+production topology must keep those credentials on the authority host and
+route worker writes through `--mesh-config`.
+
+The enrollment pin list is the authorization boundary: each enrolled worker
+certificate can read and acquire artifact write leases for the configured
+namespaces. Use separate certificates for separate trust domains and do not
+enroll untrusted clients. Per-namespace per-node ACLs, CAPCTL policy coupling,
+automatic certificate revocation, and multi-authority consensus are not part
+of this version. No remote deletion or destructive overwrite was added.
+
+### Verification status
+
+`tests/test_replication_mesh.py` adds local TLS/certificate, SQLite epoch,
+concurrency, immutable-write, fail-closed key-validation and queue-worker
+routing tests. `tests/test_replication_worker.py` includes the mTLS routing
+case. The tests were committed, but were not executed in this continuation
+because a complete checkout could not be obtained in the runner (DNS resolution
+for github.com failed). Therefore this code review is IMPLEMENTED, while the
+committed test modules and full regression remain NOT_RUN; this is not a
+SIM_PASS or production certification.
