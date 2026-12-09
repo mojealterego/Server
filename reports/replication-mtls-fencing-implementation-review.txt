@@ -8,9 +8,9 @@ IMPLEMENTED IN MAIN
 Authority and protocol:
 - atlas/replication_mesh.py adds a mutually authenticated TLS 1.3 gateway for bounded CAS read and put-if-absent, with explicit CA validation, server SAN validation on clients, independent server leaf SHA-256 pin, and enrolled client certificate leaf pins mapped to stable node IDs. The client fetches the authority's authenticated namespace-to-Rclone-root map and checks it against receipt roots before lease acquisition or writes.
 - The authority owns Rclone Replica adapters and credentials. Worker clients do not send Rclone arguments or credentials.
-- FenceStore persists a monotonic epoch, node owner, hash of an unguessable token and lease expiry per artifact:<sha256> resource in SQLite WAL with synchronous=FULL.
+- FenceStore persists a monotonic epoch, node owner, hash of an unguessable token and lease expiry per artifact:<sha256> resource in SQLite WAL with synchronous=FULL. On every successful singleton-authority startup it atomically invalidates all prior active tokens and expires their rows while retaining epochs; a restored old DB snapshot cannot revive a previous worker token.
 - Owner-only DB/config/key files, O_NOFOLLOW, hardlink rejection, file-stability checks, bounded JSON frames, duplicate-key and non-finite JSON rejection, connection bounds, deadlines and fixed-size lock stripes are implemented.
-- Acquire/renew/release and immutable remote writes for one artifact serialize on the same authority-side lock. The lock spans lease verification, immutable remote put and read-back.
+- Acquire and release serialize with immutable remote writes for the same artifact on the authority-side resource lock. The lock spans lease verification, immutable remote put and read-back. Renewal is deliberately handled outside that long I/O lock and is an atomic SQLite token+epoch/expiry update, so heartbeat can renew a valid lease while Rclone is working; expired or superseded tokens still fail.
 - Block writes validate SHA-256 against blocks/<digest>. Manifest writes validate canonical encoding and the artifact identity in manifests/<artifact-sha256>.json. Unknown paths/operations and over-limit requests fail closed. There is no remote delete or overwrite endpoint.
 - atlas/replication_mesh.py:fenced_push adapts the existing ArtifactStore/Merkle replication push protocol through an mTLS FenceClient, with a distributed lease heartbeat.
 - atlas/replication_worker.py supports mesh_client/mesh_namespaces and routes to fenced_push when configured; without a mesh profile the existing local Rclone push remains available.
@@ -34,6 +34,12 @@ Implementation commits:
 - 5fad5e3bab999c83c27edd9a5cf7f89ac112b97a — mTLS worker receipt-shape regression test.
 - 42e24142321ad2f52821a6d5ffb3ad03a915a60d — reject missing/un-enrolled client certificates and TLS 1.2.
 - 83104d3a71e127458d7780e1eb002bdbe5c2f4e2 — mTLS certificate setup and namespace-root runbook.
+- 8c9799623aec3b4df64e5a07fd99a4e7387b94e4 — allow heartbeat renewal while an immutable Rclone write holds the resource lock.
+- b52319489af00cf6233abbd50b016378f1e10242 — test concurrent heartbeat renewal during a blocked remote write.
+- 7c44dbe57d253353a1314e748db7d3a0af8b5a8d — close SQLite connections and invalidate stale prior-authority leases on startup.
+- f248645d28460bc9e66babccfd231777c4aece67 — graceful SIGTERM shutdown for draining request handlers.
+- b67adb4480c87f915f48cfe3cf8f3484bb12013b — test prior-lease invalidation on authority startup.
+- 69bb0d120e9111235ae6e6846de9f8fe48fb7246 — replication runbook update for restart fencing and concurrent heartbeat.
 - 4dac48ff314780a352ac5edb58711f33035d88fb and 649dda50a91d3504326994d17fb9549efa49d78b — mTLS/fencing tests and adversarial cases.
 - 7dd1a3cc2c5f76f415af580fb065b1a7a4cf5bd7 — worker-to-mTLS route test.
 - f540f6cfff93cefbf2f8b0b6fd1d130a9d31a96d — replication runbook.
@@ -46,7 +52,7 @@ COMMITTED TEST INVENTORY (NOT RUN IN THIS CONTINUATION)
 - tests/test_replication_queue.py: 19 cases.
 - tests/test_replication_gc_plan.py: 11 cases.
 - tests/test_replication_gc_cli.py: 4 cases.
-- Total committed focused cases in these five modules: 56. This is a count of present test functions, NOT a test result. None of these five modules were executed in this continuation.
+- Total committed focused cases in these five modules: 58. This is a count of present test functions, NOT a test result. None of these five modules were executed in this continuation.
 
 WHY NO TEST RESULT IS CLAIMED
 - A complete local checkout was unavailable: git clone/ls-remote to github.com failed due runner DNS resolution.
