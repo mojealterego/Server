@@ -152,7 +152,7 @@ def main(argv=None):
                 write_receipt(args.receipt, result, args.signing_key)
                 result = {**result, "receipt": str(args.receipt)}
             result = {**result, "export_authorization": authorization}
-        else:
+        elif args.action == "pull":
             receipt_mode = args.receipt is not None or args.public_key is not None
             expected_size = None
             if receipt_mode:
@@ -177,6 +177,34 @@ def main(argv=None):
                 workers=args.workers,
                 expected_size=expected_size,
             )
+        else:
+            receipt_mode = args.receipt is not None or args.public_key is not None
+            expected_size = None
+            if receipt_mode:
+                if args.receipt is None or args.public_key is None or args.manifest_sha256 is not None:
+                    raise ValueError("Receipt repair requires --receipt and --public-key only; do not combine --manifest-sha256.")
+                verified = verify_receipt(
+                    args.receipt,
+                    args.public_key,
+                    expected_artifact_sha256=args.sha256,
+                )
+                manifest_sha256 = verified["manifest_sha256"]
+                expected_size = verified["size_bytes"]
+                receipt_roots = {item["root"] for item in verified["replicas"]}
+                if receipt_roots != {replica.root for replica in replicas}:
+                    raise ValueError("Repair remote roots must exactly match the signed receipt.")
+            else:
+                if args.manifest_sha256 is None:
+                    raise ValueError("repair requires --manifest-sha256 or a verified --receipt with --public-key.")
+                manifest_sha256 = args.manifest_sha256
+            authorization = _workflow_privacy_context(args, args.sha256, replicas)
+            result = repair_missing(
+                args.sha256,
+                manifest_sha256,
+                replicas,
+                expected_size=expected_size,
+            )
+            result = {**result, "export_authorization": authorization}
 
         print(json.dumps(result, sort_keys=True))
         return 0
