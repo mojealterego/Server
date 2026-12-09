@@ -1,3 +1,10 @@
+## v4.7.1 — Ed25519 receipts dla replikacji CAS
+
+- Dodano generowanie klucza Ed25519 bez nadpisywania, podpisywanie wyniku zakończonego `push` oraz weryfikację receipt przez niezależny pin klucza publicznego.
+- Receipt wiąże artefakt SHA-256, hash kanonicznego manifestu, rozmiar, czas wystawienia i repliki z potwierdzonym read-back; restore sprawdza pin rozmiaru przed pobieraniem/publikacją.
+- Klucze i receipts są ograniczone do prywatnych katalogów/plików; odrzucane są symlinki, hardlinki, duplikaty JSON, złe uprawnienia i podmiany podpisu.
+- Granica: podpis potwierdza obserwację procesu push, nie przyszłą dostępność, niezależność providerów ani trwałość infrastruktury.
+
 ## v4.3.0 — PHASECHAT: lokalna inferencja pod fencing i CAS
 
 - Dedykowane CLI `tools/phasechat.py` integruje sprawdzony plan i runtime-model binding z wywołaniem lokalnego llama-server, transakcyjną rezerwacją RAM, heartbeat i zatwierdzeniem odpowiedzi w CAS.
