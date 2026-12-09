@@ -1,0 +1,67 @@
+OMEGA-X v4.7.6 — mTLS fenced cross-host CAS replication
+Date: 2026-12-09
+Branch: main
+Repository: mojealterego/Server
+
+IMPLEMENTED IN MAIN
+
+Authority and protocol:
+- atlas/replication_mesh.py adds a mutually authenticated TLS 1.3 gateway for bounded CAS read and put-if-absent, with explicit CA validation, server SAN validation on clients, independent server leaf SHA-256 pin, and enrolled client certificate leaf pins mapped to stable node IDs.
+- The authority owns Rclone Replica adapters and credentials. Worker clients do not send Rclone arguments or credentials.
+- FenceStore persists a monotonic epoch, node owner, hash of an unguessable token and lease expiry per artifact:<sha256> resource in SQLite WAL with synchronous=FULL.
+- Owner-only DB/config/key files, O_NOFOLLOW, hardlink rejection, file-stability checks, bounded JSON frames, duplicate-key and non-finite JSON rejection, connection bounds, deadlines and fixed-size lock stripes are implemented.
+- Acquire/renew/release and immutable remote writes for one artifact serialize on the same authority-side lock. The lock spans lease verification, immutable remote put and read-back.
+- Block writes validate SHA-256 against blocks/<digest>. Manifest writes validate canonical encoding and the artifact identity in manifests/<artifact-sha256>.json. Unknown paths/operations and over-limit requests fail closed. There is no remote delete or overwrite endpoint.
+- atlas/replication_mesh.py:fenced_push adapts the existing ArtifactStore/Merkle replication push protocol through an mTLS FenceClient, with a distributed lease heartbeat.
+- atlas/replication_worker.py supports mesh_client/mesh_namespaces and routes to fenced_push when configured; without a mesh profile the existing local Rclone push remains available.
+- tools/replicactl.py adds worker --mesh-config. The mapping must exactly match all queued remote roots. PHASESHIFT provenance/privacy is revalidated by the worker before fenced_push.
+- Existing queue leases remain local SQLite fencing. The mTLS authority adds a separate cross-host write fence. Receipt publication continues to use the retry-idempotent writer.
+
+Implementation commits:
+- 90429f1fca62127e42d51fc25e4685af1d107879 — route replication worker through optional fencing client.
+- 7d09e4769c23f72766b5e431a866986589138906 — replicactl worker --mesh-config.
+- 45612ba114823ba437b2c347329afbace1d2c867 — classify mesh transport failures as REPLICA_UNAVAILABLE.
+- 6fa7b7676ebc7f8994315a620f15d6f0f6e13147 — initial mTLS fencing authority implementation.
+- 847a9a519487a32643e4badc3257a2126e110353 and e7485aa2aec94e5a87b79fcb1e13de65bc2202e9 — SQLite connection lifetime and context-manager fixes.
+- 1078d22a72a43233a8950aded774aa0ee543449f — bound client CAS requests and map remote errors.
+- 4dac48ff314780a352ac5edb58711f33035d88fb and 649dda50a91d3504326994d17fb9549efa49d78b — mTLS/fencing tests and adversarial cases.
+- 7dd1a3cc2c5f76f415af580fb065b1a7a4cf5bd7 — worker-to-mTLS route test.
+- f540f6cfff93cefbf2f8b0b6fd1d130a9d31a96d — replication runbook.
+- cd299796a0b047f990107a442122494cad641fb6 — README.
+- 5f5983c4b9d7da8dc07cb648e7197e814cb72760 — CHANGELOG.
+
+COMMITTED TEST INVENTORY (NOT RUN IN THIS CONTINUATION)
+- tests/test_replication_mesh.py: 11 cases (certificate pinning, mTLS round trip, lease epochs, expiry, concurrent acquire, hash mismatch, immutable CAS and authority singleton lock).
+- tests/test_replication_worker.py: 7 cases (including that configured workers call fenced_push and never direct push).
+- tests/test_replication_queue.py: 19 cases.
+- tests/test_replication_gc_plan.py: 11 cases.
+- tests/test_replication_gc_cli.py: 4 cases.
+- Total committed focused cases in these five modules: 52. This is a count of present test functions, NOT a test result. None of these five modules were executed in this continuation.
+
+WHY NO TEST RESULT IS CLAIMED
+- A complete local checkout was unavailable: git clone/ls-remote to github.com failed due runner DNS resolution.
+- GitHub Actions had no workflow runs returned for the inspected implementation commits.
+- Source and tests were inspected through the GitHub connector, but source inspection is not execution. Full repository discovery and tools/verify.sh are NOT_RUN.
+- Previous 47 isolated checks for older v4.7 privacy/repair/GC components remain historical evidence only and are not extended to this new code.
+
+SECURITY / CONSISTENCY BOUNDARIES
+- This is cross-host worker coordination through ONE active authority, not a multi-master distributed consensus, quorum, authority HA or automatic failover system.
+- The authority flock is local-host exclusion on a private local filesystem. Do not put its SQLite DB on SMB/NFS or share it between active authorities.
+- All enrolled client certificates are trusted for the configured namespaces. Certificate enrollment is the authorization boundary; per-node namespace ACLs, CAPCTL policy coupling and automatic revocation distribution are not implemented.
+- Direct legacy replicactl push or another process with Rclone credentials bypasses this authority. For the mTLS topology, keep Rclone credentials only on the authority host and do not give them to workers.
+- Process-group containment for an orphaned external Rclone process after forced authority death must be qualified by the deployment supervisor. Immutable SHA-256 key validation and put-if-absent prevent overwriting different content, but this is not a claim of OS-level process-tree fencing on every platform.
+- Corrupt remote objects remain operator-managed and are not overwritten or deleted. GC is still PLAN_ONLY; apply/delete is intentionally absent.
+- Rclone/provider, real cloud, VPS, Android/Termux, independent provider failure domains and physical throughput are NOT_RUN.
+
+STATUS
+- Software implementation: IMPLEMENTED in main, subject to committed-module execution and review gates.
+- New mTLS tests and existing queue/worker/GC tests: NOT_RUN.
+- Full regression / tools/verify.sh: NOT_RUN.
+- Real external deployment: NOT_RUN.
+- Production release certification: NOT_GRANTED.
+
+Next closeout gates, in order:
+1. Run the five committed focused modules against the exact main checkout and resolve every failure.
+2. Run full unittest discovery and tools/verify.sh from a complete checkout.
+3. Run a local Rclone subprocess simulation that injects timeout, lost write acknowledgement, corrupt read-back, certificate loss, stale epoch and authority restart; check remote bytes remain immutable.
+4. Only then mark the v4.7 software verification gate closed. Real provider and device qualification remains separately classified.
