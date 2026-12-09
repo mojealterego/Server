@@ -62,9 +62,9 @@ COMMITTED TEST INVENTORY (NOT RUN IN THIS CONTINUATION)
 - Total committed focused cases in these five modules: 58. This is a count of present test functions, NOT a test result. None of these five modules were executed in this continuation.
 
 WHY NO TEST RESULT IS CLAIMED
-- A complete local checkout was unavailable: git clone/ls-remote to github.com failed due runner DNS resolution.
+- A complete local checkout was unavailable: git clone/ls-remote to github.com failed due runner DNS resolution. The optional connected GDP Desktop executor could not be used because its gateway returned Missing Authorization: Bearer.
 - GitHub Actions had no workflow runs returned for the inspected implementation commits.
-- Source and tests were inspected through the GitHub connector, but source inspection is not execution. Full repository discovery and tools/verify.sh are NOT_RUN.
+- Source and tests were inspected through the GitHub connector, but source inspection is not execution. tools/verify_replication_v47.sh, full repository discovery and tools/verify.sh are NOT_RUN.
 - Previous 47 isolated checks for older v4.7 privacy/repair/GC components remain historical evidence only and are not extended to this new code.
 
 SECURITY / CONSISTENCY BOUNDARIES
@@ -84,7 +84,7 @@ STATUS
 - Production release certification: NOT_GRANTED.
 
 Next closeout gates, in order:
-1. Run the five committed focused modules against the exact main checkout and resolve every failure.
+1. Run `bash tools/verify_replication_v47.sh` against the exact main checkout and resolve every failure.
 2. Run full unittest discovery and tools/verify.sh from a complete checkout.
 3. Run a local Rclone subprocess simulation that injects timeout, lost write acknowledgement, corrupt read-back, certificate loss, stale epoch and authority restart; check remote bytes remain immutable.
 4. Only then mark the v4.7 software verification gate closed. Real provider and device qualification remains separately classified.
