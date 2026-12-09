@@ -133,6 +133,62 @@ class ReplicactlReceiptCLITests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "8 MiB"):
             replicactl._read_workflow_json(target)
 
+    def test_repair_admits_privacy_before_remote_changes_without_local_vault(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(mock.patch.object(replicactl, "Replica", side_effect=lambda root, **kwargs: type("R", (), {"root": root})()))
+        order = []
+        stack.enter_context(mock.patch.object(replicactl, "_workflow_privacy_context", side_effect=lambda *a, **k: (order.append("admit") or {"privacy": "any"})))
+        repair = stack.enter_context(mock.patch.object(replicactl, "repair_missing", side_effect=lambda *a, **k: (order.append("repair") or {"status": "VERIFIED"})))
+        code, output, _ = self.invoke([
+            "--remote", "crypt1:omega-cas", *self.workflow_args(),
+            "repair", self.sha, "--manifest-sha256", self.manifest_sha, "--allow-export",
+        ])
+        self.assertEqual(code, 0)
+        self.assertEqual(order, ["admit", "repair"])
+        self.assertEqual(repair.call_args.kwargs["expected_size"], None)
+        self.assertIn('"status": "VERIFIED"', output)
+
+    def test_repair_receipt_requires_exact_signed_remote_roots(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(mock.patch.object(replicactl, "Replica", side_effect=lambda root, **kwargs: type("R", (), {"root": root})()))
+        verify = stack.enter_context(mock.patch.object(replicactl, "verify_receipt", return_value={
+            "manifest_sha256": self.manifest_sha, "size_bytes": 8,
+            "replicas": [{"root": "crypt1:omega-cas"}],
+        }))
+        admission = stack.enter_context(mock.patch.object(replicactl, "_workflow_privacy_context"))
+        repair = stack.enter_context(mock.patch.object(replicactl, "repair_missing"))
+        code, _, error = self.invoke([
+            "--remote", "crypt1:omega-cas", "--remote", "crypt2:omega-cas",
+            *self.workflow_args(), "repair", self.sha, "--receipt", str(self.receipt),
+            "--public-key", self.public_key, "--allow-export",
+        ])
+        self.assertEqual(code, 1)
+        self.assertIn("exactly match the signed receipt", error)
+        verify.assert_called_once()
+        admission.assert_not_called()
+        repair.assert_not_called()
+
+    def test_repair_receipt_binds_size_and_exact_targets(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(mock.patch.object(replicactl, "Replica", side_effect=lambda root, **kwargs: type("R", (), {"root": root})()))
+        stack.enter_context(mock.patch.object(replicactl, "verify_receipt", return_value={
+            "manifest_sha256": self.manifest_sha, "size_bytes": 8,
+            "replicas": [{"root": "crypt1:omega-cas"}],
+        }))
+        stack.enter_context(mock.patch.object(replicactl, "_workflow_privacy_context", return_value={"privacy": "any"}))
+        repair = stack.enter_context(mock.patch.object(replicactl, "repair_missing", return_value={"status": "VERIFIED"}))
+        code, _, _ = self.invoke([
+            "--remote", "crypt1:omega-cas", *self.workflow_args(),
+            "repair", self.sha, "--receipt", str(self.receipt),
+            "--public-key", self.public_key, "--allow-export",
+        ])
+        self.assertEqual(code, 0)
+        self.assertEqual(repair.call_args.args[1], self.manifest_sha)
+        self.assertEqual(repair.call_args.kwargs["expected_size"], 8)
+
     def test_pull_verifies_receipt_and_passes_manifest_and_size_pins(self):
         stack = self.patch_runtime()
         verify = stack.enter_context(mock.patch.object(replicactl, "verify_receipt", return_value={
