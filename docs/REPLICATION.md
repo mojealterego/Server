@@ -121,6 +121,41 @@ quiesce writers and perform backend-specific recovery outside this command,
 then rerun verification. This command never deletes objects and is not remote
 garbage collection.
 
+## Read-only remote GC planning
+
+\`gc-plan\` inventories immutable CAS keys and calculates candidate orphans
+from a complete set of independently verified Ed25519 retention receipts. It
+does not delete, move, overwrite or modify any remote object. A complete
+receipt set is an explicit operator assertion: omitting a still-needed receipt
+can classify its objects as candidates, so never confirm completeness unless
+the retention catalogue has been reconciled.
+
+    python3 tools/replicactl.py \
+      --remote crypt1:omega-cas --remote crypt2:omega-cas \
+      gc-plan \
+      --receipt "$HOME/.omega-x/receipts/$ARTIFACT_A.json" \
+      --receipt "$HOME/.omega-x/receipts/$ARTIFACT_B.json" \
+      --public-key "$PUBLIC_KEY" \
+      --complete-retention-set
+
+All receipts are verified against the same independently pinned Ed25519
+public key before inventory. The selected remote roots must exactly match the
+union of roots recorded in the supplied receipts. The planner fetches each
+pinned manifest, confirms its artifact identity and size, then checks every
+retained manifest and block on each remote that receipt names. Missing or
+corrupt live data, an unavailable inventory, or an unknown key path blocks
+candidate generation for that remote.
+
+Inventory is read-only \`rclone lsf\` with bounded time, output bytes and entry
+count. Candidate output is bounded and reports truncation. Results use
+\`PLAN_ONLY\`; each remote reports \`delete_performed=false\` and the top-level
+result reports \`apply_supported=false\`. There is deliberately no \`apply\`,
+\`delete\` or \`force\` mode. Review candidates, reconcile the retention
+catalogue and retain the evidence outside the remote. Actual deletion is not
+part of this workflow and requires a separately authorized destructive
+retention operation. This protects the repository's no-deletion policy and
+avoids assuming that Rclone provides a portable transactional delete/rename.
+
 ## Ed25519-signed replication receipts
 
 A successful \`push\` can emit a local receipt binding the artifact SHA-256,
