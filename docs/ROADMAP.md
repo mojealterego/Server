@@ -1,3 +1,13 @@
+# Continuation checkpoint — 2026-12-09 (main)
+
+- Repository: `mojealterego/Server`. Continue on `main` only; do not create branches or delete files. Complete roadmap subpoints in order and update this roadmap plus the evidence report after each completed point. APK/build packaging remains the final gate.
+- Observed HEAD before this checkpoint: `8741f3d9d5b3251e121649acdd258cec649a116b`. Recent main commits cover HTTP request framing/timeouts, fixed-stripe replica write locks, and bounded owner-private token/remote configuration reads.
+- v4.7 Replicated CAS is implemented with focused local/simulated evidence, but is not production-certified. Open work recorded below remains open: signed receipts, workflow-level privacy admission, repair/GC, background replication, mTLS and distributed fencing; actual Rclone/cloud/VPS/mobile qualification and independent failure-domain proof are not established.
+- Verification boundary in this continuation: attempted a fresh shallow clone of `main` to execute tests against current source; the runner failed DNS resolution for `github.com`. No new test run is claimed. Historical focused results stay historical; an unavailable full checkout is not PASS. Preserve `LOCAL_PASS`, `SIM_PASS`, `DEVICE_NOT_RUN` and external deployment evidence as distinct states.
+- Resume at the first incomplete roadmap item, not by jumping to a later feature. For each subpoint: inspect current source and tests, implement the smallest complete change, run available targeted and regression tests, then record exact commit, commands, outcomes and remaining limits.
+
+---
+
 # ENGINEERING ACCEPTANCE — simulation-first, final Android qualification (2026-12-02)
 
 Operator decision: continue implementation and engineering acceptance without waiting for external infrastructure. When independent architecture is unavailable, exercise the actual software through controlled, reproducible fault-injection simulations. Record the boundary and evidence explicitly. A simulation may satisfy a modeled contract (SIM_PASS), not certify native protocol interoperability, physical infrastructure, or deployed performance. Android hardware qualification is deferred to the final delivery gate; it is not a blocker for intervening software work. Preserve all requirements and distinguish SIM_PASS, LOCAL_PASS, DEVICE_NOT_RUN and external deployment evidence. Full source regression is still required; an unavailable checkout is not a substitute for it.
