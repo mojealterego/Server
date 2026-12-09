@@ -193,12 +193,20 @@ def process_claim(
         receipt_path = payload["receipt_path"]
         if receipt_path is not None:
             try:
+                # The fencing envelope is worker/transport metadata, not part
+                # of the signed v1 CAS receipt schema.
+                receipt_result = {
+                    "sha256": result["sha256"],
+                    "manifest_sha256": result["manifest_sha256"],
+                    "size_bytes": result["size_bytes"],
+                    "replicas": result["replicas"],
+                }
                 write_or_verify_receipt(
                     Path(receipt_path),
-                    result,
+                    receipt_result,
                     Path(payload["signing_key_path"]),
                 )
-            except (ReceiptError, OSError, ValueError) as exc:
+            except (ReceiptError, OSError, ValueError, KeyError, TypeError) as exc:
                 raise ReplicationWorkerError("RECEIPT_ERROR") from exc
             result = {**result, "receipt": receipt_path}
 
