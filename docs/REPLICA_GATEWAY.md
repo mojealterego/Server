@@ -26,7 +26,11 @@ Server host.
   socket read timeout to bound slow request bodies.
 - Rclone is called with an argument array, no shell, bounded read sizes and
   operation timeout. Only Rclone not-found exit codes 3/4 permit a create.
-  Every created object is read back and byte-compared.
+  Every created object is read back and byte-compared. Put operations use a
+  fixed 64-stripe lock pool, so untrusted unique object keys cannot grow an
+  unbounded lock map; same-key writes always share a stripe. The remotes map
+  and bearer token files must be owner-only regular files, opened with
+  no-follow semantics and bounded to 64 KiB / 513 bytes respectively.
 
 ## Configure
 
