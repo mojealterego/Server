@@ -34,9 +34,9 @@ Typed local DAG execution for Qwen text, FLUX.1 PNG, Wan T2V/I2V and LTX-2 AVI, 
 
 Private TLS 1.3 admission transport with mutual certificate verification, certificate pinning tied to CAPCTL node identity, Ed25519 policy checks and durable anti-replay state. See [mTLS runbook](docs/MTLS_MESH.md). 26 focused tests passed, including real local TLS and separate CLI processes. Full peer-to-peer mesh and real Android/VPS deployment remain open.
 
-# OMEGA-X v4.7.2 development — REPLICATED CAS + export privacy admission
+# OMEGA-X v4.7.3 development — REPLICATED CAS repair + export privacy admission
 
-Resumable content-addressed block replication, Ed25519-signed replication receipts, independently pinned restore verification, and PHASESHIFT workflow privacy admission before every `replicactl push`. The exporter requires verified plan/task/node/catalog inputs plus the existing lease database; it resolves the artifact SHA against completed task outputs, blocks `local_only`, and requires an exact owner-private trusted-remote map for `trusted_only`. See [replication runbook](docs/REPLICATION.md). The new component harness passed 29 focused checks; the complete repository suite, Rclone provider and Android/VPS deployment were not run in this continuation.
+Resumable content-addressed block replication, Ed25519-signed receipts, PHASESHIFT workflow privacy admission before push/repair, and non-destructive repair of missing remote blocks/manifests from healthy replicas. Existing corrupt objects are never overwritten and remain `BLOCKED`; remote garbage collection remains open. See [replication runbook](docs/REPLICATION.md). Component harnesses passed 36 focused checks (29 privacy/CLI and 7 repair simulations); committed full test modules, full repository regression, real Rclone/cloud, VPS and Android qualification were not run in this continuation.
 
 **NewGPT Android client bridge:** `atlas.replica_gateway` exposes only bounded TLS 1.3 read and put-if-absent operations for immutable CAS keys; Rclone remotes and provider credentials remain on the Server host. See [Replica Gateway runbook](docs/REPLICA_GATEWAY.md). The gateway tests use an isolated fake Rclone process and local TLS certificate; they verify the service contract, not a live cloud provider or physical HA deployment. 12 gateway tests pass.
 # OMEGA-X v4.6 development — LOCAL RECOVERY
