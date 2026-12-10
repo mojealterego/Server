@@ -62,7 +62,7 @@ class SMBTests(unittest.TestCase):
 
     def test_protocol_and_share_policy(self):
         conf=configparser.ConfigParser(interpolation=None,delimiters=('=',));conf.read(ROOT/'vps/smb/smb.conf')
-        g=conf['global'];self.assertEqual(g['server min protocol'],'SMB2_02');self.assertEqual(g['server max protocol'],'SMB3_11')
+        g=conf['global'];self.assertEqual(g['netbios name'],'OMEGASMB');self.assertLessEqual(len(g['netbios name']),15);self.assertEqual(g['server min protocol'],'SMB2_02');self.assertEqual(g['server max protocol'],'SMB3_11')
         self.assertEqual(g['server signing'],'mandatory');self.assertEqual(g['map to guest'],'Never');self.assertEqual(g['server smb encrypt'],'if_required')
         self.assertEqual(set(conf.sections()),{'global','omega-compat','omega-secure','omega-models'})
         for name,account,encrypt,ro in [('omega-compat','omega-compat','if_required','no'),('omega-secure','omega-secure','required','no'),('omega-models','omega-secure omega-model-reader','required','yes')]:
