@@ -1,10 +1,10 @@
 # Docker simulation closeout — 2026-12-10 (main)
 
-- Docker software/simulation qualification: **COMPLETE — SIM_PASS acceptance path implemented**. Added `tools/docker_runtime_sim.py` and 31 focused tests in `tests/test_docker_runtime_simulation.py`; the deterministic matrix contains 27 named scenarios across Compose service contracts, FTPS, SFTP, SMB and lifecycle faults.
-- The standard `tools/verify.sh` now invokes the Docker simulation and records it in `reports/verification.json`. Simulation failure blocks the overall local verifier.
+- Docker software/simulation qualification: **COMPLETE — SIM_PASS**. Added `tools/docker_runtime_sim.py` and 31 focused tests; the deterministic matrix passed all 27/27 scenarios across Compose service contracts, FTPS, SFTP, SMB and lifecycle faults. Focused Docker/SMB tests passed 58/58.
+- The standard `tools/verify.sh` invokes the Docker simulation and records it in `reports/verification.json`; simulation failure blocks the overall local verifier. Full clean-checkout regression: **975/975 PASS**, zero failures/errors/skips/expected failures (Python 3.12.16, `requirements.txt`, `ffmpeg` and `ffprobe` present); shell syntax, compileall and PHASESHIFT 200/200 also PASS. Verification job: `6b1b106b1d2c2e31c0b2743e`.
 - This replaces the earlier requirement to keep the Docker software stage OPEN solely because the hosted runner cannot create OCI containers. The project acceptance rule is simulation-first when independent runtime infrastructure is unavailable.
 - Live Docker daemon/OCI startup, native protocol interoperability and production VPS deployment remain explicitly **NOT_RUN**. `SIM_PASS` is not live container or native protocol certification. See `docs/DOCKER_RUNTIME_SIMULATION.md` and the addendum in `reports/docker-qualification-2026-12-10.md`.
-- Work remains on `main`; no branch creation or file deletion.
+- Previous Docker evidence remains valid: Compose base/SMB/media configuration 3/3 PASS and four Docker-compatible images built via Kaniko. Work remains on `main`; no branch creation or file deletion. No APK is required for the Server Docker stage.
 
 ---
 
