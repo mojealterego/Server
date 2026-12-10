@@ -39,3 +39,16 @@ Przykładowa specyfikacja JSON po zaktualizowaniu nazw na zgodne binaria i model
 **Uwaga:** podane komponenty nie są zweryfikowane jako pełny zgodny zestaw — nazwa pliku na zdjęciu nie wystarcza. `ltx2` wymaga ponadto `llm`, `embeddings_connectors` oraz `vae`.
 
 Worker używa trwałych plików ID w `queue/ids/` — po przerwanym wykonaniu nie resetuje ich bez decyzji operatora. Limitem jest 64 oczekujące zadania w `pending/`. Katalogi `outputs/` i `staging/` przechowują wyniki i diagnostykę. Nie udostępniaj tych katalogów innym tenantom.
+
+## Stan walidacji Docker — 2026-12-10
+
+Zweryfikowano polecenia konfiguracyjne Compose V2.39.1:
+- `docker compose -f vps/compose.yaml config --quiet`
+- `docker compose -f vps/compose.yaml -f vps/compose.smb.yaml --profile smb config --quiet`
+- `docker compose --profile media config --quiet` uruchomione z katalogu `vps/`
+
+Wszystkie trzy walidacje zakończyły się PASS. Pełny host verifier repozytorium po dodaniu 15 testów kontraktowych Docker także zakończył się PASS (943 testy). To sprawdza składnię i scalanie konfiguracji; nie jest dowodem działania usług.
+
+W odizolowanym runnerze HF Docker daemon uruchomił się, ale build obrazu i start kontenera zostały zablokowane przez ograniczenia hosta: zabroniony mount BuildKit oraz tylko do odczytu `/sys/fs/cgroup`, przez co runc nie mógł utworzyć cgroup kontenera. Zatem **obrazy, FTPS/SFTP/SMB, protokoły i produkcyjny VPS nadal wymagają kwalifikacji runtime**. Nie obchodź ograniczeń cgroup/mount przez obniżanie izolacji kontenera. Użyj uprzywilejowanego, dedykowanego Linux hosta/runnera z delegowanym zapisywalnym cgroup v2.
+
+Pełny rozdział dowodów: `reports/docker-qualification-2026-12-10.md`.
