@@ -14,6 +14,9 @@ from atlas.replication_queue import (
 )
 
 
+NS = 1_000_000_000
+
+
 class ReplicationQueueTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -142,28 +145,28 @@ class ReplicationQueueTests(unittest.TestCase):
             self.queue.complete(claim["job_id"], "wrong-token-" * 8, claim["epoch"], result, now_ns=105)
 
     def test_stale_epoch_cannot_complete_after_lease_reclaim(self):
-        self.queue.enqueue(self.payload, now_ns=100)
-        first = self.queue.claim("worker-a", now_ns=101, lease_seconds=5)
-        second = self.queue.claim("worker-b", now_ns=107, lease_seconds=10)
+        self.queue.enqueue(self.payload, now_ns=100 * NS)
+        first = self.queue.claim("worker-a", now_ns=101 * NS, lease_seconds=5)
+        second = self.queue.claim("worker-b", now_ns=107 * NS, lease_seconds=10)
         self.assertGreater(second["epoch"], first["epoch"])
         with self.assertRaises(ReplicationQueueError):
-            self.queue.complete(first["job_id"], first["token"], first["epoch"], {"ok": True}, now_ns=108)
-        self.queue.complete(second["job_id"], second["token"], second["epoch"], {"ok": True}, now_ns=109)
+            self.queue.complete(first["job_id"], first["token"], first["epoch"], {"ok": True}, now_ns=108 * NS)
+        self.queue.complete(second["job_id"], second["token"], second["epoch"], {"ok": True}, now_ns=109 * NS)
         self.assertEqual(self.queue.status(second["job_id"])["status"], "COMPLETED")
 
     def test_renew_extends_lease_and_stale_owner_is_fenced(self):
-        self.queue.enqueue(self.payload, now_ns=100)
-        first = self.queue.claim("worker-a", now_ns=101, lease_seconds=5)
+        self.queue.enqueue(self.payload, now_ns=100 * NS)
+        first = self.queue.claim("worker-a", now_ns=101 * NS, lease_seconds=5)
         renewed = self.queue.renew(
             first["job_id"], first["token"], first["epoch"],
-            lease_seconds=10, now_ns=104,
+            lease_seconds=10, now_ns=104 * NS,
         )
         self.assertEqual(renewed["lease_expires_ns"], 104 + 10_000_000_000)
-        self.assertIsNone(self.queue.claim("worker-b", now_ns=106))
-        second = self.queue.claim("worker-b", now_ns=115, lease_seconds=10)
+        self.assertIsNone(self.queue.claim("worker-b", now_ns=106 * NS))
+        second = self.queue.claim("worker-b", now_ns=115 * NS, lease_seconds=10)
         self.assertGreater(second["epoch"], first["epoch"])
         with self.assertRaises(ReplicationQueueError):
-            self.queue.renew(first["job_id"], first["token"], first["epoch"], now_ns=116)
+            self.queue.renew(first["job_id"], first["token"], first["epoch"], now_ns=116 * NS)
 
     def test_failure_retries_then_blocks_after_attempt_budget(self):
         self.queue.enqueue(self.payload, max_attempts=2, now_ns=100)
@@ -178,13 +181,13 @@ class ReplicationQueueTests(unittest.TestCase):
         self.assertIsNone(self.queue.claim("worker-a", now_ns=105))
 
     def test_retry_backoff_prevents_early_reclaim(self):
-        self.queue.enqueue(self.payload, max_attempts=2, now_ns=100)
-        claim = self.queue.claim("worker-a", now_ns=101)
+        self.queue.enqueue(self.payload, max_attempts=2, now_ns=100 * NS)
+        claim = self.queue.claim("worker-a", now_ns=101 * NS)
         failed = self.queue.fail(claim["job_id"], claim["token"], claim["epoch"], "SOURCE_MISSING",
-                                 retry_delay_seconds=10, now_ns=102)
+                                 retry_delay_seconds=10, now_ns=102 * NS)
         self.assertEqual(failed["status"], "RETRY")
-        self.assertIsNone(self.queue.claim("worker-a", now_ns=111))
-        self.assertIsNotNone(self.queue.claim("worker-a", now_ns=112))
+        self.assertIsNone(self.queue.claim("worker-a", now_ns=111 * NS))
+        self.assertIsNotNone(self.queue.claim("worker-a", now_ns=112 * NS))
 
     def test_worker_singleton_lock_prevents_two_active_workers(self):
         other = ReplicationQueue(self.db)
@@ -199,7 +202,7 @@ class ReplicationQueueTests(unittest.TestCase):
         os.close(second_lock)
 
     def test_concurrent_claims_grant_exactly_one_job_owner(self):
-        self.queue.enqueue(self.payload, now_ns=100)
+        self.queue.enqueue(self.payload, now_ns=100 * NS)
         second = ReplicationQueue(self.db)
         self.addCleanup(second.close)
         queues = [self.queue, second]
@@ -207,7 +210,7 @@ class ReplicationQueueTests(unittest.TestCase):
 
         def contend(index):
             barrier.wait()
-            return queues[index % 2].claim(f"worker-{index}", now_ns=101)
+            return queues[index % 2].claim(f"worker-{index}", now_ns=101 * NS)
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
             claims = [claim for claim in pool.map(contend, range(8)) if claim is not None]
