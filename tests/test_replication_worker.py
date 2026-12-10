@@ -124,10 +124,10 @@ class ReplicationWorkerTests(unittest.TestCase):
             "allow_export": True,
         }
 
-    def enqueue_and_claim(self, payload):
+    def enqueue_and_claim(self, payload, lease_seconds=10):
         with ReplicationQueue(self.queue_path) as queue:
             queued = queue.enqueue(payload)
-            claim = queue.claim("worker-test", lease_seconds=10)
+            claim = queue.claim("worker-test", lease_seconds=lease_seconds)
         return queued, claim
 
     def test_worker_revalidates_provenance_and_pushes_from_local_cas(self):
@@ -151,7 +151,7 @@ class ReplicationWorkerTests(unittest.TestCase):
 
     def test_worker_renews_lease_during_long_push(self):
         payload = self.payload()
-        queued, claim = self.enqueue_and_claim(payload)
+        queued, claim = self.enqueue_and_claim(payload, lease_seconds=6)
         result = {
             "sha256": self.artifact,
             "manifest_sha256": "d" * 64,
