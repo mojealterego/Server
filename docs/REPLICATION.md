@@ -483,13 +483,21 @@ of this version. No remote deletion or destructive overwrite was added.
 ### Verification status
 
 The focused verification runner `bash tools/verify_replication_v47.sh`
-executes, in order, `test_export_policy.py` (17), `test_replicactl_receipts.py`
-(13), `test_replication.py` (21), `test_replication_gc_plan.py` (11),
-`test_replication_gc_cli.py` (4), `test_replication_queue.py` (19),
-`test_replication_worker.py` (7), and `test_replication_mesh.py` (19),
-then compiles `atlas`, `tools` and `tests`. That is 111 committed test
-functions across eight modules. The runner is committed but was NOT_RUN in
-this continuation because the local execution environment could not resolve
-`github.com` and the connected GDP Desktop executor returned
-`Missing Authorization: Bearer`. The tests and `tools/verify.sh` remain
-NOT_RUN; this is not a SIM_PASS or production certification.
+executes nine modules: export policy (17), receipt CLI (13), base replication
+(21), GC plan (11), GC CLI (4), queue (19), worker (7), mTLS mesh (19), and
+local Rclone fault injection (5). Total: 116 tests. On Linux/Python 3.12.16,
+all 116 passed and compileall passed.
+
+The full repository runner `bash tools/verify.sh` also passed on the same
+source revision: 928 tests, zero failures, errors or skips; 11 shell files
+passed syntax validation; Python compileall passed; and the 200-case
+synthetic PHASESHIFT benchmark verified all 200 certificates. Docker compose
+configuration is NOT_RUN because Docker is not installed in the CPU runner.
+The local Rclone tests use a controlled subprocess double and verify immutable
+CAS behavior under offline, partial-write, timeout and oversized-read faults;
+they do not certify a real Rclone provider or cloud endpoint.
+
+The v4.7 software verification gate is DONE. Real provider/cloud, VPS,
+Android/Termux, physical throughput, independent provider failure domains and
+production certification remain NOT_RUN. GC remains PLAN_ONLY; no delete or
+apply endpoint exists.
