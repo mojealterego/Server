@@ -32,7 +32,7 @@ for remote in "${remotes[@]}"; do
   name="${remote%%:*}"
   [[ "$names" != *" $name "* ]] || { echo 'Duplicate remote alias' >&2;exit 2; }
   names+="$name "
-  rclone listremotes | grep -Fxq -- "$name:" || { echo "Remote missing: $name" >&2;exit 1; }
+  rclone listremotes | grep -Fx -- "$name:" >/dev/null || { echo "Remote missing: $name" >&2;exit 1; }
   [[ "$(rclone config show "$name" | grep -E '^type = ' | head -1)" == 'type = crypt' ]] || {
     echo "Remote must use crypt: $name" >&2;exit 1;
   }
