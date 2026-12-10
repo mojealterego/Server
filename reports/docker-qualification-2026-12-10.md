@@ -31,3 +31,12 @@ The failure is an execution-environment restriction, not a successful runtime te
 **Compose configuration and static Docker security-contract subgates: PASS. Docker image build and actual container-runtime gate: OPEN/BLOCKED.**
 
 Close the remaining gate only on a Linux host or runner that provides a writable delegated cgroup hierarchy and the mount/namespace permissions required by the Docker daemon. On that host, build all configured images, launch the FTPS/SFTP services and the opt-in SMB profile with disposable lab credentials, run authenticated protocol read/write probes, inspect logs and container security settings, then stop and remove only the temporary test project. Do not mark the Docker stage or production deployment complete before those checks pass.
+
+
+## Full repository regression after Docker test integration
+
+- Ran `bash tools/verify.sh` on the updated `main` checkout with Docker Engine and Compose installed in the HF runner.
+- Verifier output: `OMEGA-X v4.3 host verification: PASS; tests=943; mobile=NOT_RUN; Docker runtime=NOT_RUN`.
+- This verifier's success condition includes a non-empty successful unittest suite with no failures/errors/skips/expected failures, shell syntax checks, Python compileall, both base and merged-SMB Compose config checks, and the 200-case synthetic PHASESHIFT benchmark.
+- HF job: `6b1a988b521aa6716e07b678` reached the verifier's PASS output. The job was ultimately marked ERROR because a trailing, auxiliary JSON-printing snippet tried to serialize a Python `set`; that happened after `bash tools/verify.sh` had returned success and does not invalidate the verifier result. The exact output is retained by the HF job logs.
+
