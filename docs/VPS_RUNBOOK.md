@@ -42,13 +42,19 @@ Worker używa trwałych plików ID w `queue/ids/` — po przerwanym wykonaniu ni
 
 ## Stan walidacji Docker — 2026-12-10
 
-Zweryfikowano polecenia konfiguracyjne Compose V2.39.1:
-- `docker compose -f vps/compose.yaml config --quiet`
-- `docker compose -f vps/compose.yaml -f vps/compose.smb.yaml --profile smb config --quiet`
-- `docker compose --profile media config --quiet` uruchomione z katalogu `vps/`
+### Zaliczone
 
-Wszystkie trzy walidacje zakończyły się PASS. Pełny host verifier repozytorium po dodaniu 15 testów kontraktowych Docker także zakończył się PASS (943 testy). To sprawdza składnię i scalanie konfiguracji; nie jest dowodem działania usług.
+- Compose V2.39.1: konfiguracja bazowa, scalony profil SMB i profil media — **3/3 PASS**.
+- Obrazy Docker/OCI: **4/4 PASS** przez Kaniko 1.23.2 — FTPS, SFTP, SMB i media-worker. Szczegółowe SHA-256 archiwów i digesty: reports/docker-qualification-2026-12-10.md.
+- Kontrakty bezpieczeństwa Docker/Compose: **16/16 PASS**.
+- Testy konfiguracji i polityki SMB: **11/11 PASS**.
+- Pełna regresja repozytorium: **944/944 PASS**, 0 failures, 0 errors, 0 skipped, 0 expected failures; Bash syntax, Python compile i PHASESHIFT 200/200 PASS.
+- Dockerfile SMB: instalacja pakietów działa bez promptu dpkg dzięki DEBIAN_FRONTEND=noninteractive i Dpkg::Options::=--force-confold; stabilna nazwa NetBIOS to OMEGASMB.
 
-W odizolowanym runnerze HF Docker daemon uruchomił się, ale build obrazu i start kontenera zostały zablokowane przez ograniczenia hosta: zabroniony mount BuildKit oraz tylko do odczytu `/sys/fs/cgroup`, przez co runc nie mógł utworzyć cgroup kontenera. Zatem **obrazy, FTPS/SFTP/SMB, protokoły i produkcyjny VPS nadal wymagają kwalifikacji runtime**. Nie obchodź ograniczeń cgroup/mount przez obniżanie izolacji kontenera. Użyj uprzywilejowanego, dedykowanego Linux hosta/runnera z delegowanym zapisywalnym cgroup v2.
+### Bramka runtime nadal otwarta
 
-Pełny rozdział dowodów: `reports/docker-qualification-2026-12-10.md`.
+Docker Engine uruchomił się w HF Job, ale docker run nie może utworzyć cgroup, ponieważ /sys/fs/cgroup jest tylko do odczytu. BuildKit nie może zamontować kontekstu budowania. Alternatywny Buildah nie może utworzyć user namespace (CLONE_NEWUSER jest zabronione). Oddzielny HF Sandbox również działa bez capabilities, z cgroup v2 tylko do odczytu.
+
+Dlatego powyższy PASS potwierdza konfigurację i zbudowanie obrazów, ale **nie** potwierdza uruchomienia kontenerów. FTPS TLS, SFTP chroot i SMB2/SMB3 read/write w rzeczywistych kontenerach pozostają NOT_RUN. Nie obchodź ograniczeń cgroup/mount przez wyłączanie izolacji.
+
+Pełne zamknięcie wymaga dedykowanego Linux hosta/runnera z Docker Compose V2, zapisywalnym delegowanym cgroup v2 oraz uprawnieniami mount/namespace. Dopiero tam należy wykonać docker compose build/up, health/log checks, TLS 1.2/1.3 FTPS, SFTP public-key/chroot i SMB signed/encrypted read/write/ACL probes. Produkcyjny VPS nadal nie jest wdrożony.
