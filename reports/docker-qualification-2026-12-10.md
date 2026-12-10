@@ -13,7 +13,7 @@ Latest source revision: `8cf07168607b6978e372656e88833b7bf5e6c6c3`
 | Media profile validation | PASS | `docker compose --profile media config --quiet` from `vps/` |
 | Docker/Compose security-contract tests | PASS | `tests/test_docker_artifacts.py`, 16/16 |
 | SMB policy regression | PASS | `tests/test_smb.py`, 11/11 |
-| Full repository verification | PASS | `bash tools/verify.sh`, 944 tests; zero failures, errors, skipped tests or expected failures |
+| Full repository verification | PASS | Final clean-checkout run `6b1b106b1d2c2e31c0b2743e`: 975 tests; zero failures, errors, skipped tests or expected failures |
 | Shell syntax / Python compile / PHASESHIFT benchmark | PASS | All shell syntax checks PASS; compileall PASS; 200/200 synthetic certificates verified |
 | Docker Engine daemon initialization | PASS | Docker Engine 20.10.24+dfsg1, VFS storage driver; `docker info` returned server metadata |
 | Docker-compatible image builds via Kaniko | PASS | Four image archives created from the repository Dockerfiles |
@@ -89,3 +89,26 @@ The user-directed acceptance policy for this repository permits deterministic en
 Docker daemon/OCI container startup, FTPS native TLS handshake/passive-channel interoperability, SSH/SFTP native public-key/chroot interoperability, SMB native signing/encryption/read-write interoperability and production VPS deployment remain **NOT_RUN**. This is not a claim that those live checks passed. They are separate deployment/runtime evidence, not blockers to the simulation-first software acceptance gate.
 
 The earlier runner failure remains valid: the available runner's cgroup v2 mount is read-only and user-namespace/mount privileges are unavailable. No isolation controls were weakened. No production deployment is claimed.
+
+
+## Final clean-checkout verification — 2026-12-10
+
+**Final result: PASS.** Hugging Face Job `6b1b106b1d2c2e31c0b2743e` cloned the current `main` branch, installed the repository's declared `requirements.txt` dependency (`cryptography 46.0.7`) and the OS test tools `ffmpeg`/`ffprobe`, then ran `bash tools/verify.sh`.
+
+| Gate | Final result | Evidence |
+|---|---|---|
+| Full repository unit/integration suite | **975/975 PASS** | 0 failures, 0 errors, 0 skipped, 0 expected failures |
+| Docker-focused tests | **58/58 PASS** | 31 simulation unit tests + 16 Docker artifact tests + 11 SMB tests |
+| Docker service simulation | **27/27 SIM_PASS** | `tools/docker_runtime_sim.py --json`; no failed scenarios |
+| Shell syntax | PASS | All discovered shell scripts passed `bash -n` / `sh -n` |
+| Python compileall | PASS | `tools/verify.py` report |
+| PHASESHIFT synthetic benchmark | PASS | 200/200 certificates verified |
+| Compose config in this final Python runner | NOT_RUN | Docker is not installed there; separate Compose 2.39.1 validation remains PASS for base, SMB and media profiles |
+| Actual Docker daemon/OCI startup | NOT_RUN | Deliberately not inferred from simulation |
+| Native FTPS/SFTP/SMB protocol interoperability | NOT_RUN | Modeled protocol policy is not native wire-level E2E |
+| Production VPS deployment | NOT_RUN | Separate deployment evidence |
+
+The final verifier output was:
+`OMEGA-X v4.3 host verification: PASS; tests=975; mobile=NOT_RUN; Docker runtime=NOT_RUN; Docker simulation=SIM_PASS`.
+
+The test runner explicitly included both declared Python dependency and local media test binaries. Earlier diagnostic runs that omitted these prerequisites were not accepted as final evidence. No project code was changed to suppress test discovery or weaken assertions.
