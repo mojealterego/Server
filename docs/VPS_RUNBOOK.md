@@ -58,3 +58,15 @@ Docker Engine uruchomił się w HF Job, ale docker run nie może utworzyć cgrou
 Dlatego powyższy PASS potwierdza konfigurację i zbudowanie obrazów, ale **nie** potwierdza uruchomienia kontenerów. FTPS TLS, SFTP chroot i SMB2/SMB3 read/write w rzeczywistych kontenerach pozostają NOT_RUN. Nie obchodź ograniczeń cgroup/mount przez wyłączanie izolacji.
 
 Pełne zamknięcie wymaga dedykowanego Linux hosta/runnera z Docker Compose V2, zapisywalnym delegowanym cgroup v2 oraz uprawnieniami mount/namespace. Dopiero tam należy wykonać docker compose build/up, health/log checks, TLS 1.2/1.3 FTPS, SFTP public-key/chroot i SMB signed/encrypted read/write/ACL probes. Produkcyjny VPS nadal nie jest wdrożony.
+
+## Docker software qualification vs. deployment
+
+Before a VPS deployment, run the deterministic software qualification from the repository root:
+
+```bash
+python tools/docker_runtime_sim.py
+python -m unittest -v tests.test_docker_runtime_simulation
+bash tools/verify.sh
+```
+
+A successful simulation is recorded as `SIM_PASS`. It validates the checked-in Compose/service policies and modeled protocol/lifecycle behavior; it does not start containers or certify native FTPS/SSH/SMB interoperability. On a real Docker-capable Linux host, perform the deployment and native client probes separately. Never replace a live runtime result with the simulation result.
