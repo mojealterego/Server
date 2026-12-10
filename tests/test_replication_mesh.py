@@ -383,7 +383,7 @@ class ReplicationMeshTests(unittest.TestCase):
 
     def test_heartbeat_can_renew_lease_while_remote_put_is_in_flight(self) -> None:
         slow = SlowReplica("test:cas")
-        self.authority.replicas["vault"] = slow
+        self.authority.remotes["vault"] = slow
         lease = self.client.acquire("artifact:" + "8" * 64, ttl=10)
         payload = b"heartbeat while remote put is busy"
         key = "blocks/" + hashlib.sha256(payload).hexdigest()
@@ -403,7 +403,7 @@ class ReplicationMeshTests(unittest.TestCase):
 
     def test_authority_shutdown_drains_active_put_before_releasing_lock(self) -> None:
         slow = SlowReplica("test:cas")
-        self.authority.replicas["vault"] = slow
+        self.authority.remotes["vault"] = slow
         lease = self.client.acquire("artifact:" + "9" * 64, ttl=30)
         payload = b"shutdown fencing test"
         key = "blocks/" + hashlib.sha256(payload).hexdigest()
