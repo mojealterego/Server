@@ -73,3 +73,19 @@ Required final runtime checks on that host:
 4. Inspect container security settings, health/logs, then stop only the temporary qualification project.
 
 Do not weaken cgroup, mount or container isolation to bypass the current runner. No production VPS deployment is claimed.
+
+## Simulation-first closeout addendum — 2026-12-10
+
+The user-directed acceptance policy for this repository permits deterministic engineering simulations where independent runtime architecture is unavailable. The Docker software/simulation stage is therefore closed against the modeled contracts rather than held open for a hosted runner privilege that is not available.
+
+- `tools/docker_runtime_sim.py` reads the checked-in Compose, FTPS, SFTP and SMB configuration and validates the four service definitions, resource limits, secret/model mounts and security directives.
+- `tests/test_docker_runtime_simulation.py` adds 30 focused unit tests for the parser and behavioral models.
+- The deterministic qualification matrix contains 27 named scenarios: configuration contract; FTPS TLS 1.2/1.3 policy, protected passive transfer and rejection cases; SFTP public-key round-trip and rejection cases; SMB2/SMB3 modeled read/write policy and rejection cases; service start/restart/fail-closed/operator-stop behavior.
+- Standard `tools/verify.sh` now runs the simulator and stores its result in `reports/verification.json`. A simulation failure fails the local verifier.
+- Acceptance state: **SIM_PASS** when the actual clean-checkout run reports all 27/27 scenarios and focused tests 30/30 with no failures. The full-repository test count is whatever the final verification run records and must not be inferred from earlier runs.
+
+### Explicitly separate live-runtime evidence
+
+Docker daemon/OCI container startup, FTPS native TLS handshake/passive-channel interoperability, SSH/SFTP native public-key/chroot interoperability, SMB native signing/encryption/read-write interoperability and production VPS deployment remain **NOT_RUN**. This is not a claim that those live checks passed. They are separate deployment/runtime evidence, not blockers to the simulation-first software acceptance gate.
+
+The earlier runner failure remains valid: the available runner's cgroup v2 mount is read-only and user-namespace/mount privileges are unavailable. No isolation controls were weakened. No production deployment is claimed.
