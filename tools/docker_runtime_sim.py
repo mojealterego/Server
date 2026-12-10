@@ -365,12 +365,13 @@ def run_qualification(root: Path) -> dict[str, Any]:
     ftps_control = FtpsSimulator(contract, "correct-horse-battery-staple")
     ftps_control.auth_tls("TLSv1.2")
     ftps_control.login("correct-horse-battery-staple")
+    ftps_control.protect_data(True)
     for name, action in (
         ("cleartext_login", lambda: FtpsSimulator(contract, "fixture-secret").login("fixture-secret", cleartext=True)),
         ("weak_tls", lambda: FtpsSimulator(contract, "fixture-secret").auth_tls("TLSv1.1")),
         ("wrong_password", lambda: ftps_control.login("wrong-password")),
         ("clear_data", lambda: ftps_control.protect_data(False)),
-        ("passive_port_outside_range", lambda: (ftps_control.protect_data(True), ftps_control.upload("bad.bin", b"x", contract.passive_ports[1] + 1)),
+        ("passive_port_outside_range", lambda: ftps_control.upload("bad.bin", b"x", contract.passive_ports[1] + 1)),
     ):
         try:
             action()
