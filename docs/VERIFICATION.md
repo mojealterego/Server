@@ -29,3 +29,16 @@ Raport `reports/verification.json` zawiera REALNE wyniki lokalnych testów i kom
 | Rclone w prawdziwej chmurze | `NOT_RUN` bez kont i uwierzytelnienia |
 
 Nie uruchamiaj `tools/package.py --skip-verify` po zmianach kodu. Opcja służy wyłącznie do sprawdzania powtarzalności paczki z niezmienionego, zweryfikowanego drzewa. Ciąg SHA-256 artefaktu musi być publikowany razem z ZIP. Nie deklaruj wydajności bez pomiarów.
+
+## Docker runtime simulation (simulation-first acceptance)
+
+Run `python tools/docker_runtime_sim.py` or `python tools/docker_runtime_sim.py --json`. The standard `bash tools/verify.sh` invokes this simulation and fails closed unless all named scenarios pass. The JSON result is recorded at `local.docker_runtime_simulation`.
+
+| Evidence | Status rule |
+|---|---|
+| Docker/FTPS/SFTP/SMB engineering simulation | `SIM_PASS` only when checked-in configuration is parsed and every deterministic scenario passes |
+| Docker Compose configuration | `PASS` when each configuration command actually succeeds; otherwise `NOT_RUN` if Docker is unavailable |
+| Docker daemon / OCI container startup | `NOT_RUN` unless a real daemon successfully starts the services |
+| Native FTPS TLS, SSH/SFTP and SMB wire E2E | `NOT_RUN` unless the actual daemon/client interoperability probes run |
+
+`SIM_PASS` does not mean Docker containers were started or native TLS/SSH/SMB interoperability was established. See `docs/DOCKER_RUNTIME_SIMULATION.md`.
