@@ -1,5 +1,5 @@
 OMEGA-X v4.7.6 — mTLS fenced cross-host CAS replication
-Date: 2026-12-09
+Date: 2026-12-10
 Branch: main
 Repository: mojealterego/Server
 
@@ -56,22 +56,30 @@ Implementation commits:
 - cd299796a0b047f990107a442122494cad641fb6 — README.
 - 5f5983c4b9d7da8dc07cb648e7197e814cb72760 — CHANGELOG.
 
-COMMITTED TEST INVENTORY (NOT RUN IN THIS CONTINUATION)
-- tests/test_export_policy.py: 17 cases.
-- tests/test_replicactl_receipts.py: 13 cases.
-- tests/test_replication.py: 21 cases.
-- tests/test_replication_gc_plan.py: 11 cases.
-- tests/test_replication_gc_cli.py: 4 cases.
-- tests/test_replication_queue.py: 19 cases.
-- tests/test_replication_worker.py: 7 cases.
-- tests/test_replication_mesh.py: 19 cases (certificate pinning/enrollment, TLS 1.2 rejection, key-file safety, SQLite epoch/restart invalidation, concurrent acquisition, heartbeat during a blocked remote put, content hash validation, immutable CAS, namespace-root binding, deadline rejection and graceful SIGTERM drain).
-- tools/verify_replication_v47.sh runs all eight modules sequentially and then compiles atlas, tools and tests. Total: 111 test functions. This is a count of present tests, NOT a test result. The runner and all eight modules were NOT_RUN in this continuation.
+VERIFICATION EXECUTED ON 2026-12-10
+- Repository branch: main.
+- Exact source SHA: 0de73938b263ba141f0cfad1b4222531eda547a5.
+- Environment: Linux amd64, Python 3.12.16 CPU runner; cryptography installed from requirements.txt; ffmpeg/ffprobe installed for the multimodal integration suite.
+- Focused command: bash tools/verify_replication_v47.sh — PASS, 116/116 tests across nine modules, compileall PASS.
+- Full command: bash tools/verify.sh — PASS, 928 tests, 0 failures, 0 errors, 0 skips.
+- Additional full-gate checks: 11 shell files passed syntax checks; Python compileall PASS; synthetic PHASESHIFT benchmark verified 200/200 certificates.
+- Docker compose configuration: NOT_RUN (Docker is not installed in the runner). Mobile/Android, real VPS runtime and real cloud provider transfers are not part of this local result.
+- Focused verification job: 6b1a778a521aa6716e0709cd.
+- Full repository verification job: 6b1a7803521aa6716e070ab9.
+- A previous full-run attempt exposed missing runner dependencies and a symlinked Python executable in a multimodal test fixture. The repository now declares cryptography in requirements.txt, the fixture resolves the executable to its canonical path, and the final full run passed.
+- A local Rclone subprocess simulation suite covers missing-object immutable upload/read-back, offline failure not mistaken for absence, ambiguous partial upload never overwritten, bounded remote reads and stalled-child timeout termination. These are local contract simulations, not real provider tests.
 
-WHY NO TEST RESULT IS CLAIMED
-- A complete local checkout was unavailable: git clone/ls-remote to github.com failed due runner DNS resolution. The optional connected GDP Desktop executor could not be used because its gateway returned Missing Authorization: Bearer.
-- GitHub Actions had no workflow runs returned for the inspected implementation commits.
-- Source and tests were inspected through the GitHub connector, but source inspection is not execution. tools/verify_replication_v47.sh, full repository discovery and tools/verify.sh are NOT_RUN.
-- Previous 47 isolated checks for older v4.7 privacy/repair/GC components remain historical evidence only and are not extended to this new code.
+COMMITTED TEST INVENTORY
+- tests/test_export_policy.py: 17.
+- tests/test_replicactl_receipts.py: 13.
+- tests/test_replication.py: 21.
+- tests/test_replication_gc_plan.py: 11.
+- tests/test_replication_gc_cli.py: 4.
+- tests/test_replication_queue.py: 19.
+- tests/test_replication_worker.py: 7.
+- tests/test_replication_mesh.py: 19.
+- tests/test_replication_rclone_faults.py: 5.
+- tools/verify_replication_v47.sh runs all nine modules sequentially and compiles atlas, tools and tests. Total: 116 focused test functions.
 
 SECURITY / CONSISTENCY BOUNDARIES
 - This is cross-host worker coordination through ONE active authority, not a multi-master distributed consensus, quorum, authority HA or automatic failover system.
@@ -83,14 +91,11 @@ SECURITY / CONSISTENCY BOUNDARIES
 - Rclone/provider, real cloud, VPS, Android/Termux, independent provider failure domains and physical throughput are NOT_RUN.
 
 STATUS
-- Software implementation: IMPLEMENTED in main, subject to committed-module execution and review gates.
-- All eight focused modules (111 tests) and the committed focused runner: NOT_RUN.
-- Full regression / tools/verify.sh: NOT_RUN.
-- Real external deployment: NOT_RUN.
+- v4.7 software implementation and verification: DONE on main at source SHA 0de73938b263ba141f0cfad1b4222531eda547a5.
+- Focused verification: PASS, 116/116 across nine modules.
+- Full repository verification: PASS, 928/928, zero failures/errors/skips.
+- Shell syntax, Python compileall and 200-case synthetic benchmark: PASS.
+- Docker config, real provider/cloud, VPS, Android/Termux and physical qualification: NOT_RUN.
 - Production release certification: NOT_GRANTED.
 
-Next closeout gates, in order:
-1. Run `bash tools/verify_replication_v47.sh` against the exact main checkout and resolve every failure.
-2. Run full unittest discovery and tools/verify.sh from a complete checkout.
-3. Run a local Rclone subprocess simulation that injects timeout, lost write acknowledgement, corrupt read-back, certificate loss, stale epoch and authority restart; check remote bytes remain immutable.
-4. Only then mark the v4.7 software verification gate closed. Real provider and device qualification remains separately classified.
+The v4.7 software verification gate is closed. External deployment and device qualification remain separate gates; no real provider or hardware evidence is inferred from local simulation.
