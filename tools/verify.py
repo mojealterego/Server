@@ -32,6 +32,27 @@ def suite_passed(result: unittest.TestResult) -> bool:
             and not result.skipped and not result.expectedFailures)
 
 
+def docker_simulation_check() -> dict:
+    """Run the deterministic Docker service contract simulation without an OCI daemon."""
+    try:
+        cp=subprocess.run([sys.executable,'tools/docker_runtime_sim.py','--json'],
+                          cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                          text=True,timeout=60,check=False)
+        report=json.loads(cp.stdout)
+        passed=report.get('status')=='SIM_PASS'
+        count=report.get('executed_scenarios',0)
+        succeeded=report.get('passed_scenarios',0)
+        failed=report.get('failed_scenarios',[])
+        ok=(cp.returncode==0 and passed and type(count) is int and count>0
+            and succeeded==count and failed==[])
+        return {'status':'PASS' if ok else 'FAIL',
+                'simulation_status':report.get('status','UNKNOWN'),
+                'executed_scenarios':count,'passed_scenarios':succeeded,
+                'failed_scenarios':failed,'stderr':cp.stderr[-3000:]}
+    except (OSError,subprocess.TimeoutExpired,json.JSONDecodeError,AttributeError) as exc:
+        return {'status':'FAIL','simulation_status':'ERROR','error':str(exc)}
+
+
 def compose_checks() -> dict:
     """Validate both configurations without printing expanded environment values."""
     if not shutil.which('docker'):
@@ -61,6 +82,7 @@ def main():
         shells.append({'path':p.relative_to(ROOT).as_posix(),**check})
     compile_result=command_test([sys.executable,'-m','compileall','-q','termux','vps/media_worker.py','tools','atlas'])
     docker_config=compose_checks()
+    docker_simulation=docker_simulation_check()
     try:
         synthetic = json.loads(subprocess.run([sys.executable, 'tools/phasebench.py', '--cases', '200', '--seed', '20261115'],
                          cwd=ROOT, capture_output=True, text=True, timeout=60, check=True).stdout)
@@ -69,7 +91,7 @@ def main():
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         synthetic = {'status':'FAIL','error':str(exc)}
         benchmark_ok = False
-    ok=suite_passed(result) and all(x['status']=='PASS' for x in shells) and compile_result['status']=='PASS' and docker_config['status']!='FAIL' and benchmark_ok
+    ok=suite_passed(result) and all(x['status']=='PASS' for x in shells) and compile_result['status']=='PASS' and docker_config['status']!='FAIL' and docker_simulation['status']=='PASS' and benchmark_ok
     report={
         'schema':'omega.verification.v4.3','component':'OMEGA-X v4.3.0 PHASECHAT + PHASESHIFT + ATLAS + CAS',
         'timestamp_utc':datetime.now(timezone.utc).isoformat(),
@@ -78,7 +100,7 @@ def main():
                   'failures':len(result.failures),'errors':len(result.errors),
                   'skipped':len(result.skipped), 'expected_failures':len(result.expectedFailures)},
                  'shell_syntax':shells,'python_compile':compile_result, 'synthetic_benchmark':synthetic,
-                 'docker_compose_config':docker_config},
+                 'docker_compose_config':docker_config,\n                 'docker_runtime_simulation':docker_simulation},
         'external_evidence':{'S24_Ultra_device':'NOT_RUN','VPS_Docker_runtime':'NOT_RUN',
                              'GPU_Adreno_OpenCL':'NOT_RUN','Hexagon_NPU':'NOT_RUN',
                              'Wan_LTX_actual_inference':'NOT_RUN','cloud_real_transfer':'NOT_RUN'},
@@ -100,7 +122,7 @@ def main():
         ok = False
     (REPORTS/'verification.json').write_text(
         json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    print(f"OMEGA-X v4.3 host verification: {'PASS' if ok else 'FAIL'}; tests={result.testsRun}; mobile=NOT_RUN; Docker runtime=NOT_RUN")
+    print(f"OMEGA-X v4.3 host verification: {'PASS' if ok else 'FAIL'}; tests={result.testsRun}; mobile=NOT_RUN; Docker runtime=NOT_RUN; Docker simulation={docker_simulation.get('simulation_status','ERROR')}")
     return 0 if ok else 1
 
 if __name__=='__main__':sys.exit(main())
