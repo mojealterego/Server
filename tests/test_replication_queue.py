@@ -161,7 +161,7 @@ class ReplicationQueueTests(unittest.TestCase):
             first["job_id"], first["token"], first["epoch"],
             lease_seconds=10, now_ns=104 * NS,
         )
-        self.assertEqual(renewed["lease_expires_ns"], 104 + 10_000_000_000)
+        self.assertEqual(renewed["lease_expires_ns"], 114 * NS)
         self.assertIsNone(self.queue.claim("worker-b", now_ns=106 * NS))
         second = self.queue.claim("worker-b", now_ns=115 * NS, lease_seconds=10)
         self.assertGreater(second["epoch"], first["epoch"])
