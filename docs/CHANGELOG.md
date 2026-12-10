@@ -1,3 +1,12 @@
+## v4.7.7 — verified software closeout and local Rclone fault injection
+
+- Added `requirements.txt` for the AES-GCM `cryptography` dependency and fixed a pipefail/SIGPIPE edge in the snapshot remote-list check.
+- Made the durable replication queue safe for concurrent callers sharing one SQLite connection; tightened privacy-any queue admission and corrected nanosecond-based lease/retry test clocks.
+- Corrected mTLS test fixtures to use the configured remote-adapter map and aligned the worker heartbeat test's initial lease with the renewed lease.
+- Added five local Rclone subprocess fault tests for immutable upload/read-back, offline failure, partial write, bounded reads and timeout termination.
+- Focused verification: 116/116 PASS. Full repository verification: 928/928 PASS, zero failures/errors/skips; shell syntax, compileall and 200 synthetic certificates PASS.
+- Docker config and real provider/cloud/VPS/Android deployment remain NOT_RUN. This is a software verification closeout, not production certification.
+
 ## v4.7.6 — mTLS fenced cross-host CAS workers
 
 - Added `atlas.replication_mesh`: TLS 1.3 mutual authentication, CA/SAN and server leaf-pin validation, enrolled client certificate pins, bounded framed requests, and a private SQLite WAL/FULL fencing authority with durable monotonic per-artifact epochs. Every authority startup invalidates prior active tokens after taking its singleton lock.
