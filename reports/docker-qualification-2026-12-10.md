@@ -1,8 +1,8 @@
 # Docker qualification evidence — 2026-12-10
 
 Repository: `mojealterego/Server`  
-Branch: `main`  
-Test-contract commit: `e7e3260a03c7f5c46f32d9b7e067011e1f616d6c`
+Branch: `main` only  
+Latest source revision: `8cf07168607b6978e372656e88833b7bf5e6c6c3`
 
 ## Results
 
@@ -11,32 +11,65 @@ Test-contract commit: `e7e3260a03c7f5c46f32d9b7e067011e1f616d6c`
 | Base Compose validation | PASS | Docker Compose 2.39.1, `docker compose -f vps/compose.yaml config --quiet` |
 | Merged SMB profile validation | PASS | `docker compose -f vps/compose.yaml -f vps/compose.smb.yaml --profile smb config --quiet` |
 | Media profile validation | PASS | `docker compose --profile media config --quiet` from `vps/` |
-| Static Docker/Compose security contracts | PASS | `tests/test_docker_artifacts.py`, 15/15 tests |
-| Docker daemon initialization | PASS | Docker Engine 20.10.24+dfsg1, VFS storage driver; `docker info` returned server metadata |
-| Image build | BLOCKED | BuildKit could not mount its build context: `operation not permitted` |
-| Container creation | BLOCKED | OCI runtime could not create `/sys/fs/cgroup/docker`: cgroup v2 is mounted read-only in the HF job container |
-| FTPS/SFTP/SMB service startup and protocol probes | NOT_RUN | A container process could not be started in this runner |
-| Production VPS deployment | NOT_RUN | No authorized VPS runtime was available in this task |
+| Docker/Compose security-contract tests | PASS | `tests/test_docker_artifacts.py`, 16/16 |
+| SMB policy regression | PASS | `tests/test_smb.py`, 11/11 |
+| Full repository verification | PASS | `bash tools/verify.sh`, 944 tests; zero failures, errors, skipped tests or expected failures |
+| Shell syntax / Python compile / PHASESHIFT benchmark | PASS | All shell syntax checks PASS; compileall PASS; 200/200 synthetic certificates verified |
+| Docker Engine daemon initialization | PASS | Docker Engine 20.10.24+dfsg1, VFS storage driver; `docker info` returned server metadata |
+| Docker-compatible image builds via Kaniko | PASS | Four image archives created from the repository Dockerfiles |
+| Docker Engine BuildKit build path | BLOCKED | BuildKit could not mount its build context: `operation not permitted` |
+| Actual container creation / Compose up | BLOCKED | OCI runtime could not create `/sys/fs/cgroup/docker`; cgroup v2 is mounted read-only and runtime lacks needed privileges |
+| FTPS/SFTP/SMB container startup and authenticated protocol E2E | NOT_RUN | A container process could not be started in the available runner |
+| Production VPS deployment | NOT_RUN | No authorized Docker-capable Linux VPS was connected |
 
-## Reproducible job evidence
+## Image build evidence
 
-- Compose and daemon probe: HF job `6b1a96ba27757469b9730198` (COMPLETED). All three Compose configuration checks passed; Docker daemon initialized. Image build stopped at the restricted BuildKit mount.
-- Runtime smoke attempt: HF job `6b1a975527757469b97305f5` (COMPLETED). Docker pulled `debian:bookworm-slim`, then `docker run` failed at OCI cgroup setup because `/sys/fs/cgroup` is read-only.
-- Contract tests: HF job `6b1a984027757469b9730d99` (COMPLETED), 15 tests, 0 failures, 0 errors, 0 skips.
+Kaniko `v1.23.2` built Docker-compatible image archives with `--no-push`. The archives were generated in the job workspace and were not pushed to a registry or committed into Git.
 
-The failure is an execution-environment restriction, not a successful runtime test and not proof of an application image defect. Do not weaken cgroup, mount, or container isolation to bypass it.
+The FTPS, SFTP and media-worker Dockerfiles were built from source revision `fd63cb9db6099440ab1d693c87eda6fd121598a7`. The SMB image was then rebuilt from final SMB source revision `8cf07168607b6978e372656e88833b7bf5e6c6c3`, including the deterministic NetBIOS name and noninteractive package installation fixes.
+
+| Image | Docker archive SHA-256 | Image config digest |
+| --- | --- | --- |
+| FTPS | `b3af8416fb4097ee86087b81e4361e7aa90009761f22a659b58832d5af31fb83` | `sha256:03a967b91e0cca590af992bb475d2fce538e9b7d9836ceabb70d81d223eb2c54` |
+| SFTP | `b4bb3d85115b5e2e14595a6d44702754c4a102ddbe469568e5bff71f08ae3988` | `sha256:bf35e24046805b25a2a77295090ceaf21cd761cb5524a02e136d08dbd5ee797a` |
+| SMB (final rebuild) | `2d9e97f777dd61d85e297cd0c3b1dbd5adbf99dbd3114a838f2e0cd39c03408e` | `sha256:2012c82c5469d28a9e925299d94a59dde204f16b417600b3c5ac91e8733d2129` |
+| Media worker | `1ac48ac55a68e9f941737feba91f3e158dc769b9350f12c3be712c55a8d7019f` | `sha256:8c36756c0f7c27b94f5855c807a27d8d47b37bdc342d565498db949dec432747` |
+
+Build details:
+- FTPS, SFTP, SMB and media-worker build sequence: HF job `6b1a9f47521aa6716e07db6a` (COMPLETED).
+- Final SMB rebuild from revision `8cf07168607b6978e372656e88833b7bf5e6c6c3`: HF job `6b1aa2ea27757469b9734b9b` (COMPLETED). `testparm` loaded the full Samba configuration successfully; the long-hostname NetBIOS warning is gone.
+- SMB Dockerfile correction: `ENV DEBIAN_FRONTEND=noninteractive` and `apt-get -o Dpkg::Options::=--force-confold install ...`. This prevents dpkg from blocking on the inherited `procps` conffile prompt in a non-interactive image build.
+- SMB identity correction: `netbios name = OMEGASMB`, explicitly bounded to Samba's 15-character limit.
+
+## Test evidence
+
+- Docker/Compose contract suite: HF job `6b1a984027757469b9730d99` completed 15/15 before the Samba noninteractive regression was added; final suite HF job `6b1aa06827757469b9733a2b` completed 16/16.
+- SMB plus Docker-focused regressions after the final NetBIOS change: HF job `6b1aa30927757469b9734cb4`; SMB 11/11 and Docker contracts 16/16.
+- Full final repository verification: HF job `6b1aa33327757469b9734dfa` output:
+  `OMEGA-X v4.3 host verification: PASS; tests=944; mobile=NOT_RUN; Docker runtime=NOT_RUN`.
+  It additionally printed `ALL_COMPOSE_PROFILES=PASS` after validating base, SMB and media Compose configurations.
+- The verifier report recorded 944 executed tests, zero failures, zero errors, zero skipped tests, zero expected failures, shell checks PASS, Python compile PASS and PHASESHIFT 200/200 PASS.
+
+## Runtime blocker — verified
+
+The runner can download image layers, initialize Docker Engine and build image archives, but it cannot create OCI containers:
+- Docker runtime smoke job `6b1a975527757469b97305f5` downloaded `debian:bookworm-slim`, then failed at OCI runtime setup: `unable to apply cgroup configuration: mkdir /sys/fs/cgroup/docker: read-only file system`.
+- HF sandbox `6b1aa23f27757469b9734676` was checked and terminated. It ran as UID 20000 with `CapEff=0`; `/sys/fs/cgroup` was cgroup v2 mounted read-only and Docker was absent. It therefore cannot provide the requested privileged runtime either.
+- Buildah alternatives failed with `unshare(CLONE_NEWUSER): Operation not permitted`.
+- No privileged mount/cgroup/user-namespace restrictions were bypassed.
+
+The runtime failure is an execution-environment restriction, not evidence that the generated images are defective. It also does not count as a successful application container startup.
 
 ## Closeout decision
 
-**Compose configuration and static Docker security-contract subgates: PASS. Docker image build and actual container-runtime gate: OPEN/BLOCKED.**
+**PASS:** Compose configuration (3 profiles), four Docker-compatible image builds, Docker/Compose security contracts, SMB policy tests and full repository regression (944/944).
 
-Close the remaining gate only on a Linux host or runner that provides a writable delegated cgroup hierarchy and the mount/namespace permissions required by the Docker daemon. On that host, build all configured images, launch the FTPS/SFTP services and the opt-in SMB profile with disposable lab credentials, run authenticated protocol read/write probes, inspect logs and container security settings, then stop and remove only the temporary test project. Do not mark the Docker stage or production deployment complete before those checks pass.
+**OPEN/BLOCKED:** a real Docker container runtime and authenticated FTPS/SFTP/SMB end-to-end qualification. The stage must not be marked fully complete until the four images are loaded or built on a Linux host with writable delegated cgroup v2 and the required mount/namespace permissions, services are started under Compose, and protocol probes pass.
 
+Required final runtime checks on that host:
+1. `docker compose config` and `docker compose build` for base services, SMB profile and media profile.
+2. Start FTPS/SFTP using disposable lab secrets; validate FTPS TLS 1.2/1.3 and passive data channel, SFTP public-key authentication and chroot boundary.
+3. Start SMB profile with disposable credentials; run SMB2 signed compatibility and SMB3 encrypted read/write/ACL probes, reject wrong account/SMB1/write to model share.
+4. Inspect container security settings, health/logs, then stop only the temporary qualification project.
 
-## Full repository regression after Docker test integration
-
-- Ran `bash tools/verify.sh` on the updated `main` checkout with Docker Engine and Compose installed in the HF runner.
-- Verifier output: `OMEGA-X v4.3 host verification: PASS; tests=943; mobile=NOT_RUN; Docker runtime=NOT_RUN`.
-- This verifier's success condition includes a non-empty successful unittest suite with no failures/errors/skips/expected failures, shell syntax checks, Python compileall, both base and merged-SMB Compose config checks, and the 200-case synthetic PHASESHIFT benchmark.
-- HF job: `6b1a988b521aa6716e07b678` reached the verifier's PASS output. The job was ultimately marked ERROR because a trailing, auxiliary JSON-printing snippet tried to serialize a Python `set`; that happened after `bash tools/verify.sh` had returned success and does not invalidate the verifier result. The exact output is retained by the HF job logs.
-
+Do not weaken cgroup, mount or container isolation to bypass the current runner. No production VPS deployment is claimed.
