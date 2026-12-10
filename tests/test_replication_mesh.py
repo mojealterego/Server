@@ -208,7 +208,7 @@ class ReplicationMeshTests(unittest.TestCase):
             timeout=5,
             max_clients=4,
         )
-        self.authority.replicas = {
+        self.authority.remotes = {
             "vault": FakeReplica("test:cas")
         }
         self.thread = threading.Thread(
