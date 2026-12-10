@@ -10,7 +10,7 @@
 
 # Continuation checkpoint — 2026-12-10 (main)
 
-- Repository: `mojealterego/Server`. All work stayed on `main`; no branches were created and no files were deleted. APK/build packaging remains the final gate.
+- Repository: `mojealterego/Server`. All work stayed on `main`; no branches were created and no files were deleted. APK/build packaging is separate from the Server Docker stage and is not a Docker acceptance condition.
 - Verified source HEAD: `0de73938b263ba141f0cfad1b4222531eda547a5`. The closeout evidence is recorded in `reports/replication-mtls-fencing-implementation-review.txt`.
 - v4.7 replicated CAS software scope is implemented: signed receipts and size binding; PHASESHIFT privacy admission; conservative repair; receipt-pinned read-only GC planning; durable bounded queue/worker; TLS 1.3 mTLS authority with monotonic per-artifact fencing, immutable CAS writes/read-back, authenticated namespace-root mapping, heartbeat renewal and graceful handler drain.
 - Focused verification: `bash tools/verify_replication_v47.sh` PASS — 116/116 tests across nine modules, including five local Rclone subprocess fault-injection cases; compileall PASS.
