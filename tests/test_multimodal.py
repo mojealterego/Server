@@ -17,7 +17,7 @@ class PipelineTests(unittest.TestCase):
         self.tasks=[task('text','llama',['q'],{'kind':'qwen_text','prompt':'write prompt','runtime_model':'qwen-local'}),task('image','sd-cli',['f','c','t','v'],{'kind':'flux1','prompt_from':'text','slots':{'diffusion_model':'f','clip_l':'c','t5xxl':'t','vae':'v'},'width':64,'height':64,'steps':4},['text']),task('video','sd-cli',['w','wt','wv'],{'kind':'wan_i2v','prompt_from':'text','image_from':'image','slots':{'diffusion_model':'w','t5xxl':'wt','vae':'wv'},'width':64,'height':64,'steps':4,'frames':5,'fps':5},['text','image'])]
         self.tasks[0]['runtime_model_ids']={'qwen-local':'q'}
         self.assign={t['id']:{'id':t['id'],'node':'phone','effective_privacy':'local_only'} for t in self.tasks}
-        self.deploy={'node':'phone','llama_endpoint':'http://127.0.0.1:8082','sd_cli':sys.executable,'ffprobe':str(Path(shutil.which('ffprobe')).resolve()),'ffmpeg':str(Path(shutil.which('ffmpeg')).resolve()),'model_paths':self.paths,'backend':'cpu'}
+        self.deploy={'node':'phone','llama_endpoint':'http://127.0.0.1:8082','sd_cli':str(Path(sys.executable).resolve()),'ffprobe':str(Path(shutil.which('ffprobe')).resolve()),'ffmpeg':str(Path(shutil.which('ffmpeg')).resolve()),'model_paths':self.paths,'backend':'cpu'}
         self.lease=Mock();self.lease.task_list=self.tasks;self.lease.tasks={t['id']:t for t in self.tasks};self.lease.assignments=self.assign;self.lease.catalog=self.catalog
         self.states={};self.lease.status.side_effect=lambda i:self.states.get(i,{'state':'PENDING','epoch':0})
         self.executor=Mock();self.executor.root=self.work
