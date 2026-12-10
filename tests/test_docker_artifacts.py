@@ -36,6 +36,7 @@ class DockerArtifactContractTests(unittest.TestCase):
         cls.ftps_entrypoint = read("vps/ftps/entrypoint.sh")
         cls.ftps_config = read("vps/ftps/proftpd.conf.template")
         cls.sftp_entrypoint = read("vps/sftp/entrypoint.sh")
+        cls.smb_dockerfile = read("vps/smb/Dockerfile")
         cls.sshd_config = read("vps/sftp/sshd_config")
 
     def test_base_compose_has_expected_services_and_profiles(self):
@@ -93,6 +94,10 @@ class DockerArtifactContractTests(unittest.TestCase):
         self.assertNotRegex(combined, r"(?m)^\s*privileged:\s*true\s*$")
         self.assertNotRegex(combined, r"(?m)^\s*network_mode:\s*host\s*$")
         self.assertNotIn("/var/run/docker.sock", combined)
+
+    def test_smb_image_install_is_noninteractive_and_preserves_base_conffiles(self):
+        self.assertIn("ENV DEBIAN_FRONTEND=noninteractive", self.smb_dockerfile)
+        self.assertIn("Dpkg::Options::=--force-confold", self.smb_dockerfile)
 
     def test_smb_default_bind_and_noncreating_bind_mounts(self):
         self.assertIn('${SMB_BIND_ADDRESS:-127.0.0.1}', self.smb_compose)
