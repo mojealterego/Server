@@ -10,7 +10,9 @@ import re
 import secrets
 import sqlite3
 import stat
+import threading
 import time
+from functools import wraps
 from typing import Any
 
 SCHEMA = "omega.atlas.replication-job.v1"
@@ -71,6 +73,14 @@ def _json_bytes(value: Any) -> bytes:
     return raw
 
 
+def _synchronized(method):
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapped
+
+
 def validate_payload(payload: Any) -> dict[str, Any]:
     expected = {
         "schema",
@@ -122,7 +132,7 @@ def validate_payload(payload: Any) -> dict[str, Any]:
     if payload["privacy"] == "trusted_only":
         _require(isinstance(policy, str) and 0 < len(policy) <= PATH_LIMIT, "trusted_only jobs require a remote trust policy.")
     else:
-        _require(policy is None or (isinstance(policy, str) and 0 < len(policy) <= PATH_LIMIT), "Invalid remote policy path.")
+        _require(policy is None, "Privacy-any jobs must not carry a trusted-only remote policy.")
     receipt = payload["receipt_path"]
     signing_key = payload["signing_key_path"]
     _require(
@@ -142,6 +152,7 @@ def validate_payload(payload: Any) -> dict[str, Any]:
 class ReplicationQueue:
     def __init__(self, path: Path):
         self.path = Path(path)
+        self._lock = threading.RLock()
         parent = self.path.parent
         try:
             parent_stat = parent.lstat()
@@ -167,7 +178,9 @@ class ReplicationQueue:
                 raise ReplicationQueueError("Queue database could not be created safely.") from exc
         self._verify_database_file()
         try:
-            self.conn = sqlite3.connect(str(self.path), timeout=10, isolation_level=None)
+            self.conn = sqlite3.connect(
+                str(self.path), timeout=10, isolation_level=None, check_same_thread=False
+            )
             self.conn.execute("PRAGMA busy_timeout=10000")
             journal = self.conn.execute("PRAGMA journal_mode=WAL").fetchone()[0]
             _require(isinstance(journal, str) and journal.lower() == "wal", "Queue requires SQLite WAL mode.")
@@ -221,6 +234,7 @@ class ReplicationQueue:
         finally:
             os.close(descriptor)
 
+    @_synchronized
     def close(self) -> None:
         self.conn.close()
 
@@ -254,6 +268,7 @@ class ReplicationQueue:
             raise ReplicationQueueError("Another replication worker already owns this queue.") from exc
         return descriptor
 
+    @_synchronized
     def enqueue(self, payload: dict[str, Any], *, max_attempts: int = 5, now_ns: int | None = None) -> dict[str, Any]:
         checked = validate_payload(payload)
         _require(type(max_attempts) is int and 1 <= max_attempts <= MAX_ATTEMPTS, "max_attempts must be 1..10.")
@@ -284,6 +299,7 @@ class ReplicationQueue:
                 self.conn.execute("ROLLBACK")
             raise
 
+    @_synchronized
     def claim(self, worker_id: str, *, lease_seconds: int = 300, now_ns: int | None = None) -> dict[str, Any] | None:
         _require(isinstance(worker_id, str) and SAFE_TASK.fullmatch(worker_id), "Invalid worker identifier.")
         _require(type(lease_seconds) is int and 5 <= lease_seconds <= 3600, "Worker lease must be 5..3600 seconds.")
@@ -356,6 +372,7 @@ class ReplicationQueue:
             _require(type(row[3]) is int and row[3] > now, "Queue lease expired.")
         return row
 
+    @_synchronized
     def renew(self, job_id: str, token: str, epoch: int, *, lease_seconds: int = 300,
               now_ns: int | None = None) -> dict[str, Any]:
         _require(type(lease_seconds) is int and 5 <= lease_seconds <= 3600, "Worker lease must be 5..3600 seconds.")
@@ -376,6 +393,7 @@ class ReplicationQueue:
                 self.conn.execute("ROLLBACK")
             raise
 
+    @_synchronized
     def complete(self, job_id: str, token: str, epoch: int, result: dict[str, Any], *, now_ns: int | None = None) -> dict[str, Any]:
         now = _clock(now_ns)
         raw = _json_bytes(result)
@@ -400,6 +418,7 @@ class ReplicationQueue:
                 self.conn.execute("ROLLBACK")
             raise
 
+    @_synchronized
     def fail(self, job_id: str, token: str, epoch: int, error_code: str, *,
              retry_delay_seconds: int = 5, now_ns: int | None = None) -> dict[str, Any]:
         _require(isinstance(error_code, str) and error_code in ERROR_CODES, "Unsupported queue failure code.")
@@ -427,6 +446,7 @@ class ReplicationQueue:
                 self.conn.execute("ROLLBACK")
             raise
 
+    @_synchronized
     def status(self, job_id: str) -> dict[str, Any]:
         _require(isinstance(job_id, str) and HEX64.fullmatch(job_id) is not None, "Invalid job ID.")
         row = self.conn.execute(
@@ -450,6 +470,7 @@ class ReplicationQueue:
             "result": json.loads(row[8]) if row[8] is not None else None,
         }
 
+    @_synchronized
     def list_jobs(self, *, limit: int = 100) -> list[dict[str, Any]]:
         _require(type(limit) is int and 1 <= limit <= 1000, "Queue list limit must be 1..1000.")
         rows = self.conn.execute(
