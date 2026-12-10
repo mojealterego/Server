@@ -19,6 +19,7 @@ suites=(
   test_replication_queue.py
   test_replication_worker.py
   test_replication_mesh.py
+  test_replication_rclone_faults.py
 )
 
 for suite in "${suites[@]}"; do
