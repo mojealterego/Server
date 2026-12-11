@@ -133,7 +133,8 @@ class DockerArtifactContractTests(unittest.TestCase):
 
     def test_sftp_entrypoint_checks_and_installs_keys_before_start(self):
         self.assertIn("if [ ! -s \"$src\" ]", self.sftp_entrypoint)
-        self.assertIn("-m 0600", self.sftp_entrypoint)
+        self.assertIn("install -o root -g root -m 0644 /run/omega-input/authorized_keys", self.sftp_entrypoint)
+        self.assertIn("install -o root -g root -m 0600 /run/omega-input/ssh_host_ed25519_key", self.sftp_entrypoint)
         self.assertIn("sshd -t -f /etc/ssh/sshd_config", self.sftp_entrypoint)
         self.assertIn("exec /usr/sbin/sshd -D -e", self.sftp_entrypoint)
 
