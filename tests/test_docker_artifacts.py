@@ -145,13 +145,13 @@ class DockerArtifactContractTests(unittest.TestCase):
         self.assertIn("DefaultRoot ~", self.ftps_config)
 
     def test_ftps_config_avoids_unsupported_ident_lookups_directive(self):
-        self.assertNotRegex(self.ftps_config, r"(?mi)^\s*IdentLookups\\s+")
-        self.assertRegex(self.ftps_config, r"(?mi)^\s*UseReverseDNS\\s+off\\s*$")
+        self.assertNotRegex(self.ftps_config, r"(?mi)^\s*IdentLookups\s+")
+        self.assertRegex(self.ftps_config, r"(?mi)^\s*UseReverseDNS\s+off\s*$")
 
     def test_ftps_allows_only_declared_container_log_symlink_paths(self):
-        self.assertRegex(self.ftps_config, r"(?mi)^\s*AllowLogSymlinks\\s+on\\s*$")
-        self.assertRegex(self.ftps_config, r"(?mi)^\s*SystemLog\\s+/dev/stderr\\s*$")
-        self.assertRegex(self.ftps_config, r"(?mi)^\s*TransferLog\\s+/dev/stderr\\s*$")
+        self.assertRegex(self.ftps_config, r"(?mi)^\s*AllowLogSymlinks\s+on\s*$")
+        self.assertRegex(self.ftps_config, r"(?mi)^\s*SystemLog\s+/dev/stderr\s*$")
+        self.assertRegex(self.ftps_config, r"(?mi)^\s*TransferLog\s+/dev/stderr\s*$")
 
     def test_ftps_entrypoint_validates_secret_certificate_and_key_pair(self):
         for guard in (
