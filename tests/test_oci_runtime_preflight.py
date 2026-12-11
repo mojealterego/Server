@@ -140,6 +140,13 @@ class RunPreflightTests(unittest.TestCase):
         self.assertEqual(report.status, "BLOCKED")
         self.assertTrue(any("exceeded 8s" in c.detail for c in report.checks))
 
+    def test_selected_context_takes_precedence_over_docker_host_environment(self):
+        report = run_preflight(
+            which=docker_available, runner=FakeRunner(),
+            env={"DOCKER_CONTEXT": "lab-context", "DOCKER_HOST": "tcp://host.invalid:2376"},
+        )
+        self.assertEqual(report.daemon_scope, "selected_context_endpoint_not_resolved")
+
     def test_remote_endpoint_is_classified_without_echoing_endpoint(self):
         endpoint = "tcp://secret-host.example:2376"
         report = run_preflight(which=docker_available, runner=FakeRunner(), env={"DOCKER_HOST": endpoint})
