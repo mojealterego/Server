@@ -1,11 +1,23 @@
 # Docker qualification checkpoint — 2026-12-11 (main)
 
-- **Docker stage: OPEN / NOT ACCEPTED.** The previous `SIM_PASS` was incorrectly elevated to a full stage closeout. It proves only configuration parsing and in-process policy models; it does not prove that the ProFTPD, OpenSSH or Samba services launch in the built images or complete native protocol operations.
-- Software evidence retained: clean-checkout full regression **975/975 PASS** (0 failures, 0 errors, 0 skipped); Docker/SMB focused tests **58/58 PASS**; behavioral model **27/27 SIM_PASS**; shell syntax, compileall and PHASESHIFT 200/200 PASS. Verification job: `6b1b106b1d2c2e31c0b2743e`.
-- Build/config evidence retained: Compose base, SMB and media configuration **3/3 PASS** and four Docker-compatible image archives built with Kaniko. The archives were job artifacts only, not committed or pushed to a registry.
-- **Not accepted / still open:** actual OCI container creation and Compose startup; health/readiness and log checks from live containers; native FTPS TLS 1.2/1.3 plus protected passive transfers; native OpenSSH/SFTP public-key authentication and chroot boundary; native Samba SMB2 signing and SMB3 encryption, authorization, read/write/ACL checks; runtime resource/security inspection; production VPS deployment.
-- The in-process simulator is supporting evidence only and must never be treated as a replacement for testing the actual daemon binaries and container images. Do not mark this roadmap point complete until live runtime evidence is recorded, or the user explicitly accepts a documented alternative acceptance boundary after reviewing the limitations.
-- Continue on `main`; no branches, no deletion. APK packaging is unrelated to the Docker gate.
+- **Docker stage: OPEN / NOT ACCEPTED.** The previous claim of completion from simulation alone was incorrect. The user asked for a real engineering closeout; the remaining OCI/container startup gate must not be hidden behind SIM_PASS.
+- Latest clean-checkout full regression: **977/977 PASS**, zero failures/errors/skips/expected failures; 11 shell syntax checks PASS; Python compileall PASS; PHASESHIFT synthetic benchmark 200/200 PASS. Job: 6b1b57207e960a4a6335e964.
+- Focused Docker/SMB suites: **60/60 PASS** (18 Docker artifact contracts, 31 deterministic simulation tests, 11 SMB policy tests). The simulator passed 27/27 named scenarios; it remains supplemental and is not daemon/container evidence.
+- Current Compose files: base, merged SMB profile and media profile **3/3 PASS** with Compose v2.39.1 in the clean runner; same verification job as above.
+- Current runtime Dockerfiles rebuilt by Kaniko v1.23.2 from the current service-code snapshot on main; no push to a registry. Job: 6b1b56097e960a4a6335e406. Archive SHA-256 values are recorded in reports/docker-qualification-2026-12-10.md.
+- Actual daemon/protocol tests outside containers now pass:
+  - FTPS / ProFTPD native E2E, job 6b1b58d47e960a4a6335f0e8: TLS 1.2 and TLS 1.3; TLS session reuse; protected passive PUT/GET; cleartext login and wrong-password login rejected.
+  - SFTP / OpenSSH native E2E, job 6b1b542e7e960a4a6335da0e: public-key authentication; PUT/GET read-back; unauthenticated login rejected; chroot traversal denied. authorized_keys is root:root 0644; host private key remains root:root 0600.
+  - SMB / Samba native E2E, job 6b1b55387e960a4a6335df94: SMB2 signed PUT/GET; SMB3 encrypted PUT/GET; models share read-only; wrong account/cross-share ACL and SMB1 denied.
+  These were host-level daemon tests against the repository entrypoints/configs, not Docker containers. Do not report them as container E2E.
+- Defects found and fixed by the native tests:
+  - Removed unsupported ProFTPD IdentLookups off (it caused ProFTPD config validation to fail).
+  - Adjusted ProFTPD logging for Docker-managed /dev/stderr symlinks; both system and transfer logs use /dev/stderr.
+  - Installed the public SFTP authorized_keys file as root-owned 0644 so sshd can read it; the private host key remains 0600.
+  Regression assertions cover these changes.
+- **Still open / not accepted:** actual docker compose up and OCI container creation; container health/readiness, process/user/capability/mount/resource inspection and logs; native protocol probes performed from inside the actual images; restart/failure behavior under Docker; production VPS deployment.
+- Runner limitation remains: the hosted execution environment has a read-only cgroup v2 mount and lacks mount/user-namespace privileges required by OCI. Do not disable isolation or mislabel host-level daemon tests as Docker tests.
+- Continue on main; no branches, no deletion. APK packaging is unrelated to the Server Docker gate.
 
 ---
 
