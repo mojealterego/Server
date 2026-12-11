@@ -69,6 +69,8 @@ def _run_command(args: Sequence[str], *, timeout: int) -> subprocess.CompletedPr
 
 def _daemon_scope(env: Mapping[str, str]) -> str:
     """Classify scope without returning the possibly sensitive endpoint value."""
+    if env.get("DOCKER_CONTEXT"):
+        return "selected_context_endpoint_not_resolved"
     host = env.get("DOCKER_HOST", "").strip()
     if host:
         try:
@@ -80,8 +82,6 @@ def _daemon_scope(env: Mapping[str, str]) -> str:
         if scheme in {"tcp", "ssh", "http", "https"}:
             return "explicit_remote_endpoint"
         return "explicit_endpoint_unknown"
-    if env.get("DOCKER_CONTEXT"):
-        return "selected_context_endpoint_not_resolved"
     return "default_context_endpoint_not_resolved"
 
 
