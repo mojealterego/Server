@@ -11,7 +11,7 @@ Latest source revision: `8cf07168607b6978e372656e88833b7bf5e6c6c3`
 | Base Compose validation | PASS | Docker Compose 2.39.1, `docker compose -f vps/compose.yaml config --quiet` |
 | Merged SMB profile validation | PASS | `docker compose -f vps/compose.yaml -f vps/compose.smb.yaml --profile smb config --quiet` |
 | Media profile validation | PASS | `docker compose --profile media config --quiet` from `vps/` |
-| Docker/Compose security-contract tests | PASS | `tests/test_docker_artifacts.py`, 16/16 |
+| Docker/Compose security-contract tests | PASS | `tests/test_docker_artifacts.py`, 18/18 after native-runtime fixes |
 | SMB policy regression | PASS | `tests/test_smb.py`, 11/11 |
 | Full repository verification | PASS | Final clean-checkout run `6b1b106b1d2c2e31c0b2743e`: 975 tests; zero failures, errors, skipped tests or expected failures |
 | Shell syntax / Python compile / PHASESHIFT benchmark | PASS | All shell syntax checks PASS; compileall PASS; 200/200 synthetic certificates verified |
@@ -131,3 +131,60 @@ The following acceptance gates remain open:
 6. Record raw command exit statuses and concise evidence for each pass/fail; then update the roadmap only after all required gates pass.
 
 The in-process simulator remains valuable for deterministic policy regression, but it is not acceptance evidence for these runtime gates. The Docker point must not be reported complete until the missing gates pass. No production VPS deployment is claimed.
+
+
+
+## Native daemon qualification and corrective fixes — 2026-12-11
+
+This evidence section is deliberately separate from Docker container E2E. ProFTPD, OpenSSH and Samba were executed as real host processes in disposable Linux jobs using the checked-in entrypoints and configuration files. The jobs did not create OCI containers.
+
+### Real daemon/protocol results
+
+| Service | Result | Exact tests | Evidence job |
+|---|---|---|---|
+| ProFTPD / FTPS | **PASS** | TLS 1.2 and TLS 1.3; TLS session reuse on protected passive data channels; upload/download read-back; cleartext login rejected; wrong password rejected | `6b1b58d47e960a4a6335f0e8` |
+| OpenSSH / SFTP | **PASS** | Ed25519 public-key login; upload/download read-back; password/no-key login rejected; chroot traversal denied | `6b1b542e7e960a4a6335da0e` |
+| Samba / SMB | **PASS** | SMB2_10 signed PUT/GET; SMB3_11 encrypted PUT/GET; models share read-only; wrong account and cross-share access rejected; SMB1 rejected | `6b1b55387e960a4a6335df94` |
+
+These are native daemon and protocol checks on the host. They prove those tested binaries/configurations can run and carry the listed operations in that environment. They do **not** prove that the images start under OCI, or that Docker mounts, namespaces, cgroups, security options and container health/restart behavior are correct.
+
+### Defects found through real daemon execution
+
+1. **FTPS config parser failure:** removed unsupported `IdentLookups off`. ProFTPD rejected it during `proftpd -t`; `UseReverseDNS off` remains.
+2. **FTPS container log paths:** ProFTPD rejected the Docker-managed `/dev/stderr` symlink without explicit policy and could not open the original `/dev/stdout` TransferLog. Enabled `AllowLogSymlinks on` for the fixed runtime log descriptors and routed both SystemLog and TransferLog to `/dev/stderr`. Do not mount an operator-controlled/writable path over `/dev`; keep it root-owned and non-writable by the FTP account. ProFTPD documents a security risk when symlink targets can be changed by an untrusted actor.
+3. **SFTP authorized_keys permissions:** sshd could not read the root-owned 0600 public-key file. The entrypoint now installs authorized_keys as root:root 0644; the SSH host private key remains root:root 0600. This preserves confidentiality of the private key while allowing sshd to read the public key.
+
+Commits:
+- ProFTPD unsupported directive: `7ca180c4013405ec03bde39f260bc90e1aa444db`
+- ProFTPD Docker log descriptor policy: `2cced7140689b8a83a3da2722ad7e22b6018636a`
+- ProFTPD TransferLog stderr: `ab46d731b89c178e000e62c5d21a4290dd5ca8e2`
+- SFTP authorized_keys mode: `de0d06910b72fe5b933c0784aa5523f840a3be10`
+- Regression assertions for FTPS/SFTP config: `ea8e2bfbcf8cd5226c6e8aa689ba2fc8a5c2cb4f`
+
+### Final source regression after these fixes
+
+Clean-checkout job `6b1b57207e960a4a6335e964` completed:
+- Full repository: **977/977 PASS**, 0 failures, 0 errors, 0 skipped, 0 expected failures.
+- Docker/SMB focused tests: **60/60 PASS** (18 Docker artifact tests, 31 simulator unit tests, 11 SMB tests).
+- Docker simulator: **27/27 SIM_PASS**; supplemental only.
+- Compose config: base, SMB and media profiles **3/3 PASS** (Docker Compose 2.39.1).
+- Shell syntax: 11/11 PASS; compileall PASS; PHASESHIFT synthetic benchmark 200/200 PASS.
+
+### Rebuilt image archives from the current service-code snapshot
+
+Kaniko v1.23.2 job `6b1b56097e960a4a6335e406` completed all four image builds with `--no-push`. The source snapshot was fetched from main after the FTPS and SFTP runtime code fixes (service-code HEAD `631770d97f9a86b26e6168f14e7cd88624c6a55e`; later changes before the verification run were test assertions only).
+
+| Image archive | SHA-256 |
+|---|---|
+| FTPS | `7b7bab66dcf6f3f1b5cecb1bfc8737156d2e926502086696f092d98daf6f03b2` |
+| SFTP | `3e8294929f9ee6d511c070e46dc2656e6b4d5c192ff868c34249f40c4ddcb232` |
+| SMB | `b1774495f74f877fe354163f22a515ea0530b67f9c0e8282a4bb0cbd6ae86748` |
+| Media worker | `15dfaeaca8a6fd1e20281bb5e162f283ebadd0877bac84b9314aacb950c02544` |
+
+Archives were created in the job workspace and not pushed to a registry or retained as downloadable repository assets. These image build hashes prove image construction, not image execution.
+
+## Current acceptance decision — 2026-12-11
+
+**Docker stage remains OPEN / NOT ACCEPTED.** The real host daemon E2E results and rebuilt images are meaningful progress, but the actual images have still not been loaded into a Docker Engine and run via Compose. Container startup, in-container protocol E2E, health/log/resource/security inspection and Docker restart behavior remain NOT_RUN/BLOCKED because the available OCI runtime environment has a read-only cgroup v2 mount and no required mount/user-namespace privileges. Production VPS deployment is also NOT_RUN.
+
+Do not relabel the host-level daemon tests or simulation as Docker container E2E. Do not weaken container isolation to work around the runner restrictions. Final Docker acceptance still requires all four images to start in their actual Compose profiles on a capable Linux Docker host and pass in-container protocol/security checks.
