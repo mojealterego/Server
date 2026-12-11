@@ -112,3 +112,22 @@ The final verifier output was:
 `OMEGA-X v4.3 host verification: PASS; tests=975; mobile=NOT_RUN; Docker runtime=NOT_RUN; Docker simulation=SIM_PASS`.
 
 The test runner explicitly included both declared Python dependency and local media test binaries. Earlier diagnostic runs that omitted these prerequisites were not accepted as final evidence. No project code was changed to suppress test discovery or weaken assertions.
+
+
+## Correction to the previous closeout label — 2026-12-11
+
+The prior heading/addendum called the Docker software/simulation stage closed. That acceptance decision was incorrect and is superseded by this correction.
+
+**Current roadmap status: OPEN / NOT ACCEPTED.**
+
+The final 975/975 repository regression, 58/58 Docker-focused tests, and 27/27 simulator scenarios are valid software evidence. They do not prove that the actual FTPS, SFTP and SMB daemon processes start inside the generated images or work over their native protocols. The previous runner could not create OCI containers because the cgroup v2 mount was read-only and the needed namespace/mount privileges were unavailable.
+
+The following acceptance gates remain open:
+1. Load/build the current images on a Docker-capable Linux runtime and successfully execute `docker compose up` for the base, SMB and media profiles.
+2. Verify each container's actual process, health, logs, effective user, capabilities, mounts, resource limits and restart behavior.
+3. Execute native FTPS TLS 1.2/1.3 protected passive upload/download, including wrong-secret and cleartext/downgrade rejection.
+4. Execute native SFTP key authentication, read/write and chroot escape-denial tests.
+5. Execute native SMB2 signed and SMB3 encrypted authentication, read/write, ACL, wrong-account, SMB1 and model-share read-only probes.
+6. Record raw command exit statuses and concise evidence for each pass/fail; then update the roadmap only after all required gates pass.
+
+The in-process simulator remains valuable for deterministic policy regression, but it is not acceptance evidence for these runtime gates. The Docker point must not be reported complete until the missing gates pass. No production VPS deployment is claimed.
