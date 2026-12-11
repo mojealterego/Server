@@ -1,3 +1,16 @@
+# OCI runtime preflight — 2026-12-11 (main)
+
+- **Point 1: DONE — safe qualification mechanism prepared.** Added `tools/oci_runtime_preflight.py`, a read-only Docker/OCI readiness probe with machine-readable `READY` / `BLOCKED` output and bounded command timeouts.
+- Checks: Docker CLI presence; daemon API and Linux OSType; cgroup version/driver; registered default OCI runtime; Docker Compose plugin; rootless/cgroup-v2 compatibility warning/failure.
+- Safety: fixed argv only, no shell; no container/image create/remove/pull; no Compose startup; no cgroup writes, mounts, namespace entry, daemon reconfiguration or endpoint/credential output.
+- Added 18 focused unit tests covering missing CLI/daemon, malformed/oversized metadata, non-Linux engine, unsupported cgroups, missing OCI runtime, rootless cgroups, Compose failure, timeout and endpoint/stderr redaction. Local focused run: **18/18 PASS**; Python compileall passed.
+- Integrated the preflight machine report into `tools/verify.py`. An unavailable daemon is recorded as `readiness_status=BLOCKED` without falsely failing the local code suite; a broken preflight implementation fails verification.
+- Execution-environment result during this work: **BLOCKED** because the current runner has no Docker CLI. This is an environment finding, not an OCI runtime qualification result.
+- **Boundary:** `READY` means metadata and client preconditions only. It does not certify container creation or service execution. The next point remains the actual isolated OCI container-start and Compose runtime qualification.
+- No APK work, branches or deletions. All repository changes were committed to `main`.
+
+---
+
 # Docker qualification checkpoint — 2026-12-11 (main)
 
 - **Docker stage: OPEN / NOT ACCEPTED.** The previous claim of completion from simulation alone was incorrect. The user asked for a real engineering closeout; the remaining OCI/container startup gate must not be hidden behind SIM_PASS.
