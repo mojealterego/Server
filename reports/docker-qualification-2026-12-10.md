@@ -188,3 +188,14 @@ Archives were created in the job workspace and not pushed to a registry or retai
 **Docker stage remains OPEN / NOT ACCEPTED.** The real host daemon E2E results and rebuilt images are meaningful progress, but the actual images have still not been loaded into a Docker Engine and run via Compose. Container startup, in-container protocol E2E, health/log/resource/security inspection and Docker restart behavior remain NOT_RUN/BLOCKED because the available OCI runtime environment has a read-only cgroup v2 mount and no required mount/user-namespace privileges. Production VPS deployment is also NOT_RUN.
 
 Do not relabel the host-level daemon tests or simulation as Docker container E2E. Do not weaken container isolation to work around the runner restrictions. Final Docker acceptance still requires all four images to start in their actual Compose profiles on a capable Linux Docker host and pass in-container protocol/security checks.
+
+
+## OCI runtime preflight implementation — 2026-12-11
+
+Point 1 of the current continuation sequence is implemented and committed on main.
+
+- Tool: `tools/oci_runtime_preflight.py`; schema: `omega.oci_runtime_preflight.v1`.
+- Integration: `tools/verify.py` records the readiness result, daemon scope, checks and limitations in `reports/verification.json`. Infrastructure `BLOCKED` is kept distinct from a broken verifier.
+- Focused tests: 18/18 PASS in the local test harness; Python compileall PASS.
+- Current runner observation: `BLOCKED` because the Docker executable is absent. No daemon was contacted and no container/image/cgroup/namespace state was modified.
+- This is readiness evidence only. A `READY` result cannot substitute for the actual OCI create/start probe and in-container protocol checks in the next gate.
