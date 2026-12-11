@@ -48,7 +48,7 @@ Worker używa trwałych plików ID w `queue/ids/` — po przerwanym wykonaniu ni
 - Obrazy Docker/OCI: **4/4 PASS** przez Kaniko 1.23.2 — FTPS, SFTP, SMB i media-worker. Szczegółowe SHA-256 archiwów i digesty: reports/docker-qualification-2026-12-10.md.
 - Kontrakty bezpieczeństwa Docker/Compose: **16/16 PASS**.
 - Testy konfiguracji i polityki SMB: **11/11 PASS**.
-- Pełna regresja repozytorium: **944/944 PASS**, 0 failures, 0 errors, 0 skipped, 0 expected failures; Bash syntax, Python compile i PHASESHIFT 200/200 PASS.
+- Pełna regresja repozytorium: **975/975 PASS** w czystym checkoutcie z `requirements.txt`, `ffmpeg` i `ffprobe`; 0 failures, 0 errors, 0 skipped, 0 expected failures. Bash syntax, Python compile i PHASESHIFT 200/200 PASS.
 - Dockerfile SMB: instalacja pakietów działa bez promptu dpkg dzięki DEBIAN_FRONTEND=noninteractive i Dpkg::Options::=--force-confold; stabilna nazwa NetBIOS to OMEGASMB.
 
 ### Bramka runtime nadal otwarta
@@ -69,4 +69,4 @@ python -m unittest -v tests.test_docker_runtime_simulation
 bash tools/verify.sh
 ```
 
-A successful simulation is recorded as `SIM_PASS`. It validates the checked-in Compose/service policies and modeled protocol/lifecycle behavior; it does not start containers or certify native FTPS/SSH/SMB interoperability. On a real Docker-capable Linux host, perform the deployment and native client probes separately. Never replace a live runtime result with the simulation result.
+A successful simulation is recorded as `SIM_PASS`. It validates checked-in configuration policy and modeled lifecycle/protocol behavior; it does not start containers or certify native FTPS/SSH/SMB interoperability. **Docker stage remains OPEN**. Actual image startup, native FTPS/SFTP/SMB client probes and runtime inspection must be completed separately. Never replace live runtime evidence with the simulation result.
