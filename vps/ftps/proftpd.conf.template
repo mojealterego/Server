@@ -13,7 +13,6 @@ TimeoutIdle 600
 TimeoutNoTransfer 300
 TimeoutStalled 300
 UseReverseDNS off
-IdentLookups off
 RequireValidShell off
 RootLogin off
 DefaultRoot ~
