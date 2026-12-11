@@ -150,7 +150,7 @@ class DockerArtifactContractTests(unittest.TestCase):
     def test_ftps_allows_only_declared_container_log_symlink_paths(self):
         self.assertRegex(self.ftps_config, r"(?mi)^\\s*AllowLogSymlinks\\s+on\\s*$")
         self.assertRegex(self.ftps_config, r"(?mi)^\\s*SystemLog\\s+/dev/stderr\\s*$")
-        self.assertRegex(self.ftps_config, r"(?mi)^\\s*TransferLog\\s+/dev/stdout\\s*$")
+        self.assertRegex(self.ftps_config, r"(?mi)^\\s*TransferLog\\s+/dev/stderr\\s*$")
 
     def test_ftps_entrypoint_validates_secret_certificate_and_key_pair(self):
         for guard in (
