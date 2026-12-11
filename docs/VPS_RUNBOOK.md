@@ -40,16 +40,30 @@ Przykładowa specyfikacja JSON po zaktualizowaniu nazw na zgodne binaria i model
 
 Worker używa trwałych plików ID w `queue/ids/` — po przerwanym wykonaniu nie resetuje ich bez decyzji operatora. Limitem jest 64 oczekujące zadania w `pending/`. Katalogi `outputs/` i `staging/` przechowują wyniki i diagnostykę. Nie udostępniaj tych katalogów innym tenantom.
 
-## Stan walidacji Docker — 2026-12-10
+## Stan walidacji Docker — 2026-12-11
 
 ### Zaliczone
 
 - Compose V2.39.1: konfiguracja bazowa, scalony profil SMB i profil media — **3/3 PASS**.
 - Obrazy Docker/OCI: **4/4 PASS** przez Kaniko 1.23.2 — FTPS, SFTP, SMB i media-worker. Szczegółowe SHA-256 archiwów i digesty: reports/docker-qualification-2026-12-10.md.
-- Kontrakty bezpieczeństwa Docker/Compose: **16/16 PASS**.
+- Kontrakty bezpieczeństwa Docker/Compose: **18/18 PASS**.
 - Testy konfiguracji i polityki SMB: **11/11 PASS**.
-- Pełna regresja repozytorium: **975/975 PASS** w czystym checkoutcie z `requirements.txt`, `ffmpeg` i `ffprobe`; 0 failures, 0 errors, 0 skipped, 0 expected failures. Bash syntax, Python compile i PHASESHIFT 200/200 PASS.
+- Pełna regresja repozytorium: **977/977 PASS** w czystym checkoutcie z `requirements.txt`, `ffmpeg` i `ffprobe`; 0 failures, 0 errors, 0 skipped, 0 expected failures. Bash syntax, Python compile i PHASESHIFT 200/200 PASS.
 - Dockerfile SMB: instalacja pakietów działa bez promptu dpkg dzięki DEBIAN_FRONTEND=noninteractive i Dpkg::Options::=--force-confold; stabilna nazwa NetBIOS to OMEGASMB.
+
+### Natywne testy usług poza kontenerami — PASS, ale nie są Docker E2E
+
+- ProFTPD: rzeczywisty proces uruchomiony entrypointem z repo. TLS 1.2/1.3, reuse sesji TLS na kanale danych, upload/download przez PASV, odrzucenie logowania bez TLS i błędnego hasła — PASS. Job 6b1b58d47e960a4a6335f0e8.
+- OpenSSH: rzeczywisty sshd uruchomiony entrypointem z repo. Klucz Ed25519, PUT/GET z read-back, odrzucenie logowania bez klucza i próby wyjścia poza chroot — PASS. Job 6b1b542e7e960a4a6335da0e.
+- Samba: rzeczywisty smbd uruchomiony entrypointem i smb.conf z repo. SMB2 signed PUT/GET, SMB3 encrypted PUT/GET, models read-only, odrzucenie błędnego konta, cross-share ACL i SMB1 — PASS. Job 6b1b55387e960a4a6335df94.
+
+Testy odbyły się na procesach hosta, z odtworzonymi kontami, sekretami i katalogami. Nie uruchomiono obrazów jako kontenerów. Nie zastępują one docker compose up ani kontroli mountów, cgroup, namespaces, healthchecków i restart policy.
+
+### Poprawki znalezione przez natywne testy
+
+- Usunięto nieobsługiwane ProFTPD IdentLookups off.
+- Dodano AllowLogSymlinks dla stałych deskryptorów logowania Dockera; SystemLog i TransferLog kierują do /dev/stderr.
+- SFTP authorized_keys jest root-owned 0644, a prywatny klucz hosta 0600.
 
 ### Bramka runtime nadal otwarta
 
