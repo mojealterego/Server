@@ -66,4 +66,4 @@ Each scenario is independently named in the JSON `results` object. The overall s
 - The simulation does not prove that the configured third-party daemons interoperate, that the images boot, or that host bind mounts/UID/GID behave as expected on a production kernel.
 - Production VPS deployment, throughput, latency, memory consumption, network exposure and real credential handling remain separate deployment/runtime evidence.
 
-Do not relabel `SIM_PASS` as a live Docker or native-protocol E2E PASS. The stage's software/simulation acceptance is complete; real deployment remains separately NOT_RUN.
+Do not relabel `SIM_PASS` as a live Docker or native-protocol E2E PASS. This simulator is supplemental evidence only. The Docker roadmap stage remains OPEN until the actual image/container startup and native daemon/protocol tests have been executed and recorded.
