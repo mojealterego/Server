@@ -143,6 +143,10 @@ class DockerArtifactContractTests(unittest.TestCase):
         self.assertIn("PassivePorts 50000 50015", self.ftps_config)
         self.assertIn("DefaultRoot ~", self.ftps_config)
 
+    def test_ftps_config_avoids_unsupported_ident_lookups_directive(self):
+        self.assertNotRegex(self.ftps_config, r"(?mi)^\\s*IdentLookups\\s+")
+        self.assertRegex(self.ftps_config, r"(?mi)^\\s*UseReverseDNS\\s+off\\s*$")
+
     def test_ftps_entrypoint_validates_secret_certificate_and_key_pair(self):
         for guard in (
             "/run/omega/ftps_password",
