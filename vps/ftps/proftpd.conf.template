@@ -20,6 +20,9 @@ AllowOverwrite on
 Umask 027 027
 User proftpd
 Group nogroup
+# The container runtime supplies /dev/stderr and /dev/stdout as managed symlinks.
+# Allow these two fixed Docker log descriptors; keep /dev root-owned/non-writable by omega.
+AllowLogSymlinks on
 SystemLog /dev/stderr
 TransferLog /dev/stdout
 <IfModule mod_tls.c>
