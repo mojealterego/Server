@@ -24,7 +24,7 @@ Group nogroup
 # Allow these two fixed Docker log descriptors; keep /dev root-owned/non-writable by omega.
 AllowLogSymlinks on
 SystemLog /dev/stderr
-TransferLog /dev/stdout
+TransferLog /dev/stderr
 <IfModule mod_tls.c>
   TLSEngine on
   TLSRequired on
