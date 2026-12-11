@@ -196,6 +196,6 @@ Point 1 of the current continuation sequence is implemented and committed on mai
 
 - Tool: `tools/oci_runtime_preflight.py`; schema: `omega.oci_runtime_preflight.v1`.
 - Integration: `tools/verify.py` records the readiness result, daemon scope, checks and limitations in `reports/verification.json`. Infrastructure `BLOCKED` is kept distinct from a broken verifier.
-- Focused tests: 18/18 PASS in the local test harness; Python compileall PASS.
+- Focused tests: 19/19 PASS in the local test harness; Python compileall PASS.
 - Current runner observation: `BLOCKED` because the Docker executable is absent. No daemon was contacted and no container/image/cgroup/namespace state was modified.
 - This is readiness evidence only. A `READY` result cannot substitute for the actual OCI create/start probe and in-container protocol checks in the next gate.
