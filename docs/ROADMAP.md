@@ -1,10 +1,11 @@
-# Docker simulation closeout — 2026-12-10 (main)
+# Docker qualification checkpoint — 2026-12-11 (main)
 
-- Docker software/simulation qualification: **COMPLETE — SIM_PASS**. Added `tools/docker_runtime_sim.py` and 31 focused tests; the deterministic matrix passed all 27/27 scenarios across Compose service contracts, FTPS, SFTP, SMB and lifecycle faults. Focused Docker/SMB tests passed 58/58.
-- The standard `tools/verify.sh` invokes the Docker simulation and records it in `reports/verification.json`; simulation failure blocks the overall local verifier. Full clean-checkout regression: **975/975 PASS**, zero failures/errors/skips/expected failures (Python 3.12.16, `requirements.txt`, `ffmpeg` and `ffprobe` present); shell syntax, compileall and PHASESHIFT 200/200 also PASS. Verification job: `6b1b106b1d2c2e31c0b2743e`.
-- This replaces the earlier requirement to keep the Docker software stage OPEN solely because the hosted runner cannot create OCI containers. The project acceptance rule is simulation-first when independent runtime infrastructure is unavailable.
-- Live Docker daemon/OCI startup, native protocol interoperability and production VPS deployment remain explicitly **NOT_RUN**. `SIM_PASS` is not live container or native protocol certification. See `docs/DOCKER_RUNTIME_SIMULATION.md` and the addendum in `reports/docker-qualification-2026-12-10.md`.
-- Previous Docker evidence remains valid: Compose base/SMB/media configuration 3/3 PASS and four Docker-compatible images built via Kaniko. Work remains on `main`; no branch creation or file deletion. No APK is required for the Server Docker stage.
+- **Docker stage: OPEN / NOT ACCEPTED.** The previous `SIM_PASS` was incorrectly elevated to a full stage closeout. It proves only configuration parsing and in-process policy models; it does not prove that the ProFTPD, OpenSSH or Samba services launch in the built images or complete native protocol operations.
+- Software evidence retained: clean-checkout full regression **975/975 PASS** (0 failures, 0 errors, 0 skipped); Docker/SMB focused tests **58/58 PASS**; behavioral model **27/27 SIM_PASS**; shell syntax, compileall and PHASESHIFT 200/200 PASS. Verification job: `6b1b106b1d2c2e31c0b2743e`.
+- Build/config evidence retained: Compose base, SMB and media configuration **3/3 PASS** and four Docker-compatible image archives built with Kaniko. The archives were job artifacts only, not committed or pushed to a registry.
+- **Not accepted / still open:** actual OCI container creation and Compose startup; health/readiness and log checks from live containers; native FTPS TLS 1.2/1.3 plus protected passive transfers; native OpenSSH/SFTP public-key authentication and chroot boundary; native Samba SMB2 signing and SMB3 encryption, authorization, read/write/ACL checks; runtime resource/security inspection; production VPS deployment.
+- The in-process simulator is supporting evidence only and must never be treated as a replacement for testing the actual daemon binaries and container images. Do not mark this roadmap point complete until live runtime evidence is recorded, or the user explicitly accepts a documented alternative acceptance boundary after reviewing the limitations.
+- Continue on `main`; no branches, no deletion. APK packaging is unrelated to the Docker gate.
 
 ---
 
