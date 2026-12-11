@@ -1,3 +1,12 @@
+## 2026-12-11 — Docker daemon defects found by native protocol E2E
+
+- Native ProFTPD verification discovered an unsupported IdentLookups directive, a Docker log-symlink configuration issue and a TransferLog descriptor issue. Removed IdentLookups; configured AllowLogSymlinks for fixed /dev/stderr and moved both system/transfer logs to stderr. Kept TLS session reuse required; no insecure NoSessionReuseRequired override was introduced.
+- Native OpenSSH verification discovered sshd could not read root-owned authorized_keys mode 0600. The entrypoint now installs the public key file root:root 0644; the private host key stays root:root 0600.
+- Real host-level daemon E2E: FTPS TLS1.2/1.3 protected passive transfers plus cleartext/wrong-password rejection PASS; SFTP public-key transfer/chroot negative probes PASS; Samba SMB2 signing and SMB3 encryption read/write, models read-only, wrong-account/cross-share ACL and SMB1 rejection PASS. These tests run host processes, not Docker containers.
+- Focused Docker/SMB suites 60/60 PASS; clean-checkout full regression 977/977 PASS; current Compose config 3/3 PASS; 11 shell checks, compileall and PHASESHIFT 200/200 PASS.
+- Four current service images were rebuilt with Kaniko 1.23.2; archive hashes recorded in the Docker qualification report. No image was pushed to a registry.
+- **Docker stage remains OPEN**: no OCI container creation or Compose up is certified in the current runner. Host daemon E2E is separate from in-container E2E; production VPS deployment remains NOT_RUN.
+
 ## v4.7.7 — verified software closeout and local Rclone fault injection
 
 - Added `requirements.txt` for the AES-GCM `cryptography` dependency and fixed a pipefail/SIGPIPE edge in the snapshot remote-list check.
