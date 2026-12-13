@@ -143,11 +143,11 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
     ids = set()
     for gpu in gpus:
         _require(type(gpu) is dict and set(gpu) == {
-            "id", "model", "mode", "profile", "vram_gb", "free_vram_gb",
+            "id", "node_id", "model", "mode", "profile", "vram_gb", "free_vram_gb",
             "active_vgpus", "numa_node", "driver_version", "hypervisor",
             "health", "mig_profile"
         }, "Invalid GPU record fields")
-        _require(_identifier(gpu["id"]) and gpu["id"] not in ids, "Invalid or duplicate GPU ID")
+        _require(_identifier(gpu["id"]) and gpu["id"] not in ids and _identifier(gpu["node_id"]), "Invalid or duplicate GPU ID/node")
         ids.add(gpu["id"])
         _require(gpu["model"] == BLACKWELL_SERVER, "Unsupported or unverified GPU model")
         _require(gpu["mode"] in ("passthrough", "vgpu_mig", "vgpu_timesliced"),
@@ -162,7 +162,7 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
         _require(gpu["hypervisor"] in ("kvm", "bare_metal", "vmware", "xen", "unknown") and
                  gpu["health"] in ("healthy", "degraded", "failed", "unknown"),
                  "Invalid GPU health or hypervisor")
-        if gpu["mode"] == "passthrough":
+        _require(gpu["hypervisor"] != "unknown" or compatibility["status"] != "VERIFIED",\n                 "Unknown hypervisor cannot be marked compatible")\n        if gpu["mode"] == "passthrough":
             _require(gpu["profile"] is None and gpu["mig_profile"] is None,
                      "Passthrough cannot carry a vGPU profile")
         else:
@@ -183,10 +183,10 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
     """Return READY/BLOCKED placement proposal; never performs device mutations."""
     validate_inventory(inventory, now, max_age=max_age)
     _require(type(request) is dict and set(request) == {
-        "schema", "id", "mode", "profile", "min_vram_gb", "license_edition",
+        "schema", "id", "node_id", "mode", "profile", "min_vram_gb", "license_edition",
         "numa_node", "allow_passthrough"
     } and request["schema"] == REQUEST_SCHEMA, "Invalid GPU request schema")
-    _require(_identifier(request["id"]) and request["mode"] in (
+    _require(_identifier(request["id"]) and _identifier(request["node_id"]) and request["mode"] in (
         "passthrough", "vgpu_mig", "vgpu_timesliced") and
         _integer(request["min_vram_gb"], 1, 1024) and
         (request["numa_node"] is None or _integer(request["numa_node"], 0, 255)) and
@@ -241,7 +241,7 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
             if gpu["active_vgpus"] >= limit:
                 continue
         candidates.append({
-            "gpu_id": gpu["id"], "numa_node": gpu["numa_node"],
+            "gpu_id": gpu["id"], "node_id": gpu["node_id"], "numa_node": gpu["numa_node"],
             "profile": gpu["profile"], "mode": gpu["mode"],
             "available_vram_gb": gpu["free_vram_gb"],
             "decision_basis": "OBSERVED_INVENTORY_NOT_DEVICE_ATTESTATION"

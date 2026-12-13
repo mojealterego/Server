@@ -2,7 +2,7 @@
 
 ## Scope
 
-`atlas/gpu_fabric.py` adds a read-only admission policy between ATLAS resource placement and a future GPU executor. It validates observed GPU inventory, exact NVIDIA vGPU profile/mode compatibility, license activation/validity/seats, health, free VRAM and NUMA affinity. It returns a deterministic `READY` proposal or a fail-closed `BLOCKED` result. It never mutates devices, partitions GPUs, launches containers, changes drivers, contacts NVIDIA licensing, or provisions Hetzner infrastructure.
+`atlas/gpu_fabric.py` adds a read-only admission policy and `plan_with_gpu()` adapter to ATLAS resource placement. The adapter binds GPU admission to the exact compute node selected by `atlas.planner`; it blocks a GPU-required task when that node has no matching GPU, and does not silently send the task to another host. It validates observed GPU inventory, exact NVIDIA vGPU profile/mode compatibility, license activation/validity/seats, health, free VRAM and NUMA affinity. It returns a deterministic `READY` proposal or a fail-closed `BLOCKED` result. It never mutates devices, partitions GPUs, launches containers, changes drivers, contacts NVIDIA licensing, or provisions Hetzner infrastructure.
 
 ## NVIDIA profile source
 
@@ -12,7 +12,7 @@ The catalog is restricted to the NVIDIA RTX PRO 6000 Blackwell Server Edition pr
 - Time-sliced B profiles: `DC-3B`, `DC-2B`; MIG B profiles: `DC-1-3B MIG`, `DC-1-2B MIG`.
 - Q requires vWS. B requires vPC or vWS. The code does not infer a compatible host driver/hypervisor from a GPU model; the host tuple still needs separate NVIDIA release-matrix verification.
 
-Each inventory row represents one schedulable GPU resource; in MIG mode it represents one MIG instance, not the entire physical GPU. MIG profiles require the exact matching MIG instance profile (for example `DC-4-96Q MIG` → `4g.96gb+gfx`). Time-sliced profiles cannot carry a MIG instance profile. A passthrough request is a separate mode and does not consume a vGPU license seat.
+Each inventory row includes the ATLAS `node_id` and represents one schedulable GPU resource; in MIG mode it represents one MIG instance, not the entire physical GPU. MIG profiles require the exact matching MIG instance profile (for example `DC-4-96Q MIG` → `4g.96gb+gfx`). Time-sliced profiles cannot carry a MIG instance profile. A passthrough request is a separate mode and does not consume a vGPU license seat.
 
 ## License boundary
 
@@ -20,7 +20,7 @@ The uploaded NVIDIA entitlement certificate states RTX vWS Eval, quantity 128, 1
 
 ## NUMA and placement
 
-GPU placement honors an explicit NUMA node requirement. This reflects NVIDIA's allocation guidance: keep VM CPU/memory locality aligned with the GPU's NUMA node and prefer the least-loaded eligible GPU. Current implementation validates operator/agent-supplied compatibility and topology observations; a SHA-256 pin is an integrity reference, not hardware attestation. It cannot independently prove PCIe topology, driver compatibility or hypervisor support.
+GPU placement first binds to the ATLAS-selected `node_id`, then honors an explicit NUMA node requirement. This reflects NVIDIA's allocation guidance: keep VM CPU/memory locality aligned with the GPU's NUMA node and prefer the least-loaded eligible GPU. Current implementation validates operator/agent-supplied compatibility and topology observations; a SHA-256 pin is an integrity reference, not hardware attestation. It cannot independently prove PCIe topology, driver compatibility or hypervisor support.
 
 ## Hetzner and Coolify boundary
 
@@ -28,7 +28,7 @@ The uploaded Hetzner documentation describes data-center locations and networkin
 
 ## Contract
 
-Input schemas are strict and reject unknown keys, duplicate IDs, stale/future inventory, unverified host compatibility, unsupported GPU models, invalid driver version strings, mismatched mode/profile pairs, mismatched MIG instance profiles, invalid license ranges and malformed resource counts. Candidate order is deterministic. The inventory digest binds the proposal to the exact observed input. The output is advisory admission only, not a reservation or attestation.
+Input schemas are strict and reject unknown keys, duplicate IDs, stale/future inventory, unverified host compatibility, unsupported GPU models, invalid driver version strings, mismatched mode/profile pairs, mismatched MIG instance profiles, invalid license ranges and malformed resource counts. Candidate order is deterministic. The inventory digest binds the proposal to the exact observed input. The output is advisory admission only, not a reservation or attestation. `plan_with_gpu()` is not yet a runtime executor and does not reserve the GPU between planning and dispatch; the dispatch layer must revalidate before claim/start.
 
 ## Verification
 

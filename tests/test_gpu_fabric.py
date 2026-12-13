@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from atlas.gpu_fabric import (
-    BLACKWELL_SERVER, GPUAdmissionError, PROFILES, admit, canonical_digest,
+    BLACKWELL_SERVER, GPUAdmissionError, PROFILES, admit, canonical_digest, plan_with_gpu,
     validate_inventory,
 )
 
@@ -29,7 +29,7 @@ def inventory(*, license_state="ACTIVE", edition="vWS", seats_total=128,
             "valid_until": NOW + 100_000, "seats_total": seats_total, "seats_used": seats_used,
         },
         "gpus": [{
-            "id": "gpu0", "model": BLACKWELL_SERVER, "mode": mode,
+            "id": "gpu0", "node_id": "gpu-node", "model": BLACKWELL_SERVER, "mode": mode,
             "profile": profile, "vram_gb": 96, "free_vram_gb": free,
             "active_vgpus": active, "numa_node": numa, "driver_version": "580.126.09",
             "hypervisor": "kvm", "health": health, "mig_profile": mig_profile,
@@ -40,7 +40,7 @@ def inventory(*, license_state="ACTIVE", edition="vWS", seats_total=128,
 def request(*, mode="vgpu_mig", profile="DC-4-96Q MIG", min_vram=80,
             license_edition="vWS", numa=0, passthrough=False):
     return {
-        "schema": "omega.gpu.request.v1", "id": "job-1", "mode": mode,
+        "schema": "omega.gpu.request.v1", "id": "job-1", "node_id": "gpu-node", "mode": mode,
         "profile": profile, "min_vram_gb": min_vram,
         "license_edition": license_edition, "numa_node": numa,
         "allow_passthrough": passthrough,
@@ -217,6 +217,60 @@ class GPUFabricTests(unittest.TestCase):
                                  "--now", str(NOW)], capture_output=True, text=True, timeout=5)
         self.assertEqual(cp.returncode, 1)
         self.assertIn("Duplicate JSON field", cp.stderr)
+
+    def test_atlas_plan_binds_gpu_to_the_selected_compute_node(self):
+        nodes = [
+            {"id": "gpu-node", "trust": "trusted", "ram_available_mb": 32000,
+             "ram_headroom_mb": 1000, "disk_free_bytes": 100000, "thermal_c": 30,
+             "capabilities": ["sd-cli"], "models": ["ltx"], "priority": 1},
+            {"id": "cpu-node", "trust": "trusted", "ram_available_mb": 32000,
+             "ram_headroom_mb": 1000, "disk_free_bytes": 100000, "thermal_c": 30,
+             "capabilities": ["sd-cli"], "models": ["ltx"], "priority": 2},
+        ]
+        tasks = [{"id": "render", "engine": "sd-cli", "models": ["ltx"],
+                  "ram_mb": 8000, "requires_gpu": True}]
+        gpu_requests = {"render": request()}
+        result = plan_with_gpu(tasks, nodes, CATALOG, inventory(), gpu_requests, NOW)
+        stage = result["stages"][0]
+        self.assertEqual(stage["status"], "READY")
+        self.assertEqual(stage["node"], "gpu-node")
+        self.assertEqual(stage["gpu"]["node_id"], stage["node"])
+
+    def test_atlas_plan_blocks_when_selected_node_has_no_gpu(self):
+        nodes = [
+            {"id": "cpu-node", "trust": "trusted", "ram_available_mb": 32000,
+             "ram_headroom_mb": 1000, "disk_free_bytes": 100000, "thermal_c": 30,
+             "capabilities": ["sd-cli"], "models": ["ltx"], "priority": 0},
+            {"id": "gpu-node", "trust": "trusted", "ram_available_mb": 32000,
+             "ram_headroom_mb": 1000, "disk_free_bytes": 100000, "thermal_c": 30,
+             "capabilities": ["sd-cli"], "models": ["ltx"], "priority": 1},
+        ]
+        tasks = [{"id": "render", "engine": "sd-cli", "models": ["ltx"],
+                  "ram_mb": 8000, "requires_gpu": True}]
+        result = plan_with_gpu(tasks, nodes, CATALOG, inventory(),
+                               {"render": request()}, NOW)
+        self.assertEqual(result["stages"][0]["status"], "BLOCKED_GPU")
+        self.assertIn("GPU_NO_ELIGIBLE_GPU", result["stages"][0]["reasons"])
+
+    def test_atlas_plan_requires_gpu_request_for_gpu_required_task(self):
+        nodes = [{"id": "gpu-node", "trust": "trusted", "ram_available_mb": 32000,
+                  "ram_headroom_mb": 1000, "disk_free_bytes": 100000, "thermal_c": 30,
+                  "capabilities": ["sd-cli"], "models": ["ltx"], "priority": 0}]
+        tasks = [{"id": "render", "engine": "sd-cli", "models": ["ltx"],
+                  "ram_mb": 8000, "requires_gpu": True}]
+        result = plan_with_gpu(tasks, nodes, CATALOG, inventory(), {}, NOW)
+        self.assertEqual(result["stages"][0]["status"], "BLOCKED_GPU")
+        self.assertEqual(result["stages"][0]["reasons"], ["GPU_REQUEST_MISSING"])
+
+    def test_atlas_plan_keeps_non_gpu_task_unchanged(self):
+        nodes = [{"id": "gpu-node", "trust": "trusted", "ram_available_mb": 32000,
+                  "ram_headroom_mb": 1000, "disk_free_bytes": 100000, "thermal_c": 30,
+                  "capabilities": ["sd-cli"], "models": ["ltx"], "priority": 0}]
+        tasks = [{"id": "render", "engine": "sd-cli", "models": ["ltx"],
+                  "ram_mb": 8000}]
+        result = plan_with_gpu(tasks, nodes, CATALOG, inventory(), {}, NOW)
+        self.assertEqual(result["stages"][0]["status"], "READY")
+        self.assertNotIn("gpu", result["stages"][0])
 
     def test_digest_is_stable(self):
         doc = inventory()
