@@ -272,12 +272,12 @@ def plan_with_gpu(tasks: list[dict], nodes: list[dict], catalog: dict,
 
     _require(type(gpu_requests) is dict and len(gpu_requests) <= 256,
              "GPU request map must be an object with at most 256 entries")
-    task_ids = {task.get("id") for task in tasks if isinstance(task, dict)}
+    result = cpu_plan(tasks, nodes, catalog)
+    task_ids = {task["id"] for task in tasks}
     _require(set(gpu_requests) <= task_ids, "GPU request references an unknown task")
     for task in tasks:
         _require(type(task.get("requires_gpu", False)) is bool,
                  "requires_gpu must be boolean")
-    result = cpu_plan(tasks, nodes, catalog)
     by_task = {task["id"]: task for task in tasks}
     for stage in result["stages"]:
         task = by_task[stage["id"]]
