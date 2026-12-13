@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import stat
 from typing import Any
 
 SCHEMA = "omega.gpu.inventory.v1"
@@ -124,7 +126,8 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
              _integer(license_doc["valid_until"], 0) and
              _integer(license_doc["seats_total"], 0, 1000000) and
              _integer(license_doc["seats_used"], 0, 1000000) and
-             license_doc["seats_used"] <= license_doc["seats_total"],
+             license_doc["seats_used"] <= license_doc["seats_total"] and
+             license_doc["valid_until"] > license_doc["valid_from"],
              "Invalid license limits")
     compatibility = inventory["host_compatibility"]
     _require(type(compatibility) is dict and set(compatibility) == {
@@ -320,11 +323,21 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         def read(path: Path) -> dict:
-            if path.is_symlink() or not path.is_file():
-                raise GPUAdmissionError("Unsafe JSON input path")
-            raw = path.read_bytes()
-            if len(raw) > 1024 * 1024:
-                raise GPUAdmissionError("JSON input exceeds 1 MiB")
+            fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) |
+                         getattr(os, "O_NONBLOCK", 0))
+            try:
+                if not stat.S_ISREG(os.fstat(fd).st_mode):
+                    raise GPUAdmissionError("JSON input must be a regular file")
+                raw = bytearray()
+                while len(raw) <= 1024 * 1024:
+                    chunk = os.read(fd, min(65536, 1024 * 1024 + 1 - len(raw)))
+                    if not chunk:
+                        break
+                    raw.extend(chunk)
+                if len(raw) > 1024 * 1024:
+                    raise GPUAdmissionError("JSON input exceeds 1 MiB")
+            finally:
+                os.close(fd)
             def unique(pairs):
                 result = {}
                 for key, value in pairs:

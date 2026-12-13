@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -124,6 +125,12 @@ class GPUFabricTests(unittest.TestCase):
         result = admit(doc, request(), NOW)
         self.assertEqual(result["reason"], "LICENSE_OUTSIDE_VALIDITY")
 
+    def test_invalid_license_time_range_is_rejected(self):
+        doc = inventory()
+        doc["license"]["valid_until"] = doc["license"]["valid_from"]
+        with self.assertRaises(GPUAdmissionError):
+            validate_inventory(doc, NOW)
+
     def test_license_seat_exhaustion_blocks(self):
         result = admit(inventory(seats_used=128), request(), NOW)
         self.assertEqual(result["reason"], "LICENSE_SEATS_EXHAUSTED")
@@ -202,6 +209,19 @@ class GPUFabricTests(unittest.TestCase):
         doc["gpus"][0]["fabricated"] = True
         with self.assertRaises(GPUAdmissionError):
             validate_inventory(doc, NOW)
+
+    def test_cli_rejects_symlinked_inventory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            real = Path(temp) / "real.json"
+            link = Path(temp) / "inventory.json"
+            ask = Path(temp) / "request.json"
+            real.write_text(json.dumps(inventory()))
+            ask.write_text(json.dumps(request()))
+            os.symlink(real, link)
+            cp = subprocess.run([sys.executable, "atlas/gpu_fabric.py",
+                                 "--inventory", str(link), "--request", str(ask),
+                                 "--now", str(NOW)], capture_output=True, text=True, timeout=5)
+        self.assertEqual(cp.returncode, 1)
 
     def test_duplicate_json_keys_rejected_by_cli(self):
         doc = json.dumps(inventory()).replace('"schema": "omega.gpu.inventory.v1"',
