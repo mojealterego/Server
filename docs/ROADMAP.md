@@ -547,3 +547,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 - GPU placement is advisory only. No driver installation, MIG reconfiguration, Docker GPU runtime, license-server call, VPS provisioning or production deployment is claimed.
 - Hetzner/Coolify docs do not prove GPU capability on a generic Cloud VM. GPU availability must be established from actual host inventory.
 - Acceptance: synthetic policy tests only; physical GPU, host driver/hypervisor compatibility and license activation remain NOT_RUN until a real eligible host is connected.
+
+
+- **Verification boundary addendum:** GPU admission tests were added to the repository's existing `unittest discover -s tests -p test_*.py` gate. They have **NOT_RUN in this session**: the execution container cannot resolve github.com, so a clean checkout and local execution were unavailable. No passing test count is claimed. Re-run the focused suite and `python tools/verify.py` from a clean main checkout before accepting this point.
+- GPU READY additionally requires explicit `host_compatibility.status=VERIFIED` plus a SHA-256 reference to the checked NVIDIA host driver/hypervisor matrix. This is still an operator-supplied assertion, not remote attestation.

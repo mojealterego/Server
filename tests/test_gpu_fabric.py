@@ -20,6 +20,10 @@ def inventory(*, license_state="ACTIVE", edition="vWS", seats_total=128,
     return {
         "schema": "omega.gpu.inventory.v1",
         "observed_at": observed_at,
+        "host_compatibility": {
+            "status": "VERIFIED", "matrix_sha256": "a" * 64,
+            "hypervisor_release": "KVM 9.0", "vgpu_manager_release": "21.1",
+        },
         "license": {
             "edition": edition, "state": license_state, "valid_from": NOW - 100,
             "valid_until": NOW + 100_000, "seats_total": seats_total, "seats_used": seats_used,
@@ -78,6 +82,24 @@ class GPUFabricTests(unittest.TestCase):
         result = admit(doc, request(mode="vgpu_timesliced", profile="DC-96Q",
                                     min_vram=90), NOW)
         self.assertEqual(result["status"], "READY")
+
+    def test_unverified_host_driver_hypervisor_matrix_blocks_admission(self):
+        doc = inventory()
+        doc["host_compatibility"]["status"] = "UNVERIFIED"
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["reason"], "HOST_COMPATIBILITY_UNVERIFIED")
+
+    def test_incompatible_host_driver_hypervisor_matrix_blocks_admission(self):
+        doc = inventory()
+        doc["host_compatibility"]["status"] = "INCOMPATIBLE"
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["reason"], "HOST_COMPATIBILITY_INCOMPATIBLE")
+
+    def test_malformed_host_compatibility_digest_is_rejected(self):
+        doc = inventory()
+        doc["host_compatibility"]["matrix_sha256"] = "not-a-digest"
+        with self.assertRaises(GPUAdmissionError):
+            validate_inventory(doc, NOW)
 
     def test_entitlement_without_activation_is_blocked(self):
         result = admit(inventory(license_state="ENTITLED"),

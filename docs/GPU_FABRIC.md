@@ -20,7 +20,7 @@ The uploaded NVIDIA entitlement certificate states RTX vWS Eval, quantity 128, 1
 
 ## NUMA and placement
 
-GPU placement honors an explicit NUMA node requirement. This reflects NVIDIA's allocation guidance: keep VM CPU/memory locality aligned with the GPU's NUMA node and prefer the least-loaded eligible GPU. Current implementation validates an operator/agent supplied observation; it is not hardware attestation and cannot independently prove PCIe topology.
+GPU placement honors an explicit NUMA node requirement. This reflects NVIDIA's allocation guidance: keep VM CPU/memory locality aligned with the GPU's NUMA node and prefer the least-loaded eligible GPU. Current implementation validates operator/agent-supplied compatibility and topology observations; a SHA-256 pin is an integrity reference, not hardware attestation. It cannot independently prove PCIe topology, driver compatibility or hypervisor support.
 
 ## Hetzner and Coolify boundary
 
@@ -28,7 +28,7 @@ The uploaded Hetzner documentation describes data-center locations and networkin
 
 ## Contract
 
-Input schemas are strict and reject unknown keys, duplicate IDs, stale/future inventory, unsupported GPU models, invalid driver version strings, mismatched mode/profile pairs, mismatched MIG instance profiles, invalid license ranges and malformed resource counts. Candidate order is deterministic. The inventory digest binds the proposal to the exact observed input. The output is advisory admission only, not a reservation or attestation.
+Input schemas are strict and reject unknown keys, duplicate IDs, stale/future inventory, unverified host compatibility, unsupported GPU models, invalid driver version strings, mismatched mode/profile pairs, mismatched MIG instance profiles, invalid license ranges and malformed resource counts. Candidate order is deterministic. The inventory digest binds the proposal to the exact observed input. The output is advisory admission only, not a reservation or attestation.
 
 ## Verification
 

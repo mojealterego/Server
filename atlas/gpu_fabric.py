@@ -109,7 +109,7 @@ def canonical_digest(value: dict) -> str:
 def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECONDS) -> dict:
     _require(_integer(now, 1) and _integer(max_age, 1, 86400), "Invalid time bounds")
     _require(type(inventory) is dict and set(inventory) == {
-        "schema", "observed_at", "license", "gpus"
+        "schema", "observed_at", "license", "host_compatibility", "gpus"
     } and inventory["schema"] == SCHEMA, "Invalid GPU inventory schema")
     _require(_integer(inventory["observed_at"], 1) and
              0 <= now - inventory["observed_at"] <= max_age, "GPU inventory stale or from the future")
@@ -126,6 +126,18 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
              _integer(license_doc["seats_used"], 0, 1000000) and
              license_doc["seats_used"] <= license_doc["seats_total"],
              "Invalid license limits")
+    compatibility = inventory["host_compatibility"]
+    _require(type(compatibility) is dict and set(compatibility) == {
+        "status", "matrix_sha256", "hypervisor_release", "vgpu_manager_release"
+    }, "Invalid host compatibility evidence")
+    _require(compatibility["status"] in ("VERIFIED", "UNVERIFIED", "INCOMPATIBLE") and
+             isinstance(compatibility["matrix_sha256"], str) and
+             SHA256.fullmatch(compatibility["matrix_sha256"]) is not None and
+             isinstance(compatibility["hypervisor_release"], str) and
+             1 <= len(compatibility["hypervisor_release"]) <= 128 and
+             isinstance(compatibility["vgpu_manager_release"], str) and
+             1 <= len(compatibility["vgpu_manager_release"]) <= 128,
+             "Invalid host compatibility evidence")
     gpus = inventory["gpus"]
     _require(type(gpus) is list and 1 <= len(gpus) <= 128, "Expected 1..128 GPU records")
     ids = set()
@@ -209,6 +221,11 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
         if lic["seats_used"] >= lic["seats_total"]:
             return {"status": "BLOCKED", "reason": "LICENSE_SEATS_EXHAUSTED",
                     "request_id": request["id"], "candidates": []}
+    compatibility = inventory["host_compatibility"]
+    if compatibility["status"] != "VERIFIED":
+        reason = "HOST_COMPATIBILITY_INCOMPATIBLE" if compatibility["status"] == "INCOMPATIBLE" else "HOST_COMPATIBILITY_UNVERIFIED"
+        return {"status": "BLOCKED", "reason": reason,
+                "request_id": request["id"], "candidates": []}
     candidates = []
     for gpu in inventory["gpus"]:
         if gpu["health"] != "healthy" or gpu["mode"] != request["mode"]:
