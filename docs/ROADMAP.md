@@ -557,5 +557,4 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 - Added synthetic tests for same-node binding, missing GPU, absent request and non-GPU task compatibility. **NOT_RUN** in this session due unavailable GitHub DNS in the execution container; no test result is asserted.
 
 
-- **ATLAS connection:** `plan_with_gpu()` wraps the existing deterministic `atlas.planner.plan()` and binds GPU admission to the exact selected ATLAS node ID. GPU-required jobs without a request or with no same-node eligible GPU become `BLOCKED_GPU`; no cross-host GPU substitution is permitted. This remains a placement proposal, not a resource reservation.
-- Added synthetic tests for same-node binding, missing GPU, absent request and non-GPU task compatibility. **NOT_RUN** in this session due unavailable GitHub DNS in the execution container; no test result is asserted.
+
