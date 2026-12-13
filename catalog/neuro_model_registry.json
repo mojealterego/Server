@@ -1,0 +1,64 @@
+{
+  "schema": "omega.neuro.model_registry.v1",
+  "source_repository": "facebookresearch/universal-brain",
+  "code_license": "MIT",
+  "weights_license": "CC-BY-NC-4.0",
+  "commercial_weights_use": false,
+  "automatic_download": false,
+  "modalities": {
+    "eeg": {
+      "sample_rate_hz": 200,
+      "window_duration_s": 8
+    },
+    "meg": {
+      "sample_rate_hz": 200,
+      "window_duration_s": 8
+    },
+    "ieeg": {
+      "sample_rate_hz": 500,
+      "window_duration_s": 8
+    },
+    "fmri": {
+      "sample_rate_hz": 1,
+      "window_duration_s": 16
+    },
+    "fnirs": {
+      "sample_rate_hz": 5,
+      "window_duration_s": 16
+    }
+  },
+  "models": {
+    "xtiny": {
+      "model_id": "facebook/universal-brain-xtiny",
+      "encoder_parameters": 1600000,
+      "released": true
+    },
+    "tiny": {
+      "model_id": "facebook/universal-brain-tiny",
+      "encoder_parameters": 5300000,
+      "released": true
+    },
+    "small": {
+      "model_id": "facebook/universal-brain-small",
+      "encoder_parameters": 21000000,
+      "released": true
+    },
+    "base": {
+      "model_id": "facebook/universal-brain-base",
+      "encoder_parameters": 85000000,
+      "released": true
+    },
+    "large": {
+      "model_id": "facebook/universal-brain-large",
+      "encoder_parameters": 308000000,
+      "released": false,
+      "reason": "Not included in released checkpoints in the supplied repository snapshot"
+    }
+  },
+  "checkpoint_files": [
+    "config.json",
+    "model.safetensors"
+  ],
+  "local_only": true,
+  "runtime_status": "PRECHECK_ONLY_NOT_EXECUTOR"
+}

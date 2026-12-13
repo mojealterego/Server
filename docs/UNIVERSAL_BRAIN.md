@@ -1,0 +1,58 @@
+# Universal Brain Model integration boundary
+
+## What the supplied project actually is
+
+The official Meta FAIR repository in the uploaded archive is a research foundation model for **recorded human brain signals** across EEG, MEG, intracranial EEG (iEEG), fMRI and fNIRS. It uses modality-specific tokenizers/input projections and a shared transformer encoder. It is not a conversational language model, a general reasoning engine, or a software replacement for a human brain.
+
+The supplied paper reports pretraining on 113.1k hours from 526 public studies and 38.1k subjects, and a NeuralBench expansion with 74 distinct tasks across 132 task-device pairs and 99 public datasets. The public model release lists four downloadable checkpoint sizes: xtiny (1.6M encoder parameters), tiny (5.3M), small (21M) and base (85M). The 308M large variant is described in the paper/repository but is not part of the released checkpoint set in the supplied code snapshot.
+
+## Server module
+
+`atlas/neuro_model.py` is an **offline admission and checkpoint-integrity preflight only**. It:
+- admits only the five documented modalities and their declared sample rates/window lengths;
+- admits the released xtiny/tiny/small/base checkpoint families, not the unreleased large checkpoint;
+- requires a locally present `config.json` and `model.safetensors` bundle, pinned to a 40-character model revision and a SHA-256 manifest;
+- verifies regular files, single hard-link count, no symlink path components, bounded sizes and no group/world-writable checkpoint files;
+- requires local-only processing, no automatic network fetch, no remote dispatch, no raw neural data export, no diagnostic output and a research/benchmark purpose;
+- blocks commercial use of the supplied CC BY-NC 4.0 weights.
+
+The model code is MIT-licensed; the published weights are CC BY-NC 4.0. That distinction is deliberate. The preflight does not silently treat an MIT code license as a commercial weight license. The checkpoint hash is an operator integrity pin, not a Meta signature or proof of provenance.
+
+## Modality input contract
+
+The values below come from the supplied official README's expected-input table and preprocessing description.
+
+| Modality | Sampling | Window | Documented preprocessing |
+|---|---:|---:|---|
+| EEG | 200 Hz | 8 s | 0.1-75 Hz band-pass; 50/60 Hz notch; robust scaling clipped at ±20 |
+| MEG | 200 Hz | 8 s | Same signal filter/scaling family as EEG |
+| iEEG | 500 Hz | 8 s | 0.1-200 Hz band-pass; 50/60 Hz notch; robust scaling clipped at ±20 |
+| fMRI | 1 Hz | 16 s | Detrended fsLR 91k grayordinates; z-scored per run |
+| fNIRS | 5 Hz | 16 s | 0.01-0.5 Hz band-pass; robust scaling clipped at ±5; paired HbO/HbR channels |
+
+The preflight validates declared metadata; it does not inspect or transform recordings. It does not estimate VRAM/RAM: those floors are operator-declared so this repository does not invent memory guarantees.
+
+## Safety and execution boundary
+
+No Universal Brain checkpoint weights are included in the uploaded source archive. The code package has broad Python 3.12+ neuroscience dependencies; this repository does not vendor them or install them automatically. The official loader may download Hugging Face weights on first use; Server deliberately does not call it from the preflight.
+
+The current Server dispatch contract does not include a Universal Brain executor. Therefore `PRECHECK_PASS_NOT_EXECUTED` means only that the request and local files passed the preflight. It is not a successful load, embedding, benchmark run, GPU inference, or clinical result. A separately implemented and tested local executor is still required.
+
+The paper reports clinical and physiological benchmark tasks, but it does not turn the model into a validated clinical device. The paper describes subject-level clinical/trait performance as more modest than cognitive-task performance. Server consequently refuses diagnostic-output requests. Do not use this adapter for diagnosis, treatment decisions, seizure alarms or other clinical decisions.
+
+## Source separation
+
+The uploaded `universal-brain-main.zip` contains the official Meta FAIR code release and README. The separate `universal-brain-model-main.zip` contains third-party essays and a custom license, not the official Meta implementation or checkpoint code. Its resonance/consciousness terminology and proposed proprietary mechanisms are not treated as Meta model facts and are not imported into Server.
+
+The uploaded *Algorithms and Numerical Methods | Research* PDF is a research-topic/index page listing diverse NVIDIA publications. It does not identify a single algorithm or provide an implementation contract for Server, so no unrelated algorithm was copied into this integration.
+
+## Verification
+
+Run the focused offline policy tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_neuro_model.py' -v
+python -m unittest discover -s tests -p 'test_gpu_fabric.py' -v
+```
+
+These tests verify admission, malformed inputs, symlink rejection, manifest integrity and license/privacy gates using synthetic files. They are not model inference or hardware measurements.

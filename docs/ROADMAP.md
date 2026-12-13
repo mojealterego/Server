@@ -571,3 +571,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 - **NVIDIA RTX 6000 Ada added to GPU Fabric:** added its official time-sliced Q (vWS), B (vPC/vWS) and A (vApps) profile family from the uploaded NVIDIA profile reference pp. 72-76. Ada profiles reject Blackwell MIG configurations. Mixed-profile capacity is conservatively capped at the lower NVIDIA maximum count.
 - **SUMS support capabilities:** exposed phase-by-phase flags for enhancements, major releases, new hypervisors/guest OS, maintenance fixes, security updates, technical support and KB self-help. MS/EOSL self-help is not confused with active technical support.
 - Added Ada and SUMS policy tests. **NOT_RUN** until local test execution from a clean checkout is available.
+
+
+- **Universal Brain preflight added:** local-only, pinned-checkpoint, non-commercial research admission for EEG, MEG, iEEG, fMRI and fNIRS. No automatic download, remote dispatch, raw-data export, clinical decision output or model inference is implemented by this preflight.

@@ -1,0 +1,58 @@
+{
+  "schema": "omega.nvidia.vgpu.support-phases.v1",
+  "source": "NVIDIA Virtual GPU Software Lifecycle, Comparison of Software Support Phases, SUMS Categories (uploaded 2026-12-13)",
+  "categories": {
+    "updates_and_enhancements": [
+      "feature_enhancements",
+      "major_releases",
+      "new_hypervisor_and_guest_os_releases"
+    ],
+    "maintenance": [
+      "maintenance_bug_fixes",
+      "security_updates"
+    ],
+    "technical_support": [
+      "technical_support",
+      "knowledge_base_self_help"
+    ]
+  },
+  "phases": {
+    "FS": {
+      "feature_enhancements": true,
+      "major_releases": true,
+      "new_hypervisors_guest_os": true,
+      "maintenance_fixes": true,
+      "security_updates": true,
+      "technical_support": true,
+      "knowledge_base_self_help": true
+    },
+    "EFS": {
+      "feature_enhancements": true,
+      "major_releases": true,
+      "new_hypervisors_guest_os": true,
+      "maintenance_fixes": true,
+      "security_updates": true,
+      "technical_support": true,
+      "knowledge_base_self_help": true
+    },
+    "MS": {
+      "feature_enhancements": false,
+      "major_releases": false,
+      "new_hypervisors_guest_os": false,
+      "maintenance_fixes": true,
+      "security_updates": true,
+      "technical_support": false,
+      "knowledge_base_self_help": true
+    },
+    "EOSL": {
+      "feature_enhancements": false,
+      "major_releases": false,
+      "new_hypervisors_guest_os": false,
+      "maintenance_fixes": false,
+      "security_updates": false,
+      "technical_support": false,
+      "knowledge_base_self_help": true
+    }
+  },
+  "note": "SUMS groups knowledge-base self-help with technical support as a category; phase-level comparison keeps them as distinct capabilities."
+}

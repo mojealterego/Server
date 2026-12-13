@@ -69,3 +69,8 @@ The catalog now includes:
 Ada profiles are time-sliced entries and cannot be paired with Blackwell MIG profile names. Capacity uses the lower of the homogeneous and mixed-profile maximum counts documented by NVIDIA, so the policy is conservative when profiles are mixed. Blackwell profile admission remains unchanged. This inventory policy does not prove that a particular Ada board, host driver or hypervisor is supported by a given vGPU branch; the exact tuple must still pass the existing lifecycle/support-matrix gate.
 
 The SUMS category reference groups support into updates and enhancements, maintenance, and technical support. The phase catalogue additionally keeps knowledge-base self-help distinct: it remains available in MS and EOSL even when technical support and updates do not. SUPPORT_CAPABILITIES exposes this distinction for policy consumers.
+
+
+## Universal Brain research preflight
+
+See [Universal Brain integration boundary](UNIVERSAL_BRAIN.md). The preflight is local-only and does not execute inference, download weights or dispatch neural recordings. The model weights are CC BY-NC 4.0; commercial use is blocked. Ada Q/B/A profiles are catalogued separately from Blackwell MIG.
