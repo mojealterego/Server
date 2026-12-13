@@ -162,7 +162,9 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
         _require(gpu["hypervisor"] in ("kvm", "bare_metal", "vmware", "xen", "unknown") and
                  gpu["health"] in ("healthy", "degraded", "failed", "unknown"),
                  "Invalid GPU health or hypervisor")
-        _require(gpu["hypervisor"] != "unknown" or compatibility["status"] != "VERIFIED",\n                 "Unknown hypervisor cannot be marked compatible")\n        if gpu["mode"] == "passthrough":
+        _require(gpu["hypervisor"] != "unknown" or compatibility["status"] != "VERIFIED",
+                 "Unknown hypervisor cannot be marked compatible")
+        if gpu["mode"] == "passthrough":
             _require(gpu["profile"] is None and gpu["mig_profile"] is None,
                      "Passthrough cannot carry a vGPU profile")
         else:
