@@ -28,7 +28,7 @@ The uploaded Hetzner documentation describes data-center locations and networkin
 
 ## Contract
 
-Input schemas are strict and reject unknown keys, duplicate IDs, stale/future inventory, unverified host compatibility, unsupported GPU models, invalid driver version strings, mismatched mode/profile pairs, mismatched MIG instance profiles, invalid license ranges and malformed resource counts. Candidate order is deterministic. The inventory digest binds the proposal to the exact observed input. The output is advisory admission only, not a reservation or attestation. `plan_with_gpu()` is not yet a runtime executor and does not reserve the GPU between planning and dispatch; the dispatch layer must revalidate before claim/start.
+Input schemas are strict and reject unknown keys, duplicate IDs, stale/future inventory, unverified host compatibility, unsupported GPU models, invalid driver version strings, mismatched mode/profile pairs, mismatched MIG instance profiles, invalid license ranges and malformed resource counts. Candidate order is deterministic. The inventory digest binds the proposal to the exact observed input. The output is advisory admission only, not a reservation or attestation. `plan_with_gpu()` is not yet a runtime executor and does not reserve the GPU between planning and dispatch; the dispatch layer must revalidate before claim/start. `plan_with_gpu()` is not yet a runtime executor and does not reserve the GPU between planning and dispatch; the dispatch layer must revalidate before claim/start.
 
 ## Verification
 

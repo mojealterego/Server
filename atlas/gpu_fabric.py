@@ -228,7 +228,8 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
                 "request_id": request["id"], "candidates": []}
     candidates = []
     for gpu in inventory["gpus"]:
-        if gpu["health"] != "healthy" or gpu["mode"] != request["mode"]:
+        if (gpu["health"] != "healthy" or gpu["mode"] != request["mode"] or
+                gpu["node_id"] != request["node_id"]):
             continue
         if request["numa_node"] is not None and gpu["numa_node"] != request["numa_node"]:
             continue
@@ -253,6 +254,52 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
     return {"status": "READY", "reason": "POLICY_ADMISSION_ONLY",
             "request_id": request["id"], "inventory_sha256": canonical_digest(inventory),
             "candidate": candidates[0], "candidates": candidates}
+
+
+
+def plan_with_gpu(tasks: list[dict], nodes: list[dict], catalog: dict,
+                  inventory: dict, gpu_requests: dict, now: int) -> dict:
+    """Bind GPU admission to ATLAS's selected node; still advisory, never a reservation."""
+    from .planner import plan as cpu_plan
+
+    _require(type(gpu_requests) is dict and len(gpu_requests) <= 256,
+             "GPU request map must be an object with at most 256 entries")
+    task_ids = {task.get("id") for task in tasks if isinstance(task, dict)}
+    _require(set(gpu_requests) <= task_ids, "GPU request references an unknown task")
+    for task in tasks:
+        _require(type(task.get("requires_gpu", False)) is bool,
+                 "requires_gpu must be boolean")
+    result = cpu_plan(tasks, nodes, catalog)
+    by_task = {task["id"]: task for task in tasks}
+    for stage in result["stages"]:
+        task = by_task[stage["id"]]
+        gpu_request = gpu_requests.get(stage["id"])
+        if stage["status"] != "READY":
+            continue
+        if task.get("requires_gpu", False) and gpu_request is None:
+            stage.update({"status": "BLOCKED_GPU", "node": None,
+                          "reasons": ["GPU_REQUEST_MISSING"]})
+            continue
+        if gpu_request is None:
+            continue
+        bound_request = dict(gpu_request)
+        bound_request["node_id"] = stage["node"]
+        try:
+            decision = admit(inventory, bound_request, now)
+        except (GPUAdmissionError, TypeError, KeyError, ValueError):
+            decision = {"status": "BLOCKED", "reason": "GPU_INVENTORY_INVALID",
+                        "request_id": gpu_request.get("id", "unknown"), "candidates": []}
+        stage["gpu_admission"] = decision
+        if decision["status"] != "READY":
+            stage.update({"status": "BLOCKED_GPU", "node": None,
+                          "reasons": ["GPU_" + decision["reason"]]})
+        else:
+            stage["gpu"] = decision["candidate"]
+            stage["gpu_inventory_sha256"] = decision["inventory_sha256"]
+    result["ready"] = sum(stage["status"] == "READY" for stage in result["stages"])
+    result["blocked"] = sum(stage["status"] != "READY" for stage in result["stages"])
+    result["gpu_admission_scope"] = "ADVISORY_ONLY_NOT_RESERVED"
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
