@@ -23,9 +23,9 @@ WEIGHTS_LICENSE = "CC-BY-NC-4.0"
 MAX_MANIFEST_BYTES = 64 * 1024
 MAX_CHECKPOINT_FILE_BYTES = 16 * 1024**3
 CHUNK_BYTES = 1024 * 1024
-ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\\Z", re.ASCII)
-SHA256 = re.compile(r"[a-f0-9]{64}\\Z", re.ASCII)
-REVISION = re.compile(r"[a-f0-9]{40}\\Z", re.ASCII)
+ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z", re.ASCII)
+SHA256 = re.compile(r"[a-f0-9]{64}\Z", re.ASCII)
+REVISION = re.compile(r"[a-f0-9]{40}\Z", re.ASCII)
 
 MODEL_SIZES = {
     "xtiny": {"encoder_parameters": 1_600_000, "model_id": "facebook/universal-brain-xtiny"},
