@@ -44,6 +44,22 @@ def request(*, mode="vgpu_mig", profile="DC-4-96Q MIG", min_vram=80,
 
 
 class GPUFabricTests(unittest.TestCase):
+    def test_blackwell_server_edition_q_profile_requires_vws(self):
+        self.assertIn("vWS", PROFILES["DC-96Q"]["license"])
+
+    def test_blackwell_server_edition_b_profile_accepts_vpc_or_vws(self):
+        self.assertEqual(PROFILES["DC-3B"]["license"], ("vPC", "vWS"))
+
+    def test_unhashable_profile_is_rejected_as_policy_error(self):
+        doc = inventory()
+        doc["gpus"][0]["profile"] = {"not": "a profile"}
+        with self.assertRaises(GPUAdmissionError):
+            validate_inventory(doc, NOW)
+
+    def test_unhashable_request_profile_is_rejected_as_policy_error(self):
+        with self.assertRaises(GPUAdmissionError):
+            admit(inventory(), request(profile=["DC-4-96Q MIG"]), NOW)
+
     def test_profile_catalog_separates_mig_and_timeslicing(self):
         self.assertEqual(PROFILES["DC-4-96Q MIG"]["mode"], "vgpu_mig")
         self.assertEqual(PROFILES["DC-96Q"]["mode"], "vgpu_timesliced")

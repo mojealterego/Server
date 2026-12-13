@@ -12,7 +12,7 @@ The catalog is restricted to the NVIDIA RTX PRO 6000 Blackwell Server Edition pr
 - Time-sliced B profiles: `DC-3B`, `DC-2B`; MIG B profiles: `DC-1-3B MIG`, `DC-1-2B MIG`.
 - Q requires vWS. B requires vPC or vWS. The code does not infer a compatible host driver/hypervisor from a GPU model; the host tuple still needs separate NVIDIA release-matrix verification.
 
-MIG profiles require the exact matching MIG instance profile (for example `DC-4-96Q MIG` → `4g.96gb+gfx`). Time-sliced profiles cannot carry a MIG instance profile. A passthrough request is a separate mode and does not consume a vGPU license seat.
+Each inventory row represents one schedulable GPU resource; in MIG mode it represents one MIG instance, not the entire physical GPU. MIG profiles require the exact matching MIG instance profile (for example `DC-4-96Q MIG` → `4g.96gb+gfx`). Time-sliced profiles cannot carry a MIG instance profile. A passthrough request is a separate mode and does not consume a vGPU license seat.
 
 ## License boundary
 
@@ -35,7 +35,7 @@ Input schemas are strict and reject unknown keys, duplicate IDs, stale/future in
 Run:
 
 ```bash
-python -m unittest tests.test_gpu_fabric -v
+python -m unittest discover -s tests -p test_gpu_fabric.py -v
 python tools/verify.py
 ```
 

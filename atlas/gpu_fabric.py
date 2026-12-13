@@ -13,8 +13,8 @@ from typing import Any
 SCHEMA = "omega.gpu.inventory.v1"
 REQUEST_SCHEMA = "omega.gpu.request.v1"
 MAX_AGE_SECONDS = 300
-ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\\Z")
-SHA256 = re.compile(r"[0-9a-f]{64}\\Z")
+ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
+SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 BLACKWELL_SERVER = "NVIDIA RTX PRO 6000 Blackwell Server Edition"
 
 # Source: NVIDIA Virtual GPU Types Reference, pp. 42-50 (uploaded 2026-12-13).
@@ -145,7 +145,7 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
                  _integer(gpu["active_vgpus"], 0, 1024) and
                  _integer(gpu["numa_node"], 0, 255), "Invalid GPU capacity or NUMA data")
         _require(isinstance(gpu["driver_version"], str) and
-                 re.fullmatch(r"[0-9]{2,3}\\.[0-9]{1,3}(?:\\.[0-9]{1,3})?", gpu["driver_version"]),
+                 re.fullmatch(r"[0-9]{2,3}\.[0-9]{1,3}(?:\.[0-9]{1,3})?", gpu["driver_version"]),
                  "Invalid NVIDIA driver version")
         _require(gpu["hypervisor"] in ("kvm", "bare_metal", "vmware", "xen", "unknown") and
                  gpu["health"] in ("healthy", "degraded", "failed", "unknown"),
@@ -154,6 +154,7 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
             _require(gpu["profile"] is None and gpu["mig_profile"] is None,
                      "Passthrough cannot carry a vGPU profile")
         else:
+            _require(gpu["profile"] is None or isinstance(gpu["profile"], str), "Invalid GPU profile value")
             profile = PROFILES.get(gpu["profile"])
             _require(profile is not None and profile["mode"] == gpu["mode"],
                      "GPU profile/mode mismatch or unsupported profile")
@@ -186,6 +187,7 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
                  "Passthrough is not permitted by request")
         _require(request["license_edition"] == "none", "vGPU license is not required for passthrough")
     else:
+        _require(isinstance(request["profile"], str), "Invalid requested profile")
         profile = PROFILES.get(request["profile"])
         _require(profile is not None and profile["mode"] == request["mode"],
                  "Unsupported profile for requested GPU mode")
