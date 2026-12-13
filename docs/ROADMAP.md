@@ -574,3 +574,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **Universal Brain preflight added:** local-only, pinned-checkpoint, non-commercial research admission for EEG, MEG, iEEG, fMRI and fNIRS. No automatic download, remote dispatch, raw-data export, clinical decision output or model inference is implemented by this preflight.
+
+
+- **Universal Brain model-card controls tightened:** admission now requires a target population/device/task validation record hash and explicitly refuses clinical monitoring, decisions about individuals, sensitive trait/mental-state/health inference and diagnostic outputs. The validation SHA is operator-provided evidence tracking, not external attestation.
+- Universal Brain research note records corpus and benchmark scope (113.1k hours, 526 studies, 38.1k subjects; 74 tasks, 132 task-device pairs, 99 datasets). Published 590 GPU-hours on 8 H100 GPUs is recorded as pretraining compute, not inference capacity.

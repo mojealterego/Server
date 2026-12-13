@@ -30,7 +30,7 @@ The values below come from the supplied official README's expected-input table a
 | fMRI | 1 Hz | 16 s | Detrended fsLR 91k grayordinates; z-scored per run |
 | fNIRS | 5 Hz | 16 s | 0.01-0.5 Hz band-pass; robust scaling clipped at ±5; paired HbO/HbR channels |
 
-The preflight validates declared metadata; it does not inspect or transform recordings. It does not estimate VRAM/RAM: those floors are operator-declared so this repository does not invent memory guarantees.
+The preflight validates declared metadata; it does not inspect or transform recordings. It does not estimate VRAM/RAM: those floors are operator-declared so this repository does not invent memory guarantees. It also requires a target-population/device/task validation declaration and a SHA-256 pin of the operator validation record; that pin is evidence tracking, not third-party validation or remote attestation.
 
 ## Safety and execution boundary
 
@@ -38,7 +38,7 @@ No Universal Brain checkpoint weights are included in the uploaded source archiv
 
 The current Server dispatch contract does not include a Universal Brain executor. Therefore `PRECHECK_PASS_NOT_EXECUTED` means only that the request and local files passed the preflight. It is not a successful load, embedding, benchmark run, GPU inference, or clinical result. A separately implemented and tested local executor is still required.
 
-The paper reports clinical and physiological benchmark tasks, but it does not turn the model into a validated clinical device. The paper describes subject-level clinical/trait performance as more modest than cognitive-task performance. Server consequently refuses diagnostic-output requests. Do not use this adapter for diagnosis, treatment decisions, seizure alarms or other clinical decisions.
+The paper reports 113.1k hours from 526 public studies and 38.1k subjects; NeuralBench covers 74 distinct tasks, 132 task-device pairs and 99 public datasets. This is a research benchmark corpus, not evidence that the model is validated for every target population or device. The model card explicitly excludes clinical diagnosis, clinical monitoring, decisions about individuals, inferring traits/mental states/health, and use without validation on the target population, device and task. Server therefore requires a pinned validation record and refuses clinical monitoring, individual decisions, sensitive inference and diagnostic-output requests. This does not turn a successful preflight into clinical validation.
 
 ## Source separation
 
@@ -56,3 +56,10 @@ python -m unittest discover -s tests -p 'test_gpu_fabric.py' -v
 ```
 
 These tests verify admission, malformed inputs, symlink rejection, manifest integrity and license/privacy gates using synthetic files. They are not model inference or hardware measurements.
+
+
+## Research evidence and compute boundary
+
+The paper's model card reports 113.1k hours, 526 studies and 38.1k subjects. NeuralBench comprises 74 distinct tasks, 132 task-device pairs and 99 public datasets. The paper also reports the evaluated model's large pretraining run at about 590 GPU-hours on 8 H100 GPUs. That figure describes pretraining compute, **not an inference minimum or a VRAM sizing recommendation**. The preflight deliberately leaves RAM/VRAM admission as explicit operator-declared bounds until the exact released checkpoint, input shapes, batch size and target hardware are benchmarked.
+
+The paper's encoder output is one embedding per brain token, adapted to downstream research tasks by a probe/fine-tuning strategy. This is not a conversational response model.

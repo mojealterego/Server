@@ -119,6 +119,12 @@ class GPUFabricTests(unittest.TestCase):
                       min_vram=48, license_edition="vWS")
         self.assertEqual(admit(doc, req, NOW)["reason"], "LICENSE_EDITION_MISMATCH")
 
+    def test_rtx_6000_ada_q_b_a_caps_match_conservative_mixed_limits(self):
+        self.assertEqual(PROFILES["RTX 6000 Ada-16Q"]["max_per_gpu"], 2)
+        self.assertEqual(PROFILES["RTX 6000 Ada-1Q"]["max_per_gpu"], 16)
+        self.assertEqual(PROFILES["RTX 6000 Ada-1B"]["max_per_gpu"], 16)
+        self.assertEqual(PROFILES["RTX 6000 Ada-1A"]["max_per_gpu"], 16)
+
     def test_rtx_6000_ada_profile_capacity_uses_conservative_mixed_limit(self):
         doc = self.ada_inventory("RTX 6000 Ada-16Q", 48, "vWS", active=2)
         req = request(mode="vgpu_timesliced", profile="RTX 6000 Ada-16Q",

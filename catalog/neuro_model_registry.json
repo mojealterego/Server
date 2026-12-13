@@ -60,5 +60,20 @@
     "model.safetensors"
   ],
   "local_only": true,
-  "runtime_status": "PRECHECK_ONLY_NOT_EXECUTOR"
+  "runtime_status": "PRECHECK_ONLY_NOT_EXECUTOR",
+  "allowed_purposes": [
+    "research",
+    "benchmark"
+  ],
+  "validation_required": true,
+  "validation_evidence": "operator-pinned target-population/device/task validation report (SHA-256); this is not remote attestation",
+  "out_of_scope": [
+    "clinical diagnosis",
+    "clinical monitoring",
+    "any decision about an individual",
+    "inferring personal traits",
+    "inferring mental states",
+    "inferring health status",
+    "use without validation on the target population, device and task"
+  ]
 }

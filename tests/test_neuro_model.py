@@ -66,6 +66,11 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             "remote_dispatch": False,
             "raw_data_export": False,
             "diagnostic_output": False,
+            "clinical_monitoring": False,
+            "individual_decision": False,
+            "sensitive_inference": False,
+            "target_validation_complete": True,
+            "target_validation_sha256": "c" * 64,
         }
         value.update(overrides)
         return value, manifest
@@ -142,6 +147,36 @@ class UniversalBrainPreflightTests(unittest.TestCase):
 
     def test_diagnostic_output_is_rejected(self):
         job, _ = self.job(diagnostic_output=True)
+        with self.assertRaises(NeuroAdmissionError):
+            validate_request(job)
+
+    def test_unvalidated_target_population_device_task_is_rejected(self):
+        job, _ = self.job(target_validation_complete=False)
+        with self.assertRaises(NeuroAdmissionError):
+            validate_request(job)
+
+    def test_missing_validation_evidence_digest_is_rejected(self):
+        job, _ = self.job(target_validation_sha256="")
+        with self.assertRaises(NeuroAdmissionError):
+            validate_request(job)
+
+    def test_malformed_validation_evidence_digest_is_rejected(self):
+        job, _ = self.job(target_validation_sha256="not-a-sha256")
+        with self.assertRaises(NeuroAdmissionError):
+            validate_request(job)
+
+    def test_individual_decision_is_rejected(self):
+        job, _ = self.job(individual_decision=True)
+        with self.assertRaises(NeuroAdmissionError):
+            validate_request(job)
+
+    def test_sensitive_trait_or_health_inference_is_rejected(self):
+        job, _ = self.job(sensitive_inference=True)
+        with self.assertRaises(NeuroAdmissionError):
+            validate_request(job)
+
+    def test_clinical_monitoring_is_rejected(self):
+        job, _ = self.job(clinical_monitoring=True)
         with self.assertRaises(NeuroAdmissionError):
             validate_request(job)
 

@@ -64,6 +64,8 @@ JOB_FIELDS = {
     "purpose", "privacy_scope", "accelerator", "ram_mb", "min_vram_gb",
     "num_windows", "license_accepted", "commercial_use", "network_access",
     "remote_dispatch", "raw_data_export", "diagnostic_output",
+    "clinical_monitoring", "individual_decision", "sensitive_inference",
+    "target_validation_complete", "target_validation_sha256",
 }
 MANIFEST_FIELDS = {
     "schema", "repository", "model_id", "model_size", "revision",
@@ -129,13 +131,24 @@ def validate_request(job: dict[str, Any]) -> dict[str, Any]:
     _require(type(job["num_windows"]) is int and 1 <= job["num_windows"] <= 256,
              "Window batch must contain 1..256 windows")
     for field in ("license_accepted", "commercial_use", "network_access",
-                  "remote_dispatch", "raw_data_export", "diagnostic_output"):
+                  "remote_dispatch", "raw_data_export", "diagnostic_output",
+                  "clinical_monitoring", "individual_decision", "sensitive_inference",
+                  "target_validation_complete"):
         _require(type(job[field]) is bool, "Invalid policy flag: " + field)
+    _require(job["target_validation_complete"],
+             "Target population/device/task validation is mandatory before admission")
+    _require(isinstance(job["target_validation_sha256"], str)
+             and SHA256.fullmatch(job["target_validation_sha256"]) is not None,
+             "A SHA-256 pin for the operator validation record is required")
     _require(job["license_accepted"], "Universal Brain weights license must be accepted")
     _require(not job["network_access"], "Automatic network access is disabled")
     _require(not job["remote_dispatch"], "Remote dispatch is disabled for neural recordings")
     _require(not job["raw_data_export"], "Raw neural recording export is disabled")
     _require(not job["diagnostic_output"], "Clinical/diagnostic output is outside this adapter scope")
+    _require(not job["clinical_monitoring"], "Clinical monitoring is outside this adapter scope")
+    _require(not job["individual_decision"], "Decisions about individuals are outside this model-card scope")
+    _require(not job["sensitive_inference"],
+             "Inferring personal traits, mental states or health is outside this model-card scope")
     return job
 
 
