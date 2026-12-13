@@ -131,7 +131,9 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
              "Invalid license limits")
     compatibility = inventory["host_compatibility"]
     _require(type(compatibility) is dict and set(compatibility) == {
-        "status", "matrix_sha256", "hypervisor_release", "vgpu_manager_release"
+        "status", "matrix_sha256", "hypervisor_release", "vgpu_manager_release",
+        "vgpu_branch", "support_phase", "support_phase_verified",
+        "hypervisor_support", "support_evidence_sha256"
     }, "Invalid host compatibility evidence")
     _require(compatibility["status"] in ("VERIFIED", "UNVERIFIED", "INCOMPATIBLE") and
              isinstance(compatibility["matrix_sha256"], str) and
@@ -141,6 +143,14 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
              isinstance(compatibility["vgpu_manager_release"], str) and
              1 <= len(compatibility["vgpu_manager_release"]) <= 128,
              "Invalid host compatibility evidence")
+    _require(isinstance(compatibility["vgpu_branch"], str) and
+             re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}(?:-[0-9]{1,3})?", compatibility["vgpu_branch"]) is not None and
+             compatibility["support_phase"] in ("FS", "EFS", "MS", "EOSL", "UNKNOWN") and
+             type(compatibility["support_phase_verified"]) is bool and
+             compatibility["hypervisor_support"] in ("SUPPORTED", "WITHDRAWN", "UNKNOWN") and
+             isinstance(compatibility["support_evidence_sha256"], str) and
+             SHA256.fullmatch(compatibility["support_evidence_sha256"]) is not None,
+             "Invalid NVIDIA vGPU lifecycle evidence")
     gpus = inventory["gpus"]
     _require(type(gpus) is list and 1 <= len(gpus) <= 128, "Expected 1..128 GPU records")
     ids = set()
@@ -189,13 +199,17 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
     validate_inventory(inventory, now, max_age=max_age)
     _require(type(request) is dict and set(request) == {
         "schema", "id", "node_id", "mode", "profile", "min_vram_gb", "license_edition",
-        "numa_node", "allow_passthrough"
+        "numa_node", "allow_passthrough", "requires_new_features",
+        "requires_new_hypervisor_support"
     } and request["schema"] == REQUEST_SCHEMA, "Invalid GPU request schema")
     _require(_identifier(request["id"]) and _identifier(request["node_id"]) and request["mode"] in (
         "passthrough", "vgpu_mig", "vgpu_timesliced") and
         _integer(request["min_vram_gb"], 1, 1024) and
         (request["numa_node"] is None or _integer(request["numa_node"], 0, 255)) and
-        type(request["allow_passthrough"]) is bool, "Invalid GPU request values")
+        type(request["allow_passthrough"]) is bool and
+        type(request["requires_new_features"]) is bool and
+        type(request["requires_new_hypervisor_support"]) is bool,
+        "Invalid GPU request values")
     _require(request["license_edition"] in ("vWS", "vPC", "vApps", "none"),
              "Invalid requested license edition")
     profile = None
@@ -231,6 +245,28 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
         reason = "HOST_COMPATIBILITY_INCOMPATIBLE" if compatibility["status"] == "INCOMPATIBLE" else "HOST_COMPATIBILITY_UNVERIFIED"
         return {"status": "BLOCKED", "reason": reason,
                 "request_id": request["id"], "candidates": []}
+    if request["mode"] != "passthrough":
+        if (compatibility["status"] != "VERIFIED" or
+                not compatibility["support_phase_verified"] or
+                compatibility["support_phase"] == "UNKNOWN" or
+                compatibility["hypervisor_support"] == "UNKNOWN"):
+            return {"status": "BLOCKED", "reason": "VGPU_LIFECYCLE_UNVERIFIED",
+                    "request_id": request["id"], "candidates": []}
+        if compatibility["support_phase"] == "EOSL":
+            return {"status": "BLOCKED", "reason": "VGPU_SUPPORT_EOSL",
+                    "request_id": request["id"], "candidates": []}
+        if compatibility["hypervisor_support"] == "WITHDRAWN":
+            return {"status": "BLOCKED", "reason": "HYPERVISOR_SUPPORT_WITHDRAWN",
+                    "request_id": request["id"], "candidates": []}
+        if compatibility["hypervisor_support"] != "SUPPORTED":
+            return {"status": "BLOCKED", "reason": "HYPERVISOR_SUPPORT_UNVERIFIED",
+                    "request_id": request["id"], "candidates": []}
+        if compatibility["support_phase"] == "MS" and request["requires_new_features"]:
+            return {"status": "BLOCKED", "reason": "VGPU_MAINTENANCE_NO_NEW_FEATURES",
+                    "request_id": request["id"], "candidates": []}
+        if compatibility["support_phase"] == "MS" and request["requires_new_hypervisor_support"]:
+            return {"status": "BLOCKED", "reason": "VGPU_MAINTENANCE_NO_NEW_HYPERVISORS",
+                    "request_id": request["id"], "candidates": []}
     candidates = []
     for gpu in inventory["gpus"]:
         if (gpu["health"] != "healthy" or gpu["mode"] != request["mode"] or

@@ -24,6 +24,9 @@ def inventory(*, license_state="ACTIVE", edition="vWS", seats_total=128,
         "host_compatibility": {
             "status": "VERIFIED", "matrix_sha256": "a" * 64,
             "hypervisor_release": "KVM 9.0", "vgpu_manager_release": "21.1",
+            "vgpu_branch": "21.1", "support_phase": "FS",
+            "support_phase_verified": True, "hypervisor_support": "SUPPORTED",
+            "support_evidence_sha256": "b" * 64,
         },
         "license": {
             "edition": edition, "state": license_state, "valid_from": NOW - 100,
@@ -44,7 +47,8 @@ def request(*, mode="vgpu_mig", profile="DC-4-96Q MIG", min_vram=80,
         "schema": "omega.gpu.request.v1", "id": "job-1", "node_id": "gpu-node", "mode": mode,
         "profile": profile, "min_vram_gb": min_vram,
         "license_edition": license_edition, "numa_node": numa,
-        "allow_passthrough": passthrough,
+        "allow_passthrough": passthrough, "requires_new_features": False,
+        "requires_new_hypervisor_support": False,
     }
 
 
@@ -99,6 +103,64 @@ class GPUFabricTests(unittest.TestCase):
     def test_malformed_host_compatibility_digest_is_rejected(self):
         doc = inventory()
         doc["host_compatibility"]["matrix_sha256"] = "not-a-digest"
+        with self.assertRaises(GPUAdmissionError):
+            validate_inventory(doc, NOW)
+
+    def test_unverified_vgpu_lifecycle_blocks_admission(self):
+        doc = inventory()
+        doc["host_compatibility"]["support_phase_verified"] = False
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["reason"], "VGPU_LIFECYCLE_UNVERIFIED")
+
+    def test_unknown_vgpu_lifecycle_blocks_admission(self):
+        doc = inventory()
+        doc["host_compatibility"]["support_phase"] = "UNKNOWN"
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["reason"], "VGPU_LIFECYCLE_UNVERIFIED")
+
+    def test_eosl_blocks_new_vgpu_admission(self):
+        doc = inventory()
+        doc["host_compatibility"]["support_phase"] = "EOSL"
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["reason"], "VGPU_SUPPORT_EOSL")
+
+    def test_withdrawn_hypervisor_release_blocks_admission(self):
+        doc = inventory()
+        doc["host_compatibility"]["hypervisor_support"] = "WITHDRAWN"
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["reason"], "HYPERVISOR_SUPPORT_WITHDRAWN")
+
+    def test_unknown_hypervisor_release_blocks_admission(self):
+        doc = inventory()
+        doc["host_compatibility"]["hypervisor_support"] = "UNKNOWN"
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["reason"], "VGPU_LIFECYCLE_UNVERIFIED")
+
+    def test_maintenance_phase_allows_existing_supported_workload(self):
+        doc = inventory()
+        doc["host_compatibility"]["support_phase"] = "MS"
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["status"], "READY")
+
+    def test_maintenance_phase_blocks_new_features(self):
+        doc = inventory()
+        doc["host_compatibility"]["support_phase"] = "MS"
+        req = request()
+        req["requires_new_features"] = True
+        result = admit(doc, req, NOW)
+        self.assertEqual(result["reason"], "VGPU_MAINTENANCE_NO_NEW_FEATURES")
+
+    def test_maintenance_phase_blocks_new_hypervisor_support(self):
+        doc = inventory()
+        doc["host_compatibility"]["support_phase"] = "MS"
+        req = request()
+        req["requires_new_hypervisor_support"] = True
+        result = admit(doc, req, NOW)
+        self.assertEqual(result["reason"], "VGPU_MAINTENANCE_NO_NEW_HYPERVISORS")
+
+    def test_unknown_support_phase_enum_rejected(self):
+        doc = inventory()
+        doc["host_compatibility"]["support_phase"] = "SUNSET"
         with self.assertRaises(GPUAdmissionError):
             validate_inventory(doc, NOW)
 
