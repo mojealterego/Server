@@ -18,6 +18,15 @@ MAX_AGE_SECONDS = 300
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 BLACKWELL_SERVER = "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+# Explicit withdrawals recorded in the supplied NVIDIA vGPU 21.0 release notes.
+# This is a deny-list only, not a complete supported-hypervisor matrix.
+WITHDRAWN_HYPERVISORS_BY_BRANCH = {
+    "21.0": frozenset({
+        "Microsoft Azure Local 12.2504",
+        "Red Hat OpenShift Virtualization 4.16",
+        "Red Hat OpenShift Virtualization 4.15",
+    }),
+}
 
 # Source: NVIDIA Virtual GPU Types Reference, pp. 42-50 (uploaded 2026-12-13).
 # MIG and time-sliced profiles are deliberately separate entries.
@@ -246,6 +255,12 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
         return {"status": "BLOCKED", "reason": reason,
                 "request_id": request["id"], "candidates": []}
     if request["mode"] != "passthrough":
+        withdrawn = WITHDRAWN_HYPERVISORS_BY_BRANCH.get(
+            compatibility["vgpu_branch"], frozenset()
+        )
+        if compatibility["hypervisor_release"] in withdrawn:
+            return {"status": "BLOCKED", "reason": "HYPERVISOR_SUPPORT_WITHDRAWN",
+                    "request_id": request["id"], "candidates": []}
         if (compatibility["status"] != "VERIFIED" or
                 not compatibility["support_phase_verified"] or
                 compatibility["support_phase"] == "UNKNOWN" or

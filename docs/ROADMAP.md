@@ -563,3 +563,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 - **NVIDIA lifecycle gate added:** GPU vGPU admission now requires a verified support phase (FS/EFS/MS/EOSL), exact vGPU branch, hypervisor support state and SHA-256 support-matrix evidence. Unknown/unverified and EOSL fail closed; withdrawn hypervisor versions are rejected; MS allows already-supported workload continuity but blocks requests for new features or newly supported hypervisors.
 - **Release 21.0 facts recorded:** Azure Local 12.2609.1003.7/12.2510 and OpenShift Virtualization 4.19–4.22 were newly supported; Azure Local 12.2504 and OpenShift Virtualization 4.15–4.16 were withdrawn. This is not a full matrix; exact GPU/host-driver/hypervisor/guest tuple remains required.
 - Synthetic lifecycle tests added. **NOT_RUN** here; local checkout/test execution has not been performed.
+
+
+- The release 21.0 withdrawals are enforced as a branch-scoped deny-list in code (Azure Local 12.2504; OpenShift Virtualization 4.15/4.16). This prevents an incorrect external `SUPPORTED` assertion from overriding a documented withdrawal. The newly supported release list remains informational only and is not treated as a complete compatibility matrix.

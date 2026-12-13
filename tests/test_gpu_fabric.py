@@ -130,6 +130,22 @@ class GPUFabricTests(unittest.TestCase):
         result = admit(doc, request(), NOW)
         self.assertEqual(result["reason"], "HYPERVISOR_SUPPORT_WITHDRAWN")
 
+    def test_release_21_0_known_azure_local_withdrawal_overrides_false_positive(self):
+        doc = inventory()
+        compat = doc["host_compatibility"]
+        compat["vgpu_branch"] = "21.0"
+        compat["hypervisor_release"] = "Microsoft Azure Local 12.2504"
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["reason"], "HYPERVISOR_SUPPORT_WITHDRAWN")
+
+    def test_release_21_0_known_openshift_withdrawal_overrides_false_positive(self):
+        doc = inventory()
+        compat = doc["host_compatibility"]
+        compat["vgpu_branch"] = "21.0"
+        compat["hypervisor_release"] = "Red Hat OpenShift Virtualization 4.15"
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["reason"], "HYPERVISOR_SUPPORT_WITHDRAWN")
+
     def test_unknown_hypervisor_release_blocks_admission(self):
         doc = inventory()
         doc["host_compatibility"]["hypervisor_support"] = "UNKNOWN"
