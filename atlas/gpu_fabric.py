@@ -264,6 +264,12 @@ def plan_with_gpu(tasks: list[dict], nodes: list[dict], catalog: dict,
     """Bind GPU admission to ATLAS's selected node; still advisory, never a reservation."""
     from .planner import plan as cpu_plan
 
+    _require(isinstance(tasks, list) and len(tasks) <= 256, "Invalid task list")
+    _require(type(gpu_requests) is dict and len(gpu_requests) <= 256,
+             "GPU request map must be an object with at most 256 entries")
+    _require(all(type(value) is dict for value in gpu_requests.values()),
+             "GPU request values must be objects")
+
     _require(type(gpu_requests) is dict and len(gpu_requests) <= 256,
              "GPU request map must be an object with at most 256 entries")
     task_ids = {task.get("id") for task in tasks if isinstance(task, dict)}
