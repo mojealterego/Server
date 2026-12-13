@@ -566,3 +566,8 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - The release 21.0 withdrawals are enforced as a branch-scoped deny-list in code (Azure Local 12.2504; OpenShift Virtualization 4.15/4.16). This prevents an incorrect external `SUPPORTED` assertion from overriding a documented withdrawal. The newly supported release list remains informational only and is not treated as a complete compatibility matrix.
+
+
+- **NVIDIA RTX 6000 Ada added to GPU Fabric:** added its official time-sliced Q (vWS), B (vPC/vWS) and A (vApps) profile family from the uploaded NVIDIA profile reference pp. 72-76. Ada profiles reject Blackwell MIG configurations. Mixed-profile capacity is conservatively capped at the lower NVIDIA maximum count.
+- **SUMS support capabilities:** exposed phase-by-phase flags for enhancements, major releases, new hypervisors/guest OS, maintenance fixes, security updates, technical support and KB self-help. MS/EOSL self-help is not confused with active technical support.
+- Added Ada and SUMS policy tests. **NOT_RUN** until local test execution from a clean checkout is available.

@@ -55,3 +55,17 @@ GPU admission now requires separately verified lifecycle evidence: vGPU branch, 
 The supplied *NVIDIA Virtual GPU Software What's New, Release 21.0-21.1* (dated 9 Dec 2026) records new hypervisor support in release 21.0 for Azure Local 12.2609.1003.7, Azure Local 12.2510 and OpenShift Virtualization 4.19–4.22; it also records withdrawal of Azure Local 12.2504 and OpenShift Virtualization 4.15–4.16. The withdrawn versions are also an explicit branch-scoped deny-list in the policy engine, so a contradictory externally supplied SUPPORTED flag cannot override those exact 21.0 withdrawals. Newly supported versions are recorded as release-note facts but are not automatically trusted as compatible for every GPU SKU. These are explicit release-note facts, not a complete compatibility matrix. The runtime must still obtain a verified matrix for the exact GPU SKU, host driver/vGPU Manager branch, hypervisor build and guest driver before setting `hypervisor_support=SUPPORTED`.
 
 Evidence: *NVIDIA vGPU Software Lifecycle* (pp. 1–2), *Comparison of Software Support Phases* (p. 1), and *What's New, Release 21.0-21.1* (pp. 1–2).
+
+
+## NVIDIA RTX 6000 Ada profile family
+
+The supplied NVIDIA *Virtual GPU Types Reference* (pp. 72-76) defines a separate RTX 6000 Ada family with Q (virtual workstation), B (virtual desktop), and A (virtual applications) profiles. The product page (p. 7) specifies 48 GB GDDR6 ECC, 300 W, PCIe Gen 4 x16 and vGPU software support.
+
+The catalog now includes:
+- Q profiles: 48Q, 24Q, 16Q, 12Q, 8Q, 6Q, 4Q, 3Q, 2Q and 1Q; vWS required.
+- B profiles: 3B, 2B and 1B; vPC or vWS required.
+- A profiles: 48A, 24A, 16A, 12A, 8A, 6A, 4A, 3A, 2A and 1A; vApps required.
+
+Ada profiles are time-sliced entries and cannot be paired with Blackwell MIG profile names. Capacity uses the lower of the homogeneous and mixed-profile maximum counts documented by NVIDIA, so the policy is conservative when profiles are mixed. Blackwell profile admission remains unchanged. This inventory policy does not prove that a particular Ada board, host driver or hypervisor is supported by a given vGPU branch; the exact tuple must still pass the existing lifecycle/support-matrix gate.
+
+The SUMS category reference groups support into updates and enhancements, maintenance, and technical support. The phase catalogue additionally keeps knowledge-base self-help distinct: it remains available in MS and EOSL even when technical support and updates do not. SUPPORT_CAPABILITIES exposes this distinction for policy consumers.

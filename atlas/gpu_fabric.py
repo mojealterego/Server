@@ -18,6 +18,29 @@ MAX_AGE_SECONDS = 300
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 BLACKWELL_SERVER = "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+RTX6000_ADA = "NVIDIA RTX 6000 Ada"
+SUPPORTED_GPU_MODELS = frozenset({BLACKWELL_SERVER, RTX6000_ADA})
+
+# SUMS categories mapped from NVIDIA's phase comparison and lifecycle documentation.
+# MS retains maintenance fixes and KB self-help, but not updates/enhancements or technical support.
+SUPPORT_CAPABILITIES = {
+    "FS": {"feature_enhancements": True, "major_releases": True,
+           "new_hypervisors_guest_os": True, "maintenance_fixes": True,
+           "security_updates": True, "technical_support": True,
+           "knowledge_base_self_help": True},
+    "EFS": {"feature_enhancements": True, "major_releases": True,
+            "new_hypervisors_guest_os": True, "maintenance_fixes": True,
+            "security_updates": True, "technical_support": True,
+            "knowledge_base_self_help": True},
+    "MS": {"feature_enhancements": False, "major_releases": False,
+           "new_hypervisors_guest_os": False, "maintenance_fixes": True,
+           "security_updates": True, "technical_support": False,
+           "knowledge_base_self_help": True},
+    "EOSL": {"feature_enhancements": False, "major_releases": False,
+             "new_hypervisors_guest_os": False, "maintenance_fixes": False,
+             "security_updates": False, "technical_support": False,
+             "knowledge_base_self_help": True},
+}
 # Explicit withdrawals recorded in the supplied NVIDIA vGPU 21.0 release notes.
 # This is a deny-list only, not a complete supported-hypervisor matrix.
 WITHDRAWN_HYPERVISORS_BY_BRANCH = {
@@ -90,6 +113,222 @@ PROFILES = {
     "DC-1-2B MIG": {"mode": "vgpu_mig", "vram_gb": 2, "license": ("vPC", "vWS"),
                     "mig_profile": "1g.24gb+gfx", "max_per_instance": 1},
 }
+
+
+# NVIDIA RTX 6000 Ada profiles from Virtual GPU Types Reference, pp. 72-76.
+# Ada has Q/B/A vGPU profiles here; these are time-sliced, not Blackwell MIG profiles.
+PROFILES.update({
+    "RTX 6000 Ada-48Q": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 48,
+        "license": [
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 1
+    },
+    "RTX 6000 Ada-24Q": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 24,
+        "license": [
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 2
+    },
+    "RTX 6000 Ada-16Q": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 16,
+        "license": [
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 2
+    },
+    "RTX 6000 Ada-12Q": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 12,
+        "license": [
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 4
+    },
+    "RTX 6000 Ada-8Q": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 8,
+        "license": [
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 4
+    },
+    "RTX 6000 Ada-6Q": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 6,
+        "license": [
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 8
+    },
+    "RTX 6000 Ada-4Q": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 4,
+        "license": [
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 8
+    },
+    "RTX 6000 Ada-3Q": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 3,
+        "license": [
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 16
+    },
+    "RTX 6000 Ada-2Q": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 2,
+        "license": [
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 16
+    },
+    "RTX 6000 Ada-1Q": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 1,
+        "license": [
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 16
+    },
+    "RTX 6000 Ada-3B": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 3,
+        "license": [
+            "vPC",
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 16
+    },
+    "RTX 6000 Ada-2B": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 2,
+        "license": [
+            "vPC",
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 16
+    },
+    "RTX 6000 Ada-1B": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 1,
+        "license": [
+            "vPC",
+            "vWS"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 16
+    },
+    "RTX 6000 Ada-48A": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 48,
+        "license": [
+            "vApps"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 1
+    },
+    "RTX 6000 Ada-24A": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 24,
+        "license": [
+            "vApps"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 2
+    },
+    "RTX 6000 Ada-16A": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 16,
+        "license": [
+            "vApps"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 2
+    },
+    "RTX 6000 Ada-12A": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 12,
+        "license": [
+            "vApps"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 4
+    },
+    "RTX 6000 Ada-8A": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 8,
+        "license": [
+            "vApps"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 4
+    },
+    "RTX 6000 Ada-6A": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 6,
+        "license": [
+            "vApps"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 8
+    },
+    "RTX 6000 Ada-4A": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 4,
+        "license": [
+            "vApps"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 8
+    },
+    "RTX 6000 Ada-3A": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 3,
+        "license": [
+            "vApps"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 16
+    },
+    "RTX 6000 Ada-2A": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 2,
+        "license": [
+            "vApps"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 16
+    },
+    "RTX 6000 Ada-1A": {
+        "mode": "vgpu_timesliced",
+        "vram_gb": 1,
+        "license": [
+            "vApps"
+        ],
+        "gpu_model": "NVIDIA RTX 6000 Ada",
+        "max_per_gpu": 16
+    }
+})
 
 
 class GPUAdmissionError(ValueError):
@@ -171,7 +410,7 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
         }, "Invalid GPU record fields")
         _require(_identifier(gpu["id"]) and gpu["id"] not in ids and _identifier(gpu["node_id"]), "Invalid or duplicate GPU ID/node")
         ids.add(gpu["id"])
-        _require(gpu["model"] == BLACKWELL_SERVER, "Unsupported or unverified GPU model")
+        _require(gpu["model"] in SUPPORTED_GPU_MODELS, "Unsupported or unverified GPU model")
         _require(gpu["mode"] in ("passthrough", "vgpu_mig", "vgpu_timesliced"),
                  "Invalid GPU mode")
         _require(_integer(gpu["vram_gb"], 1, 1024) and
@@ -192,8 +431,9 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
         else:
             _require(gpu["profile"] is None or isinstance(gpu["profile"], str), "Invalid GPU profile value")
             profile = PROFILES.get(gpu["profile"])
-            _require(profile is not None and profile["mode"] == gpu["mode"],
-                     "GPU profile/mode mismatch or unsupported profile")
+            _require(profile is not None and profile["mode"] == gpu["mode"] and
+                     profile.get("gpu_model", BLACKWELL_SERVER) == gpu["model"],
+                     "GPU model/profile/mode mismatch or unsupported profile")
             _require(gpu["vram_gb"] >= profile["vram_gb"], "Physical GPU memory below profile size")
             if gpu["mode"] == "vgpu_mig":
                 _require(gpu["mig_profile"] == profile["mig_profile"],

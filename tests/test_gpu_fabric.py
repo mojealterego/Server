@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from atlas.gpu_fabric import (
-    BLACKWELL_SERVER, GPUAdmissionError, PROFILES, admit, canonical_digest, plan_with_gpu,
+    BLACKWELL_SERVER, RTX6000_ADA, SUPPORT_CAPABILITIES, GPUAdmissionError, PROFILES, admit, canonical_digest, plan_with_gpu,
     validate_inventory,
 )
 
@@ -17,7 +17,8 @@ NOW = 1_800_000_000
 
 def inventory(*, license_state="ACTIVE", edition="vWS", seats_total=128,
               seats_used=0, observed_at=NOW, mode="vgpu_mig", profile="DC-4-96Q MIG",
-              free=96, active=0, health="healthy", numa=0, mig_profile="4g.96gb+gfx"):
+              free=96, active=0, health="healthy", numa=0, mig_profile="4g.96gb+gfx",
+              model=BLACKWELL_SERVER, vram=96):
     return {
         "schema": "omega.gpu.inventory.v1",
         "observed_at": observed_at,
@@ -33,8 +34,8 @@ def inventory(*, license_state="ACTIVE", edition="vWS", seats_total=128,
             "valid_until": NOW + 100_000, "seats_total": seats_total, "seats_used": seats_used,
         },
         "gpus": [{
-            "id": "gpu0", "node_id": "gpu-node", "model": BLACKWELL_SERVER, "mode": mode,
-            "profile": profile, "vram_gb": 96, "free_vram_gb": free,
+            "id": "gpu0", "node_id": "gpu-node", "model": model, "mode": mode,
+            "profile": profile, "vram_gb": vram, "free_vram_gb": free,
             "active_vgpus": active, "numa_node": numa, "driver_version": "580.126.09",
             "hypervisor": "kvm", "health": health, "mig_profile": mig_profile,
         }],
@@ -58,6 +59,83 @@ class GPUFabricTests(unittest.TestCase):
 
     def test_blackwell_server_edition_b_profile_accepts_vpc_or_vws(self):
         self.assertEqual(PROFILES["DC-3B"]["license"], ("vPC", "vWS"))
+
+    def test_sums_phase_capabilities_preserve_nvidia_categories(self):
+        self.assertTrue(SUPPORT_CAPABILITIES["FS"]["feature_enhancements"])
+        self.assertTrue(SUPPORT_CAPABILITIES["EFS"]["new_hypervisors_guest_os"])
+        self.assertTrue(SUPPORT_CAPABILITIES["MS"]["maintenance_fixes"])
+        self.assertFalse(SUPPORT_CAPABILITIES["MS"]["technical_support"])
+        self.assertTrue(SUPPORT_CAPABILITIES["MS"]["knowledge_base_self_help"])
+        self.assertTrue(SUPPORT_CAPABILITIES["EOSL"]["knowledge_base_self_help"])
+        self.assertFalse(SUPPORT_CAPABILITIES["EOSL"]["security_updates"])
+
+    def ada_inventory(self, profile, vram, license_edition, active=0):
+        doc = inventory(
+            mode="vgpu_timesliced", profile=profile, mig_profile=None,
+            model=RTX6000_ADA, vram=vram, free=vram, active=active,
+        )
+        doc["license"]["edition"] = license_edition
+        doc["gpus"][0]["driver_version"] = "535.104.05"
+        return doc
+
+    def test_rtx_6000_ada_q_profile_uses_vws_and_time_slicing(self):
+        doc = self.ada_inventory("RTX 6000 Ada-24Q", 48, "vWS")
+        req = request(mode="vgpu_timesliced", profile="RTX 6000 Ada-24Q",
+                      min_vram=24, license_edition="vWS")
+        result = admit(doc, req, NOW)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["candidate"]["profile"], "RTX 6000 Ada-24Q")
+
+    def test_rtx_6000_ada_b_profile_accepts_vpc(self):
+        doc = self.ada_inventory("RTX 6000 Ada-3B", 48, "vPC")
+        req = request(mode="vgpu_timesliced", profile="RTX 6000 Ada-3B",
+                      min_vram=3, license_edition="vPC")
+        self.assertEqual(admit(doc, req, NOW)["status"], "READY")
+
+    def test_rtx_6000_ada_a_profile_requires_vapps(self):
+        doc = self.ada_inventory("RTX 6000 Ada-4A", 48, "vApps")
+        req = request(mode="vgpu_timesliced", profile="RTX 6000 Ada-4A",
+                      min_vram=4, license_edition="vApps")
+        self.assertEqual(admit(doc, req, NOW)["status"], "READY")
+
+    def test_rtx_6000_ada_profile_rejects_blackwell_gpu_model(self):
+        doc = inventory(
+            model=BLACKWELL_SERVER, mode="vgpu_timesliced",
+            profile="RTX 6000 Ada-24Q", mig_profile=None, vram=96,
+        )
+        with self.assertRaises(GPUAdmissionError):
+            validate_inventory(doc, NOW)
+
+    def test_rtx_6000_ada_cannot_claim_blackwell_mig_profile(self):
+        doc = self.ada_inventory("RTX 6000 Ada-24Q", 48, "vWS")
+        doc["gpus"][0]["mode"] = "vgpu_mig"
+        doc["gpus"][0]["mig_profile"] = "2g.48gb+gfx"
+        with self.assertRaises(GPUAdmissionError):
+            validate_inventory(doc, NOW)
+
+    def test_rtx_6000_ada_vgpu_profile_license_mismatch_blocks(self):
+        doc = self.ada_inventory("RTX 6000 Ada-48Q", 48, "vPC")
+        req = request(mode="vgpu_timesliced", profile="RTX 6000 Ada-48Q",
+                      min_vram=48, license_edition="vPC")
+        self.assertEqual(admit(doc, req, NOW)["reason"], "LICENSE_EDITION_MISMATCH")
+
+    def test_rtx_6000_ada_profile_capacity_uses_conservative_mixed_limit(self):
+        doc = self.ada_inventory("RTX 6000 Ada-16Q", 48, "vWS", active=2)
+        req = request(mode="vgpu_timesliced", profile="RTX 6000 Ada-16Q",
+                      min_vram=16, license_edition="vWS")
+        self.assertEqual(admit(doc, req, NOW)["reason"], "NO_ELIGIBLE_GPU")
+
+    def test_rtx_6000_ada_passthrough_is_separate_from_vgpu_profiles(self):
+        doc = inventory(
+            model=RTX6000_ADA, mode="passthrough", profile=None,
+            mig_profile=None, vram=48, free=48,
+        )
+        doc["license"]["state"] = "UNKNOWN"
+        doc["license"]["edition"] = "none"
+        doc["license"]["seats_total"] = 0
+        req = request(mode="passthrough", profile=None, license_edition="none",
+                      passthrough=True, min_vram=48)
+        self.assertEqual(admit(doc, req, NOW)["status"], "READY")
 
     def test_unhashable_profile_is_rejected_as_policy_error(self):
         doc = inventory()
