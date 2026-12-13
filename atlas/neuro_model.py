@@ -95,8 +95,10 @@ def validate_request(job: dict[str, Any]) -> dict[str, Any]:
     _require(type(job) is dict and set(job) == JOB_FIELDS, "Invalid Universal Brain request fields")
     _require(job["schema"] == SCHEMA and isinstance(job["id"], str)
              and ID.fullmatch(job["id"]) is not None, "Invalid request schema or ID")
-    _require(job["modality"] in MODALITIES, "Unsupported brain-recording modality")
-    _require(job["model_size"] in MODEL_SIZES, "Only released model sizes xtiny..base are supported")
+    _require(isinstance(job["modality"], str) and job["modality"] in MODALITIES,
+             "Unsupported brain-recording modality")
+    _require(isinstance(job["model_size"], str) and job["model_size"] in MODEL_SIZES,
+             "Only released model sizes xtiny..base are supported")
     spec = MODALITIES[job["modality"]]
     _require(type(job["sample_rate_hz"]) is int
              and job["sample_rate_hz"] == spec["sample_rate_hz"],
@@ -138,7 +140,8 @@ def validate_request(job: dict[str, Any]) -> dict[str, Any]:
 
 
 def _reject_symlink_components(path: Path) -> None:
-    _require(path.is_absolute(), "Checkpoint path must be absolute")
+    _require(path.is_absolute() and all(part not in (".", "..") for part in path.parts[1:]),
+             "Checkpoint path must be absolute and cannot contain dot segments")
     current = Path(path.anchor)
     for part in path.parts[1:]:
         current = current / part
@@ -189,7 +192,8 @@ def verify_checkpoint_bundle(
              "Invalid Universal Brain checkpoint manifest")
     _require(manifest["repository"] == SOURCE_REPOSITORY,
              "Checkpoint source repository is not the official Meta FAIR project")
-    _require(manifest["model_size"] in MODEL_SIZES
+    _require(isinstance(manifest["model_size"], str) and manifest["model_size"] in MODEL_SIZES
+             and isinstance(manifest["model_id"], str)
              and manifest["model_id"] == MODEL_SIZES[manifest["model_size"]]["model_id"],
              "Checkpoint model ID/size mismatch")
     _require(isinstance(manifest["revision"], str)
@@ -226,6 +230,7 @@ def admit_request(
     job: dict[str, Any], manifest: dict[str, Any], checkpoint_dir: str | Path
 ) -> dict[str, Any]:
     validate_request(job)
+    _require(type(manifest) is dict, "Checkpoint manifest must be an object")
     if job["commercial_use"]:
         return {
             "status": "BLOCKED",
@@ -287,14 +292,19 @@ def _read_json(path: Path) -> dict[str, Any]:
         raise NeuroAdmissionError("JSON input cannot be opened safely") from exc
     try:
         st = os.fstat(fd)
-        _require(stat.S_ISREG(st.st_mode) and st.st_size <= MAX_MANIFEST_BYTES,
-                 "JSON input must be a regular file <= 64 KiB")
+        _require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1
+                 and not st.st_mode & 0o022 and st.st_size <= MAX_MANIFEST_BYTES,
+                 "JSON input must be a private regular file <= 64 KiB")
         raw = bytearray()
         while len(raw) <= MAX_MANIFEST_BYTES:
             chunk = os.read(fd, min(8192, MAX_MANIFEST_BYTES + 1 - len(raw)))
             if not chunk:
                 break
             raw.extend(chunk)
+        after = os.fstat(fd)
+        _require((st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                 == (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns),
+                 "JSON input changed while reading")
         _require(len(raw) <= MAX_MANIFEST_BYTES, "JSON input too large")
     finally:
         os.close(fd)

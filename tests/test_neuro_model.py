@@ -89,6 +89,21 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             expected,
         )
 
+    def test_non_string_modality_is_rejected_as_policy_error(self):
+        job, _ = self.job(modality=["eeg"])
+        with self.assertRaises(NeuroAdmissionError):
+            validate_request(job)
+
+    def test_non_string_model_size_is_rejected_as_policy_error(self):
+        job, _ = self.job(model_size=[])
+        with self.assertRaises(NeuroAdmissionError):
+            validate_request(job)
+
+    def test_non_object_manifest_is_rejected_as_policy_error(self):
+        job, _ = self.job()
+        with self.assertRaises(NeuroAdmissionError):
+            admit_request(job, None, self.root)
+
     def test_modality_sample_rate_mismatch_rejected(self):
         job, _ = self.job(sample_rate_hz=250)
         with self.assertRaises(NeuroAdmissionError):
@@ -195,6 +210,12 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         (self.root / "model.safetensors").symlink_to(target)
         with self.assertRaises(NeuroAdmissionError):
             admit_request(job, manifest, self.root)
+
+    def test_checkpoint_path_dot_segments_are_rejected(self):
+        job, manifest = self.job()
+        unsafe = self.root / ".." / self.root.name
+        with self.assertRaises(NeuroAdmissionError):
+            admit_request(job, manifest, unsafe)
 
     def test_symlinked_checkpoint_directory_is_rejected(self):
         job, manifest = self.job()

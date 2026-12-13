@@ -116,7 +116,7 @@ class GPUFabricTests(unittest.TestCase):
     def test_rtx_6000_ada_vgpu_profile_license_mismatch_blocks(self):
         doc = self.ada_inventory("RTX 6000 Ada-48Q", 48, "vPC")
         req = request(mode="vgpu_timesliced", profile="RTX 6000 Ada-48Q",
-                      min_vram=48, license_edition="vPC")
+                      min_vram=48, license_edition="vWS")
         self.assertEqual(admit(doc, req, NOW)["reason"], "LICENSE_EDITION_MISMATCH")
 
     def test_rtx_6000_ada_profile_capacity_uses_conservative_mixed_limit(self):
