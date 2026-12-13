@@ -533,3 +533,17 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 - API offload z kontrolą uprawnień, mTLS/VPN, trwalszy workflow engine z lease i retry idempotency.
 - Monitoring Prometheus i opt-in alerting, rotacja sekretów, regularny restore drill.
 - Zaprojektowanie HA storage/skalowania L4 dopiero po wyborze łącza, zasobów i SLA.
+
+
+---
+
+# GPU Fabric integration — 2026-12-13 (main)
+
+- Added `atlas/gpu_fabric.py`: read-only, fail-closed admission policy for NVIDIA RTX PRO 6000 Blackwell Server Edition.
+- Added exact profile separation for NVIDIA MIG and time-sliced Q/B profiles; MIG instance-profile matching is mandatory.
+- Admission requires fresh inventory, healthy GPU, free VRAM, optional NUMA affinity, compatible license edition, ACTIVE license state, validity window and remaining seat capacity.
+- NVIDIA RTX vWS Eval entitlement (128 seats; 2026-12-12 through 2027-03-12) is recorded only as ENTITLED until an independently verified license-server observation reports ACTIVE. No PAK or secret is stored.
+- Passthrough is separate from vGPU and does not consume vGPU license seats.
+- GPU placement is advisory only. No driver installation, MIG reconfiguration, Docker GPU runtime, license-server call, VPS provisioning or production deployment is claimed.
+- Hetzner/Coolify docs do not prove GPU capability on a generic Cloud VM. GPU availability must be established from actual host inventory.
+- Acceptance: synthetic policy tests only; physical GPU, host driver/hypervisor compatibility and license activation remain NOT_RUN until a real eligible host is connected.

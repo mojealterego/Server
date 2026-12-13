@@ -1,0 +1,272 @@
+"""Fail-closed GPU inventory, vGPU profile and license admission.
+
+This module is an offline policy engine. It does not configure NVIDIA drivers,
+MIG, hypervisors, Docker, license servers or physical devices.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from typing import Any
+
+SCHEMA = "omega.gpu.inventory.v1"
+REQUEST_SCHEMA = "omega.gpu.request.v1"
+MAX_AGE_SECONDS = 300
+ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\\Z")
+SHA256 = re.compile(r"[0-9a-f]{64}\\Z")
+BLACKWELL_SERVER = "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+
+# Source: NVIDIA Virtual GPU Types Reference, pp. 42-50 (uploaded 2026-12-13).
+# MIG and time-sliced profiles are deliberately separate entries.
+PROFILES = {
+    "DC-4-96Q MIG": {"mode": "vgpu_mig", "vram_gb": 96, "license": ("vWS",),
+                     "mig_profile": "4g.96gb+gfx", "max_per_instance": 1},
+    "DC-2-48Q MIG": {"mode": "vgpu_mig", "vram_gb": 48, "license": ("vWS",),
+                     "mig_profile": "2g.48gb+gfx", "max_per_instance": 1},
+    "DC-4-48Q MIG": {"mode": "vgpu_mig", "vram_gb": 48, "license": ("vWS",),
+                     "mig_profile": "4g.96gb+gfx", "max_per_instance": 1},
+    "DC-4-32Q MIG": {"mode": "vgpu_mig", "vram_gb": 32, "license": ("vWS",),
+                     "mig_profile": "4g.96gb+gfx", "max_per_instance": 1},
+    "DC-1-24Q MIG": {"mode": "vgpu_mig", "vram_gb": 24, "license": ("vWS",),
+                     "mig_profile": "1g.24gb+gfx", "max_per_instance": 1},
+    "DC-2-24Q MIG": {"mode": "vgpu_mig", "vram_gb": 24, "license": ("vWS",),
+                     "mig_profile": "2g.48gb+gfx", "max_per_instance": 1},
+    "DC-4-24Q MIG": {"mode": "vgpu_mig", "vram_gb": 24, "license": ("vWS",),
+                     "mig_profile": "4g.96gb+gfx", "max_per_instance": 1},
+    "DC-2-16Q MIG": {"mode": "vgpu_mig", "vram_gb": 16, "license": ("vWS",),
+                     "mig_profile": "2g.48gb+gfx", "max_per_instance": 1},
+    "DC-1-12Q MIG": {"mode": "vgpu_mig", "vram_gb": 12, "license": ("vWS",),
+                     "mig_profile": "1g.24gb+gfx", "max_per_instance": 1},
+    "DC-2-12Q MIG": {"mode": "vgpu_mig", "vram_gb": 12, "license": ("vWS",),
+                     "mig_profile": "2g.48gb+gfx", "max_per_instance": 1},
+    "DC-1-8Q MIG": {"mode": "vgpu_mig", "vram_gb": 8, "license": ("vWS",),
+                    "mig_profile": "1g.24gb+gfx", "max_per_instance": 1},
+    "DC-1-6Q MIG": {"mode": "vgpu_mig", "vram_gb": 6, "license": ("vWS",),
+                    "mig_profile": "1g.24gb+gfx", "max_per_instance": 1},
+    "DC-1-4Q MIG": {"mode": "vgpu_mig", "vram_gb": 4, "license": ("vWS",),
+                    "mig_profile": "1g.24gb+gfx", "max_per_instance": 1},
+    "DC-1-3Q MIG": {"mode": "vgpu_mig", "vram_gb": 3, "license": ("vWS",),
+                    "mig_profile": "1g.24gb+gfx", "max_per_instance": 1},
+    "DC-1-2Q MIG": {"mode": "vgpu_mig", "vram_gb": 2, "license": ("vWS",),
+                    "mig_profile": "1g.24gb+gfx", "max_per_instance": 1},
+    "DC-96Q": {"mode": "vgpu_timesliced", "vram_gb": 96, "license": ("vWS",),
+               "max_per_gpu": 1},
+    "DC-48Q": {"mode": "vgpu_timesliced", "vram_gb": 48, "license": ("vWS",),
+               "max_per_gpu": 2},
+    "DC-32Q": {"mode": "vgpu_timesliced", "vram_gb": 32, "license": ("vWS",),
+               "max_per_gpu": 3},
+    "DC-24Q": {"mode": "vgpu_timesliced", "vram_gb": 24, "license": ("vWS",),
+               "max_per_gpu": 4},
+    "DC-16Q": {"mode": "vgpu_timesliced", "vram_gb": 16, "license": ("vWS",),
+               "max_per_gpu": 6},
+    "DC-12Q": {"mode": "vgpu_timesliced", "vram_gb": 12, "license": ("vWS",),
+               "max_per_gpu": 8},
+    "DC-8Q": {"mode": "vgpu_timesliced", "vram_gb": 8, "license": ("vWS",),
+              "max_per_gpu": 12},
+    "DC-6Q": {"mode": "vgpu_timesliced", "vram_gb": 6, "license": ("vWS",),
+              "max_per_gpu": 16},
+    "DC-4Q": {"mode": "vgpu_timesliced", "vram_gb": 4, "license": ("vWS",),
+              "max_per_gpu": 24},
+    "DC-3Q": {"mode": "vgpu_timesliced", "vram_gb": 3, "license": ("vWS",),
+              "max_per_gpu": 32},
+    "DC-3B": {"mode": "vgpu_timesliced", "vram_gb": 3, "license": ("vPC", "vWS"),
+              "max_per_gpu": 32},
+    "DC-2B": {"mode": "vgpu_timesliced", "vram_gb": 2, "license": ("vPC", "vWS"),
+              "max_per_gpu": 32},
+    "DC-1-3B MIG": {"mode": "vgpu_mig", "vram_gb": 3, "license": ("vPC", "vWS"),
+                    "mig_profile": "1g.24gb+gfx", "max_per_instance": 1},
+    "DC-1-2B MIG": {"mode": "vgpu_mig", "vram_gb": 2, "license": ("vPC", "vWS"),
+                    "mig_profile": "1g.24gb+gfx", "max_per_instance": 1},
+}
+
+
+class GPUAdmissionError(ValueError):
+    """Invalid or unsafe GPU inventory/request."""
+
+
+def _require(ok: bool, message: str) -> None:
+    if not ok:
+        raise GPUAdmissionError(message)
+
+
+def _integer(value: Any, minimum: int = 0, maximum: int = 2**63 - 1) -> bool:
+    return type(value) is int and minimum <= value <= maximum
+
+
+def _identifier(value: Any) -> bool:
+    return isinstance(value, str) and ID.fullmatch(value) is not None
+
+
+def canonical_digest(value: dict) -> str:
+    try:
+        raw = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise GPUAdmissionError("Invalid inventory encoding") from exc
+    return hashlib.sha256(raw).hexdigest()
+
+
+def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECONDS) -> dict:
+    _require(_integer(now, 1) and _integer(max_age, 1, 86400), "Invalid time bounds")
+    _require(type(inventory) is dict and set(inventory) == {
+        "schema", "observed_at", "license", "gpus"
+    } and inventory["schema"] == SCHEMA, "Invalid GPU inventory schema")
+    _require(_integer(inventory["observed_at"], 1) and
+             0 <= now - inventory["observed_at"] <= max_age, "GPU inventory stale or from the future")
+    license_doc = inventory["license"]
+    _require(type(license_doc) is dict and set(license_doc) == {
+        "edition", "state", "valid_from", "valid_until", "seats_total", "seats_used"
+    }, "Invalid license record")
+    _require(license_doc["edition"] in ("vWS", "vPC", "vApps", "none") and
+             license_doc["state"] in ("ENTITLED", "ACTIVE", "EXPIRED", "UNKNOWN"),
+             "Invalid license state")
+    _require(_integer(license_doc["valid_from"], 0) and
+             _integer(license_doc["valid_until"], 0) and
+             _integer(license_doc["seats_total"], 0, 1000000) and
+             _integer(license_doc["seats_used"], 0, 1000000) and
+             license_doc["seats_used"] <= license_doc["seats_total"],
+             "Invalid license limits")
+    gpus = inventory["gpus"]
+    _require(type(gpus) is list and 1 <= len(gpus) <= 128, "Expected 1..128 GPU records")
+    ids = set()
+    for gpu in gpus:
+        _require(type(gpu) is dict and set(gpu) == {
+            "id", "model", "mode", "profile", "vram_gb", "free_vram_gb",
+            "active_vgpus", "numa_node", "driver_version", "hypervisor",
+            "health", "mig_profile"
+        }, "Invalid GPU record fields")
+        _require(_identifier(gpu["id"]) and gpu["id"] not in ids, "Invalid or duplicate GPU ID")
+        ids.add(gpu["id"])
+        _require(gpu["model"] == BLACKWELL_SERVER, "Unsupported or unverified GPU model")
+        _require(gpu["mode"] in ("passthrough", "vgpu_mig", "vgpu_timesliced"),
+                 "Invalid GPU mode")
+        _require(_integer(gpu["vram_gb"], 1, 1024) and
+                 _integer(gpu["free_vram_gb"], 0, gpu["vram_gb"]) and
+                 _integer(gpu["active_vgpus"], 0, 1024) and
+                 _integer(gpu["numa_node"], 0, 255), "Invalid GPU capacity or NUMA data")
+        _require(isinstance(gpu["driver_version"], str) and
+                 re.fullmatch(r"[0-9]{2,3}\\.[0-9]{1,3}(?:\\.[0-9]{1,3})?", gpu["driver_version"]),
+                 "Invalid NVIDIA driver version")
+        _require(gpu["hypervisor"] in ("kvm", "bare_metal", "vmware", "xen", "unknown") and
+                 gpu["health"] in ("healthy", "degraded", "failed", "unknown"),
+                 "Invalid GPU health or hypervisor")
+        if gpu["mode"] == "passthrough":
+            _require(gpu["profile"] is None and gpu["mig_profile"] is None,
+                     "Passthrough cannot carry a vGPU profile")
+        else:
+            profile = PROFILES.get(gpu["profile"])
+            _require(profile is not None and profile["mode"] == gpu["mode"],
+                     "GPU profile/mode mismatch or unsupported profile")
+            _require(gpu["vram_gb"] >= profile["vram_gb"], "Physical GPU memory below profile size")
+            if gpu["mode"] == "vgpu_mig":
+                _require(gpu["mig_profile"] == profile["mig_profile"],
+                         "MIG profile does not match the NVIDIA profile table")
+            else:
+                _require(gpu["mig_profile"] is None, "Time-sliced GPU cannot carry MIG profile")
+    return inventory
+
+
+def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SECONDS) -> dict:
+    """Return READY/BLOCKED placement proposal; never performs device mutations."""
+    validate_inventory(inventory, now, max_age=max_age)
+    _require(type(request) is dict and set(request) == {
+        "schema", "id", "mode", "profile", "min_vram_gb", "license_edition",
+        "numa_node", "allow_passthrough"
+    } and request["schema"] == REQUEST_SCHEMA, "Invalid GPU request schema")
+    _require(_identifier(request["id"]) and request["mode"] in (
+        "passthrough", "vgpu_mig", "vgpu_timesliced") and
+        _integer(request["min_vram_gb"], 1, 1024) and
+        (request["numa_node"] is None or _integer(request["numa_node"], 0, 255)) and
+        type(request["allow_passthrough"]) is bool, "Invalid GPU request values")
+    _require(request["license_edition"] in ("vWS", "vPC", "vApps", "none"),
+             "Invalid requested license edition")
+    profile = None
+    if request["mode"] == "passthrough":
+        _require(request["profile"] is None and request["allow_passthrough"],
+                 "Passthrough is not permitted by request")
+        _require(request["license_edition"] == "none", "vGPU license is not required for passthrough")
+    else:
+        profile = PROFILES.get(request["profile"])
+        _require(profile is not None and profile["mode"] == request["mode"],
+                 "Unsupported profile for requested GPU mode")
+        _require(profile["vram_gb"] >= request["min_vram_gb"],
+                 "Profile VRAM below requested minimum")
+        _require(request["license_edition"] in profile["license"],
+                 "Requested license does not authorize this vGPU profile")
+    lic = inventory["license"]
+    if request["mode"] != "passthrough":
+        if lic["state"] != "ACTIVE":
+            return {"status": "BLOCKED", "reason": "LICENSE_NOT_ACTIVE",
+                    "request_id": request["id"], "candidates": []}
+        if not lic["valid_from"] <= now < lic["valid_until"]:
+            return {"status": "BLOCKED", "reason": "LICENSE_OUTSIDE_VALIDITY",
+                    "request_id": request["id"], "candidates": []}
+        if lic["edition"] not in profile["license"] or lic["edition"] != request["license_edition"]:
+            return {"status": "BLOCKED", "reason": "LICENSE_EDITION_MISMATCH",
+                    "request_id": request["id"], "candidates": []}
+        if lic["seats_used"] >= lic["seats_total"]:
+            return {"status": "BLOCKED", "reason": "LICENSE_SEATS_EXHAUSTED",
+                    "request_id": request["id"], "candidates": []}
+    candidates = []
+    for gpu in inventory["gpus"]:
+        if gpu["health"] != "healthy" or gpu["mode"] != request["mode"]:
+            continue
+        if request["numa_node"] is not None and gpu["numa_node"] != request["numa_node"]:
+            continue
+        if gpu["free_vram_gb"] < request["min_vram_gb"]:
+            continue
+        if profile is not None:
+            if gpu["profile"] != request["profile"]:
+                continue
+            limit = profile.get("max_per_gpu", profile.get("max_per_instance", 1))
+            if gpu["active_vgpus"] >= limit:
+                continue
+        candidates.append({
+            "gpu_id": gpu["id"], "numa_node": gpu["numa_node"],
+            "profile": gpu["profile"], "mode": gpu["mode"],
+            "available_vram_gb": gpu["free_vram_gb"],
+            "decision_basis": "OBSERVED_INVENTORY_NOT_DEVICE_ATTESTATION"
+        })
+    candidates.sort(key=lambda row: (-row["available_vram_gb"], row["numa_node"], row["gpu_id"]))
+    if not candidates:
+        return {"status": "BLOCKED", "reason": "NO_ELIGIBLE_GPU",
+                "request_id": request["id"], "candidates": []}
+    return {"status": "READY", "reason": "POLICY_ADMISSION_ONLY",
+            "request_id": request["id"], "inventory_sha256": canonical_digest(inventory),
+            "candidate": candidates[0], "candidates": candidates}
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    from pathlib import Path
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--inventory", type=Path, required=True)
+    parser.add_argument("--request", type=Path, required=True)
+    parser.add_argument("--now", type=int, required=True)
+    args = parser.parse_args(argv)
+    try:
+        def read(path: Path) -> dict:
+            if path.is_symlink() or not path.is_file():
+                raise GPUAdmissionError("Unsafe JSON input path")
+            raw = path.read_bytes()
+            if len(raw) > 1024 * 1024:
+                raise GPUAdmissionError("JSON input exceeds 1 MiB")
+            def unique(pairs):
+                result = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise GPUAdmissionError("Duplicate JSON field")
+                    result[key] = value
+                return result
+            return json.loads(raw, object_pairs_hook=unique)
+        result = admit(read(args.inventory), read(args.request), args.now)
+        print(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False))
+        return 0 if result["status"] == "READY" else 2
+    except (GPUAdmissionError, OSError, UnicodeError, json.JSONDecodeError,
+            TypeError, KeyError, RecursionError) as exc:
+        print("GPU ADMISSION: " + str(exc), file=__import__("sys").stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
