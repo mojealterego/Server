@@ -578,3 +578,8 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Universal Brain model-card controls tightened:** admission now requires a target population/device/task validation record hash and explicitly refuses clinical monitoring, decisions about individuals, sensitive trait/mental-state/health inference and diagnostic outputs. The validation SHA is operator-provided evidence tracking, not external attestation.
 - Universal Brain research note records corpus and benchmark scope (113.1k hours, 526 studies, 38.1k subjects; 74 tasks, 132 task-device pairs, 99 datasets). Published 590 GPU-hours on 8 H100 GPUs is recorded as pretraining compute, not inference capacity.
+
+
+- **Universal Brain validation evidence hardened:** request now requires a canonical SHA-256 pin of an aggregate-only report bound to model revision, modality/size, target population/device/task, dataset version, split unit/counts, held-out test set, zero split-unit overlap and an acceptance-threshold-passing metric. Operator declaration is explicitly not third-party validation.
+- **ATLAS placement adapter added:** `universal-brain` is a typed planner engine; requests require a local-trust node, explicit capability and staged checkpoint model ID. CUDA placement additionally invokes the existing same-node GPU Fabric admission. Output remains `PRECHECK_PASS_NOT_EXECUTED`, never an execution receipt.
+- **Official processor contract aligned:** modality metadata now records channel positions, token patch lengths, fMRI/fNIRS 5-second stimulus offset, HbO/HbR layout and 15 mm fNIRS pair filter from the uploaded Meta README and tokenizer configs.

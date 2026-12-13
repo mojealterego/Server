@@ -10,7 +10,8 @@ import unittest
 from atlas.neuro_model import (
     CODE_LICENSE, MANIFEST_SCHEMA, MODEL_SIZES, MODALITIES, SCHEMA,
     SOURCE_REPOSITORY, WEIGHTS_LICENSE, NeuroAdmissionError, admit_request,
-    canonical_digest, validate_request, verify_checkpoint_bundle,
+    canonical_digest, plan_with_neuro_model, validate_request,
+    verify_checkpoint_bundle,
 )
 
 REVISION = "a" * 40
@@ -43,8 +44,36 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         value.update(overrides)
         return value
 
+    def validation_report(self, **overrides):
+        value = {
+            "schema": "omega.universal_brain.validation.v1",
+            "model_revision": REVISION,
+            "modality": "eeg",
+            "model_size": "xtiny",
+            "target_population": "adult research volunteers",
+            "target_device": "64-channel EEG device",
+            "target_task": "four-class visual stimulus decoding",
+            "dataset_id": "synthetic-public-research-set",
+            "dataset_version": "v1",
+            "split_unit": "participant",
+            "train_units": 80,
+            "validation_units": 20,
+            "test_units": 20,
+            "no_unit_overlap": True,
+            "test_set_held_out": True,
+            "metric": "balanced_accuracy",
+            "direction": "higher_is_better",
+            "score": 0.78,
+            "acceptance_threshold": 0.70,
+            "evaluation_protocol": "fixed held-out participant split; aggregate metric only",
+            "passed": True,
+        }
+        value.update(overrides)
+        return value
+
     def job(self, **overrides):
         manifest = self.manifest()
+        report = self.validation_report()
         value = {
             "schema": SCHEMA,
             "id": "brain-job-1",
@@ -69,15 +98,17 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             "clinical_monitoring": False,
             "individual_decision": False,
             "sensitive_inference": False,
-            "target_validation_complete": True,
-            "target_validation_sha256": "c" * 64,
+            "target_validation_sha256": canonical_digest(report),
         }
         value.update(overrides)
         return value, manifest
 
+    def admit(self, job, manifest, report=None):
+        return admit_request(job, manifest, self.root, report or self.validation_report())
+
     def test_valid_local_checkpoint_returns_precheck_only(self):
         job, manifest = self.job()
-        result = admit_request(job, manifest, self.root)
+        result = self.admit(job, manifest)
         self.assertEqual(result["status"], "PRECHECK_PASS_NOT_EXECUTED")
         self.assertEqual(result["execution_status"], "NOT_EXECUTED")
         self.assertEqual(result["privacy_scope"], "local_only")
@@ -107,7 +138,7 @@ class UniversalBrainPreflightTests(unittest.TestCase):
     def test_non_object_manifest_is_rejected_as_policy_error(self):
         job, _ = self.job()
         with self.assertRaises(NeuroAdmissionError):
-            admit_request(job, None, self.root)
+            admit_request(job, None, self.root, self.validation_report())
 
     def test_modality_sample_rate_mismatch_rejected(self):
         job, _ = self.job(sample_rate_hz=250)
@@ -150,10 +181,30 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         with self.assertRaises(NeuroAdmissionError):
             validate_request(job)
 
-    def test_unvalidated_target_population_device_task_is_rejected(self):
-        job, _ = self.job(target_validation_complete=False)
+    def test_target_validation_requires_held_out_unit_disjoint_report(self):
+        job, manifest = self.job()
         with self.assertRaises(NeuroAdmissionError):
-            validate_request(job)
+            self.admit(job, manifest, self.validation_report(no_unit_overlap=False))
+
+    def test_target_validation_requires_held_out_test_set(self):
+        job, manifest = self.job()
+        with self.assertRaises(NeuroAdmissionError):
+            self.admit(job, manifest, self.validation_report(test_set_held_out=False))
+
+    def test_target_validation_requires_matching_modality(self):
+        job, manifest = self.job()
+        with self.assertRaises(NeuroAdmissionError):
+            self.admit(job, manifest, self.validation_report(modality="fmri"))
+
+    def test_target_validation_requires_passing_threshold(self):
+        job, manifest = self.job()
+        with self.assertRaises(NeuroAdmissionError):
+            self.admit(job, manifest, self.validation_report(score=0.4))
+
+    def test_target_validation_report_hash_is_enforced(self):
+        job, manifest = self.job()
+        with self.assertRaises(NeuroAdmissionError):
+            self.admit(job, manifest, self.validation_report(score=0.8))
 
     def test_missing_validation_evidence_digest_is_rejected(self):
         job, _ = self.job(target_validation_sha256="")
@@ -182,7 +233,7 @@ class UniversalBrainPreflightTests(unittest.TestCase):
 
     def test_commercial_use_is_blocked_by_weights_license(self):
         job, manifest = self.job(commercial_use=True)
-        result = admit_request(job, manifest, self.root)
+        result = self.admit(job, manifest)
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["reason"], "WEIGHTS_NON_COMMERCIAL_LICENSE")
 
@@ -211,12 +262,12 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         manifest["repository"] = "untrusted/universal-brain"
         job["bundle_manifest_sha256"] = canonical_digest(manifest)
         with self.assertRaises(NeuroAdmissionError):
-            admit_request(job, manifest, self.root)
+            self.admit(job, manifest)
 
     def test_manifest_digest_mismatch_is_rejected(self):
         job, manifest = self.job(bundle_manifest_sha256="b" * 64)
         with self.assertRaises(NeuroAdmissionError):
-            admit_request(job, manifest, self.root)
+            self.admit(job, manifest)
 
     def test_revision_and_model_size_must_match_request(self):
         job, manifest = self.job()
@@ -229,13 +280,13 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         ).hexdigest()
         job["bundle_manifest_sha256"] = canonical_digest(manifest)
         with self.assertRaises(NeuroAdmissionError):
-            admit_request(job, manifest, self.root)
+            self.admit(job, manifest)
 
     def test_checkpoint_hash_mismatch_is_rejected(self):
         job, manifest = self.job()
         (self.root / "model.safetensors").write_bytes(b"changed")
         with self.assertRaises(NeuroAdmissionError):
-            admit_request(job, manifest, self.root)
+            self.admit(job, manifest)
 
     def test_symlinked_checkpoint_file_is_rejected(self):
         job, manifest = self.job()
@@ -244,7 +295,7 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         (self.root / "model.safetensors").unlink()
         (self.root / "model.safetensors").symlink_to(target)
         with self.assertRaises(NeuroAdmissionError):
-            admit_request(job, manifest, self.root)
+            self.admit(job, manifest)
 
     def test_checkpoint_path_dot_segments_are_rejected(self):
         job, manifest = self.job()
@@ -265,18 +316,67 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         manifest["files"]["extra.bin"] = "c" * 64
         job["bundle_manifest_sha256"] = canonical_digest(manifest)
         with self.assertRaises(NeuroAdmissionError):
-            admit_request(job, manifest, self.root)
+            self.admit(job, manifest)
+
+
+    def test_atlas_planner_places_only_on_local_node(self):
+        job, manifest = self.job()
+        alias = "universal-brain-xtiny"
+        nodes = [{
+            "id": "local-neuro", "trust": "local",
+            "ram_available_mb": 8192, "ram_headroom_mb": 512,
+            "disk_free_bytes": 10000000, "thermal_c": 30,
+            "capabilities": ["universal-brain"], "models": [alias],
+        }]
+        result = plan_with_neuro_model(
+            job, manifest, self.root, self.validation_report(), nodes, {},
+        )
+        self.assertEqual(result["status"], "PRECHECK_PASS_NOT_EXECUTED")
+        self.assertEqual(result["placement"]["node_id"], "local-neuro")
+        self.assertEqual(result["execution_status"], "NOT_EXECUTED")
+
+    def test_atlas_planner_refuses_remote_node_for_local_only_job(self):
+        job, manifest = self.job()
+        alias = "universal-brain-xtiny"
+        nodes = [{
+            "id": "remote-neuro", "trust": "trusted",
+            "ram_available_mb": 8192, "ram_headroom_mb": 512,
+            "disk_free_bytes": 10000000, "thermal_c": 30,
+            "capabilities": ["universal-brain"], "models": [alias],
+        }]
+        result = plan_with_neuro_model(
+            job, manifest, self.root, self.validation_report(), nodes, {},
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIsNone(result["placement"]["node_id"])
+
+    def test_atlas_planner_requires_gpu_inventory_for_cuda(self):
+        job, manifest = self.job(accelerator="cuda", min_vram_gb=8)
+        alias = "universal-brain-xtiny"
+        nodes = [{
+            "id": "local-neuro", "trust": "local",
+            "ram_available_mb": 8192, "ram_headroom_mb": 512,
+            "disk_free_bytes": 10000000, "thermal_c": 30,
+            "capabilities": ["universal-brain"], "models": [alias],
+        }]
+        with self.assertRaises(NeuroAdmissionError):
+            plan_with_neuro_model(
+                job, manifest, self.root, self.validation_report(), nodes, {},
+            )
 
     def test_cli_rejects_duplicate_json_keys(self):
         job, manifest = self.job()
         job_path = self.root / "job.json"
         manifest_path = self.root / "manifest.json"
+        validation_path = self.root / "validation.json"
         job_path.write_text('{"schema":"omega.universal_brain.request.v1","schema":"omega.universal_brain.request.v1"}')
         manifest_path.write_text(json.dumps(manifest))
+        validation_path.write_text(json.dumps(self.validation_report()))
         cli = Path(__file__).resolve().parents[1] / "atlas" / "neuro_model.py"
         proc = subprocess.run(
             [sys.executable, str(cli), "--job", str(job_path),
-             "--manifest", str(manifest_path), "--checkpoint-dir", str(self.root)],
+             "--manifest", str(manifest_path), "--checkpoint-dir", str(self.root),
+             "--validation-report", str(validation_path)],
             text=True, capture_output=True, timeout=5,
         )
         self.assertEqual(proc.returncode, 1)

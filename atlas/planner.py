@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 SAFE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$')
-ENGINES = {'llama', 'sd-cli', 'comfyui', 'onnxruntime', 'mediapipe'}
+ENGINES = {'llama', 'sd-cli', 'comfyui', 'onnxruntime', 'mediapipe', 'universal-brain'}
 PRIVACY = {'local_only', 'trusted_only', 'any'}
 TRUST = {'local', 'trusted', 'untrusted'}
 

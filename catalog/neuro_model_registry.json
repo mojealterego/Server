@@ -8,23 +8,35 @@
   "modalities": {
     "eeg": {
       "sample_rate_hz": 200,
-      "window_duration_s": 8
+      "window_duration_s": 8,
+      "token_patch_seconds": 0.5,
+      "position": "MNI305 3D metre coordinates"
     },
     "meg": {
       "sample_rate_hz": 200,
-      "window_duration_s": 8
+      "window_duration_s": 8,
+      "token_patch_seconds": 0.5,
+      "position": "MNI305 position+direction+magnetometer/gradiometer type"
     },
     "ieeg": {
       "sample_rate_hz": 500,
-      "window_duration_s": 8
+      "window_duration_s": 8,
+      "token_patch_seconds": 0.5,
+      "position": "head-frame coordinates multiplied by 4.348; region/type optional"
     },
     "fmri": {
       "sample_rate_hz": 1,
-      "window_duration_s": 16
+      "window_duration_s": 16,
+      "token_patch_seconds": 2,
+      "window_offset_after_stimulus_seconds": 5,
+      "position": "fs_LR 91k CIFTI standard order"
     },
     "fnirs": {
       "sample_rate_hz": 5,
-      "window_duration_s": 16
+      "window_duration_s": 16,
+      "token_patch_seconds": 2,
+      "window_offset_after_stimulus_seconds": 5,
+      "position": "MNI305 pair midpoint; HbO/HbR consecutive; pairs under 15 mm dropped"
     }
   },
   "models": {
@@ -66,7 +78,7 @@
     "benchmark"
   ],
   "validation_required": true,
-  "validation_evidence": "operator-pinned target-population/device/task validation report (SHA-256); this is not remote attestation",
+  "validation_evidence": "canonical SHA-256 of aggregate target-population/device/task validation report; binds model revision/modality/size, dataset version, split unit/counts, held-out test set, zero overlap, metric/threshold and evaluation protocol; operator attestation, not third-party validation or remote attestation",
   "out_of_scope": [
     "clinical diagnosis",
     "clinical monitoring",
@@ -75,5 +87,14 @@
     "inferring mental states",
     "inferring health status",
     "use without validation on the target population, device and task"
-  ]
+  ],
+  "planner_integration": {
+    "engine": "universal-brain",
+    "privacy_scope": "local_only",
+    "required_node_trust": "local",
+    "required_node_capability": "universal-brain",
+    "placement_status": "ADVISORY_PRECHECK_ONLY",
+    "executor_present": false,
+    "cuda_requires_gpu_fabric_admission": true
+  }
 }

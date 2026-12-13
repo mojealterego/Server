@@ -12,6 +12,7 @@ The supplied paper reports pretraining on 113.1k hours from 526 public studies a
 - admits only the five documented modalities and their declared sample rates/window lengths;
 - admits the released xtiny/tiny/small/base checkpoint families, not the unreleased large checkpoint;
 - requires a locally present `config.json` and `model.safetensors` bundle, pinned to a 40-character model revision and a SHA-256 manifest;
+- requires an aggregate-only target validation report bound to model revision/modality/size, dataset version, split unit, counts, held-out test set, zero split-unit overlap and a metric value passing its threshold; the report itself is pinned by canonical SHA-256;
 - verifies regular files, single hard-link count, no symlink path components, bounded sizes and no group/world-writable checkpoint files;
 - requires local-only processing, no automatic network fetch, no remote dispatch, no raw neural data export, no diagnostic output and a research/benchmark purpose;
 - blocks commercial use of the supplied CC BY-NC 4.0 weights.
@@ -20,23 +21,23 @@ The model code is MIT-licensed; the published weights are CC BY-NC 4.0. That dis
 
 ## Modality input contract
 
-The values below come from the supplied official README's expected-input table and preprocessing description.
+The values below come directly from the supplied official README's expected-input table and per-device tokenizer/processor configuration.
 
 | Modality | Sampling | Window | Documented preprocessing |
 |---|---:|---:|---|
 | EEG | 200 Hz | 8 s | 0.1-75 Hz band-pass; 50/60 Hz notch; robust scaling clipped at ±20 |
-| MEG | 200 Hz | 8 s | Same signal filter/scaling family as EEG |
-| iEEG | 500 Hz | 8 s | 0.1-200 Hz band-pass; 50/60 Hz notch; robust scaling clipped at ±20 |
-| fMRI | 1 Hz | 16 s | Detrended fsLR 91k grayordinates; z-scored per run |
-| fNIRS | 5 Hz | 16 s | 0.01-0.5 Hz band-pass; robust scaling clipped at ±5; paired HbO/HbR channels |
+| MEG | 200 Hz | 8 s | Same filters/scaling as EEG; MNI305 position/direction and magnetometer/gradiometer type |
+| iEEG | 500 Hz | 8 s | 0.1-200 Hz band-pass; 50/60 Hz notch; robust scaling clipped at ±20; head-frame coordinates × 4.348 |
+| fMRI | 1 Hz | 16 s | Detrended fs_LR 91k grayordinates; z-scored per grayordinate; 5 s after stimulus window |
+| fNIRS | 5 Hz | 16 s | HbO/HbR consecutive channels; 0.01-0.5 Hz band-pass; robust scaling clipped at ±5; pairs closer than 15 mm dropped |
 
-The preflight validates declared metadata; it does not inspect or transform recordings. It does not estimate VRAM/RAM: those floors are operator-declared so this repository does not invent memory guarantees. It also requires a target-population/device/task validation declaration and a SHA-256 pin of the operator validation record; that pin is evidence tracking, not third-party validation or remote attestation.
+The preflight validates declared metadata and the aggregate validation report; it does not inspect or transform recordings. It does not estimate VRAM/RAM: those floors are operator-declared so this repository does not invent memory guarantees. It also requires a target-population/device/task validation declaration and a SHA-256 pin of the operator validation record; that pin is evidence tracking, not third-party validation or remote attestation.
 
 ## Safety and execution boundary
 
 No Universal Brain checkpoint weights are included in the uploaded source archive. The code package has broad Python 3.12+ neuroscience dependencies; this repository does not vendor them or install them automatically. The official loader may download Hugging Face weights on first use; Server deliberately does not call it from the preflight.
 
-The current Server dispatch contract does not include a Universal Brain executor. Therefore `PRECHECK_PASS_NOT_EXECUTED` means only that the request and local files passed the preflight. It is not a successful load, embedding, benchmark run, GPU inference, or clinical result. A separately implemented and tested local executor is still required.
+The ATLAS adapter proposes a local-only placement using the `universal-brain` capability and matching checkpoint model ID. CUDA placement additionally requires same-node NVIDIA GPU admission through GPU Fabric. The proposal is advisory and does not reserve RAM/VRAM. The current Server dispatch contract does not include a Universal Brain executor. Therefore `PRECHECK_PASS_NOT_EXECUTED` means only that the request, aggregate validation report, local checkpoint and local placement proposal passed preflight. It is not a successful load, embedding, benchmark run, GPU inference, or clinical result. A separately implemented and tested local executor is still required.
 
 The paper reports 113.1k hours from 526 public studies and 38.1k subjects; NeuralBench covers 74 distinct tasks, 132 task-device pairs and 99 public datasets. This is a research benchmark corpus, not evidence that the model is validated for every target population or device. The model card explicitly excludes clinical diagnosis, clinical monitoring, decisions about individuals, inferring traits/mental states/health, and use without validation on the target population, device and task. Server therefore requires a pinned validation record and refuses clinical monitoring, individual decisions, sensitive inference and diagnostic-output requests. This does not turn a successful preflight into clinical validation.
 
@@ -55,7 +56,7 @@ python -m unittest discover -s tests -p 'test_neuro_model.py' -v
 python -m unittest discover -s tests -p 'test_gpu_fabric.py' -v
 ```
 
-These tests verify admission, malformed inputs, symlink rejection, manifest integrity and license/privacy gates using synthetic files. They are not model inference or hardware measurements.
+These tests verify admission, aggregate validation report matching/leakage controls, malformed inputs, symlink rejection, manifest integrity, local-only placement proposals and license/privacy gates using synthetic files. They are not model inference or hardware measurements.
 
 
 ## Research evidence and compute boundary

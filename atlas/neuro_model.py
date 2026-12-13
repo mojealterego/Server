@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -26,6 +27,7 @@ CHUNK_BYTES = 1024 * 1024
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z", re.ASCII)
 SHA256 = re.compile(r"[a-f0-9]{64}\Z", re.ASCII)
 REVISION = re.compile(r"[a-f0-9]{40}\Z", re.ASCII)
+VALIDATION_SCHEMA = "omega.universal_brain.validation.v1"
 
 MODEL_SIZES = {
     "xtiny": {"encoder_parameters": 1_600_000, "model_id": "facebook/universal-brain-xtiny"},
@@ -38,23 +40,35 @@ MODEL_SIZES = {
 MODALITIES = {
     "eeg": {
         "sample_rate_hz": 200, "window_duration_s": 8,
-        "preprocessing": "0.1-75 Hz band-pass; 50/60 Hz notch; robust channel scaling clipped at +/-20",
+        "preprocessing": "0.1-75 Hz band-pass; 50 and 60 Hz notch; robust channel scaling clipped at +/-20",
+        "channel_positions": "MNI305 coordinates in metres; unknown position uses the model's unknown-position code",
+        "token_patch_seconds": 0.5,
     },
     "meg": {
         "sample_rate_hz": 200, "window_duration_s": 8,
-        "preprocessing": "0.1-75 Hz band-pass; 50/60 Hz notch; robust channel scaling clipped at +/-20",
+        "preprocessing": "0.1-75 Hz band-pass; 50 and 60 Hz notch; robust channel scaling clipped at +/-20",
+        "channel_positions": "MNI305 position and direction; one-hot magnetometer/gradiometer type",
+        "token_patch_seconds": 0.5,
     },
     "ieeg": {
         "sample_rate_hz": 500, "window_duration_s": 8,
-        "preprocessing": "0.1-200 Hz band-pass; 50/60 Hz notch; robust channel scaling clipped at +/-20",
+        "preprocessing": "0.1-200 Hz band-pass; 50 and 60 Hz notch; robust channel scaling clipped at +/-20",
+        "channel_positions": "Head-frame coordinates in metres multiplied by 4.348; region/type optional",
+        "token_patch_seconds": 0.5,
     },
     "fmri": {
         "sample_rate_hz": 1, "window_duration_s": 16,
-        "preprocessing": "detrended fsLR 91k grayordinates; z-scored per run/grayordinate",
+        "preprocessing": "detrended fs_LR 91k CIFTI grayordinates; z-scored per run and grayordinate",
+        "channel_positions": "91k fs_LR CIFTI grayordinates in standard order",
+        "token_patch_seconds": 2.0,
+        "window_offset_after_stimulus_seconds": 5,
     },
     "fnirs": {
         "sample_rate_hz": 5, "window_duration_s": 16,
-        "preprocessing": "0.01-0.5 Hz band-pass; robust scaling clipped at +/-5; HbO/HbR channel pairs",
+        "preprocessing": "HbO/HbR channels; 0.01-0.5 Hz band-pass; robust scaling clipped at +/-5",
+        "channel_positions": "MNI305 source-detector midpoint; HbO then HbR; pairs closer than 15 mm dropped",
+        "token_patch_seconds": 2.0,
+        "window_offset_after_stimulus_seconds": 5,
     },
 }
 
@@ -65,7 +79,16 @@ JOB_FIELDS = {
     "num_windows", "license_accepted", "commercial_use", "network_access",
     "remote_dispatch", "raw_data_export", "diagnostic_output",
     "clinical_monitoring", "individual_decision", "sensitive_inference",
-    "target_validation_complete", "target_validation_sha256",
+    "target_validation_sha256",
+}
+VALIDATION_FIELDS = {
+    "schema", "model_revision", "modality", "model_size",
+    "target_population", "target_device", "target_task",
+    "dataset_id", "dataset_version", "split_unit",
+    "train_units", "validation_units", "test_units",
+    "no_unit_overlap", "test_set_held_out",
+    "metric", "direction", "score", "acceptance_threshold",
+    "evaluation_protocol", "passed",
 }
 MANIFEST_FIELDS = {
     "schema", "repository", "model_id", "model_size", "revision",
@@ -132,11 +155,8 @@ def validate_request(job: dict[str, Any]) -> dict[str, Any]:
              "Window batch must contain 1..256 windows")
     for field in ("license_accepted", "commercial_use", "network_access",
                   "remote_dispatch", "raw_data_export", "diagnostic_output",
-                  "clinical_monitoring", "individual_decision", "sensitive_inference",
-                  "target_validation_complete"):
+                  "clinical_monitoring", "individual_decision", "sensitive_inference"):
         _require(type(job[field]) is bool, "Invalid policy flag: " + field)
-    _require(job["target_validation_complete"],
-             "Target population/device/task validation is mandatory before admission")
     _require(isinstance(job["target_validation_sha256"], str)
              and SHA256.fullmatch(job["target_validation_sha256"]) is not None,
              "A SHA-256 pin for the operator validation record is required")
@@ -150,6 +170,48 @@ def validate_request(job: dict[str, Any]) -> dict[str, Any]:
     _require(not job["sensitive_inference"],
              "Inferring personal traits, mental states or health is outside this model-card scope")
     return job
+
+
+
+
+def validate_validation_report(
+    report: dict[str, Any], job: dict[str, Any]
+) -> dict[str, Any]:
+    """Validate an aggregate-only, operator supplied target validation record."""
+    _require(type(report) is dict and set(report) == VALIDATION_FIELDS
+             and report["schema"] == VALIDATION_SCHEMA,
+             "Invalid target validation report fields/schema")
+    _require(report["model_revision"] == job["model_revision"]
+             and report["modality"] == job["modality"]
+             and report["model_size"] == job["model_size"],
+             "Target validation report does not match model request")
+    for field in ("target_population", "target_device", "target_task",
+                  "dataset_id", "dataset_version", "split_unit", "metric",
+                  "evaluation_protocol"):
+        value = report[field]
+        _require(isinstance(value, str) and 1 <= len(value.strip()) <= 1024
+                 and not any(ord(ch) < 32 for ch in value),
+                 "Invalid validation report field: " + field)
+    for field in ("train_units", "validation_units", "test_units"):
+        _require(type(report[field]) is int and 1 <= report[field] <= 10_000_000,
+                 "Invalid validation unit count: " + field)
+    _require(type(report["no_unit_overlap"]) is bool and report["no_unit_overlap"],
+             "Validation split must declare zero unit leakage")
+    _require(type(report["test_set_held_out"]) is bool and report["test_set_held_out"],
+             "The target test set must be held out")
+    _require(report["direction"] in ("higher_is_better", "lower_is_better"),
+             "Invalid metric direction")
+    for field in ("score", "acceptance_threshold"):
+        value = report[field]
+        _require(type(value) in (int, float) and not isinstance(value, bool)
+                 and math.isfinite(value),
+                 "Validation metric must be finite: " + field)
+    passed = (report["score"] >= report["acceptance_threshold"]
+              if report["direction"] == "higher_is_better"
+              else report["score"] <= report["acceptance_threshold"])
+    _require(type(report["passed"]) is bool and report["passed"] and passed,
+             "Target validation did not pass its declared acceptance threshold")
+    return report
 
 
 def _reject_symlink_components(path: Path) -> None:
@@ -173,8 +235,9 @@ def _hash_regular_file(path: Path) -> tuple[str, int]:
         raise NeuroAdmissionError("Checkpoint file cannot be opened safely") from exc
     try:
         before = os.fstat(fd)
-        _require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1,
-                 "Checkpoint file must be a regular, single-link file")
+        _require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1
+                 and before.st_uid == os.getuid(),
+                 "Checkpoint file must be a current-user-owned regular, single-link file")
         _require(not before.st_mode & 0o022, "Group/world-writable checkpoint file refused")
         _require(1 <= before.st_size <= MAX_CHECKPOINT_FILE_BYTES,
                  "Checkpoint file size is outside bounds")
@@ -228,8 +291,9 @@ def verify_checkpoint_bundle(
         root_stat = root.stat()
     except OSError as exc:
         raise NeuroAdmissionError("Checkpoint directory unavailable") from exc
-    _require(stat.S_ISDIR(root_stat.st_mode) and not root_stat.st_mode & 0o077,
-             "Checkpoint directory must be private (mode 0700 or stricter)")
+    _require(stat.S_ISDIR(root_stat.st_mode) and root_stat.st_uid == os.getuid()
+             and not root_stat.st_mode & 0o077,
+             "Checkpoint directory must be current-user-owned and private (0700 or stricter)")
     verified = {}
     for filename in CHECKPOINT_FILES:
         file_hash, size = _hash_regular_file(root / filename)
@@ -240,10 +304,14 @@ def verify_checkpoint_bundle(
 
 
 def admit_request(
-    job: dict[str, Any], manifest: dict[str, Any], checkpoint_dir: str | Path
+    job: dict[str, Any], manifest: dict[str, Any], checkpoint_dir: str | Path,
+    validation_report: dict[str, Any],
 ) -> dict[str, Any]:
     validate_request(job)
     _require(type(manifest) is dict, "Checkpoint manifest must be an object")
+    validate_validation_report(validation_report, job)
+    _require(canonical_digest(validation_report) == job["target_validation_sha256"],
+             "Target validation report digest mismatch")
     if job["commercial_use"]:
         return {
             "status": "BLOCKED",
@@ -270,7 +338,22 @@ def admit_request(
         "sample_rate_hz": spec["sample_rate_hz"],
         "window_duration_s": spec["window_duration_s"],
         "preprocessing": spec["preprocessing"],
+        "channel_positions": spec["channel_positions"],
+        "token_patch_seconds": spec["token_patch_seconds"],
+        "window_offset_after_stimulus_seconds": spec.get("window_offset_after_stimulus_seconds", 0),
         "windows": job["num_windows"],
+        "target_validation": {
+            "sha256": canonical_digest(validation_report),
+            "dataset_id": validation_report["dataset_id"],
+            "dataset_version": validation_report["dataset_version"],
+            "target_population": validation_report["target_population"],
+            "target_device": validation_report["target_device"],
+            "target_task": validation_report["target_task"],
+            "split_unit": validation_report["split_unit"],
+            "metric": validation_report["metric"],
+            "score": validation_report["score"],
+            "acceptance_threshold": validation_report["acceptance_threshold"],
+        },
         "accelerator": job["accelerator"],
         "minimum_vram_gb_operator_declared": job["min_vram_gb"],
         "privacy_scope": "local_only",
@@ -289,6 +372,107 @@ def admit_request(
     }
 
 
+
+
+def plan_with_neuro_model(
+    job: dict[str, Any],
+    manifest: dict[str, Any],
+    checkpoint_dir: str | Path,
+    validation_report: dict[str, Any],
+    nodes: list[dict[str, Any]],
+    model_catalog: dict[str, Any],
+    *,
+    gpu_inventory: dict[str, Any] | None = None,
+    gpu_request: dict[str, Any] | None = None,
+    now: int | None = None,
+) -> dict[str, Any]:
+    """Produce a local-only ATLAS placement proposal; never executes inference."""
+    preflight = admit_request(job, manifest, checkpoint_dir, validation_report)
+    if preflight["status"] != "PRECHECK_PASS_NOT_EXECUTED":
+        return {
+            "schema": "omega.universal_brain.atlas_plan.v1",
+            "status": "BLOCKED",
+            "execution_status": "NOT_EXECUTED",
+            "reason": preflight.get("reason", "PREFLIGHT_BLOCKED"),
+            "placement": {"node_id": None},
+        }
+
+    from .planner import plan as cpu_plan
+    from .gpu_fabric import plan_with_gpu
+
+    model_key = "universal-brain-" + job["model_size"]
+    model_bytes = preflight["checkpoint_files"]["model.safetensors"]["size_bytes"]
+    planned_catalog = dict(model_catalog)
+    if model_key in planned_catalog:
+        current = planned_catalog[model_key]
+        _require(type(current) is dict and current.get("bytes") == model_bytes
+                 and current.get("format") == "safetensors"
+                 and current.get("role") == "brain_encoder",
+                 "Staged Universal Brain catalog entry conflicts with the verified checkpoint")
+    else:
+        planned_catalog[model_key] = {
+            "bytes": model_bytes, "format": "safetensors",
+            "role": "brain_encoder",
+            "sha256": preflight["checkpoint_files"]["model.safetensors"]["sha256"],
+            "lineage_verified": False,
+        }
+
+    task = {
+        "id": job["id"],
+        "engine": "universal-brain",
+        "models": [model_key],
+        "ram_mb": job["ram_mb"],
+        "output_bytes": 0,
+        "privacy": "local_only",
+        "requires_gpu": job["accelerator"] == "cuda",
+    }
+    if job["accelerator"] == "cuda":
+        _require(type(gpu_inventory) is dict and type(gpu_request) is dict
+                 and type(now) is int and now > 0,
+                 "CUDA placement requires observed GPU inventory, request and timestamp")
+        _require(type(gpu_request.get("min_vram_gb")) is int
+                 and gpu_request["min_vram_gb"] >= job["min_vram_gb"],
+                 "GPU Fabric request is below the job's explicit VRAM floor")
+        plan_result = plan_with_gpu(
+            [task], nodes, planned_catalog, gpu_inventory,
+            {job["id"]: gpu_request}, now,
+        )
+    else:
+        plan_result = cpu_plan([task], nodes, planned_catalog)
+
+    stage = plan_result["stages"][0]
+    if stage["status"] != "READY":
+        return {
+            "schema": "omega.universal_brain.atlas_plan.v1",
+            "status": "BLOCKED_GPU" if stage["status"] == "BLOCKED_GPU" else "BLOCKED",
+            "execution_status": "NOT_EXECUTED",
+            "reasons": list(stage.get("reasons", [])),
+            "placement": {"node_id": None},
+            "preflight": preflight,
+        }
+
+    return {
+        "schema": "omega.universal_brain.atlas_plan.v1",
+        "status": "PRECHECK_PASS_NOT_EXECUTED",
+        "execution_status": "NOT_EXECUTED",
+        "placement": {
+            "node_id": stage["node"],
+            "engine": "universal-brain",
+            "model_id": preflight["model_id"],
+            "privacy_scope": "local_only",
+            "plan_scope": "ADVISORY_ONLY_NOT_RESERVED",
+        },
+        "gpu": stage.get("gpu"),
+        "gpu_inventory_sha256": stage.get("gpu_inventory_sha256"),
+        "preflight": preflight,
+        "limitations": [
+            "ATLAS placement is advisory and does not reserve resources.",
+            "No Universal Brain processor or encoder was loaded.",
+            "No neural recording was read and no inference was executed.",
+        ],
+    }
+
+
 def _strict_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result = {}
     for key, value in pairs:
@@ -298,6 +482,8 @@ def _strict_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _read_json(path: Path) -> dict[str, Any]:
+    path = Path(path).absolute()
+    _reject_symlink_components(path)
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
         fd = os.open(path, flags)
@@ -306,8 +492,9 @@ def _read_json(path: Path) -> dict[str, Any]:
     try:
         st = os.fstat(fd)
         _require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1
+                 and st.st_uid == os.getuid()
                  and not st.st_mode & 0o022 and st.st_size <= MAX_MANIFEST_BYTES,
-                 "JSON input must be a private regular file <= 64 KiB")
+                 "JSON input must be a current-user-owned private regular file <= 64 KiB")
         raw = bytearray()
         while len(raw) <= MAX_MANIFEST_BYTES:
             chunk = os.read(fd, min(8192, MAX_MANIFEST_BYTES + 1 - len(raw)))
@@ -338,10 +525,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--job", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--checkpoint-dir", type=Path, required=True)
+    parser.add_argument("--validation-report", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         result = admit_request(
-            _read_json(args.job), _read_json(args.manifest), args.checkpoint_dir
+            _read_json(args.job), _read_json(args.manifest), args.checkpoint_dir,
+            _read_json(args.validation_report),
         )
         print(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False))
         return 0 if result["status"] == "PRECHECK_PASS_NOT_EXECUTED" else 2
