@@ -7,6 +7,7 @@ private scratch directory and removed after execution.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 from importlib.metadata import PackageNotFoundError, version as package_version
@@ -402,8 +403,9 @@ def run_local_inference(
     preflight = local_plan["preflight"]
     output_path = Path(output_dir)
     output_fd = neuro_model._open_directory_nofollow(output_path)
-    output_stat = os.fstat(output_fd)
+    lock_fd = -1
     try:
+        output_stat = os.fstat(output_fd)
         neuro_model._require(
             stat.S_ISDIR(output_stat.st_mode)
             and output_stat.st_uid == os.getuid()
@@ -411,6 +413,28 @@ def run_local_inference(
             and output_stat.st_mode & 0o300 == 0o300,
             "Output directory must be current-user-owned, private and owner-writable/searchable",
         )
+        lock_name = "." + job["id"] + ".neuro.lock"
+        lock_flags = (
+            os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+        )
+        try:
+            lock_fd = os.open(lock_name, lock_flags, 0o600, dir_fd=output_fd)
+        except OSError as exc:
+            raise NeuroExecutionError("REQUEST_LOCK_UNAVAILABLE") from exc
+        lock_info = os.fstat(lock_fd)
+        neuro_model._require(
+            stat.S_ISREG(lock_info.st_mode)
+            and lock_info.st_nlink == 1
+            and lock_info.st_uid == os.getuid()
+            and not lock_info.st_mode & 0o077,
+            "Request lock must be a private current-user-owned regular file",
+        )
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise NeuroExecutionError("REQUEST_ALREADY_RUNNING") from exc
+
         final_name = job["id"] + ".embeddings.npz"
         try:
             os.stat(final_name, dir_fd=output_fd, follow_symlinks=False)
@@ -638,6 +662,8 @@ def run_local_inference(
             os.close(work_fd)
             _remove_tree_at(output_fd, work_name)
     finally:
+        if lock_fd >= 0:
+            os.close(lock_fd)
         os.close(output_fd)
 
 

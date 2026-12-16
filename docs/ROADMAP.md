@@ -683,3 +683,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **Output directory state validation:** the output path must be a current-user-owned private directory with owner write and execute/search permissions; private read-only directories are refused before snapshot creation. Added a negative regression case.
+
+
+- **Same-request concurrency fence:** added a private per-request lock file acquired with non-blocking `flock`. A second process with the same request ID is refused as `REQUEST_ALREADY_RUNNING`; lock ownership is process-scoped and released automatically on process exit. Insecure pre-existing lock files fail closed. Added two concurrency/permission tests.

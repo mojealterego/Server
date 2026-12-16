@@ -1,3 +1,4 @@
+import fcntl
 import hashlib
 import io
 import json
@@ -806,6 +807,37 @@ class UniversalBrainPreflightTests(unittest.TestCase):
                 run_local_inference(
                     job, manifest, self.root, self.validation_report(),
                     self.execution(), self.local_nodes(), {}, output_dir,
+                    runtime=self.fake_runtime(),
+                )
+
+    def test_local_executor_refuses_a_second_concurrent_request_id(self):
+        job, manifest = self.job()
+        lock_path = self.root / ".brain-job-1.neuro.lock"
+        lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
+                with self.assertRaises(NeuroExecutionError) as caught:
+                    run_local_inference(
+                        job, manifest, self.root, self.validation_report(),
+                        self.execution(), self.local_nodes(), {}, self.root,
+                        runtime=self.fake_runtime(),
+                    )
+            self.assertEqual(caught.exception.code, "REQUEST_ALREADY_RUNNING")
+        finally:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            os.close(lock_fd)
+
+    def test_local_executor_rejects_insecure_existing_request_lock(self):
+        job, manifest = self.job()
+        lock_path = self.root / ".brain-job-1.neuro.lock"
+        lock_path.write_bytes(b"")
+        lock_path.chmod(0o644)
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
+            with self.assertRaises(NeuroAdmissionError):
+                run_local_inference(
+                    job, manifest, self.root, self.validation_report(),
+                    self.execution(), self.local_nodes(), {}, self.root,
                     runtime=self.fake_runtime(),
                 )
 
