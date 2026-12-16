@@ -407,8 +407,9 @@ def run_local_inference(
         neuro_model._require(
             stat.S_ISDIR(output_stat.st_mode)
             and output_stat.st_uid == os.getuid()
-            and not output_stat.st_mode & 0o077,
-            "Output directory must be current-user-owned and private (0700 or stricter)",
+            and not output_stat.st_mode & 0o077
+            and output_stat.st_mode & 0o300 == 0o300,
+            "Output directory must be current-user-owned, private and owner-writable/searchable",
         )
         final_name = job["id"] + ".embeddings.npz"
         try:

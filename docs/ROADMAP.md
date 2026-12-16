@@ -680,3 +680,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **Private JSON inputs enforced:** the Universal Brain loader now requires mode 0600 (or stricter), current-user ownership and a single regular-file link for job, manifest, validation report, execution, node and catalog JSON. Added a negative group/world-read regression case and updated CLI fixtures/docs.
+
+
+- **Output directory state validation:** the output path must be a current-user-owned private directory with owner write and execute/search permissions; private read-only directories are refused before snapshot creation. Added a negative regression case.

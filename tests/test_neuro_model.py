@@ -796,6 +796,19 @@ class UniversalBrainPreflightTests(unittest.TestCase):
                     runtime=self.fake_runtime(),
                 )
 
+    def test_local_executor_rejects_private_but_non_writable_output_directory(self):
+        job, manifest = self.job()
+        output_dir = self.root / "readonly-results"
+        output_dir.mkdir(mode=0o700)
+        output_dir.chmod(0o500)
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
+            with self.assertRaises(NeuroAdmissionError):
+                run_local_inference(
+                    job, manifest, self.root, self.validation_report(),
+                    self.execution(), self.local_nodes(), {}, output_dir,
+                    runtime=self.fake_runtime(),
+                )
+
     def test_local_executor_refuses_shared_network_namespace(self):
         job, manifest = self.job()
         with patch("atlas.neuro_executor.network_namespace_isolated", return_value=False):
