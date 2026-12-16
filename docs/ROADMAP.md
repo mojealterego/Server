@@ -662,3 +662,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Upstream package pin enforced at runtime:** executor checks installed distribution metadata and refuses any version other than 0.1.1; the package version is recorded with each embedding result. Added positive/negative version regression tests.
 - **Test inventory:** 68 GPU Fabric + 67 Universal Brain = 135 new cases. All remain **NOT_RUN** in this environment.
+
+
+- **Launcher parent-directory hardening:** `unshare` is now opened relative to a no-follow directory descriptor; its parent directory must be root/current-user owned and not group/world writable. Added a public-directory rejection regression case.
+- **Test inventory:** 68 GPU Fabric + 68 Universal Brain = 136 new cases. All remain **NOT_RUN**; actual `unshare --net` is denied by this host's kernel.

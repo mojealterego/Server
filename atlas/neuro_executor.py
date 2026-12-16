@@ -68,12 +68,23 @@ def offline_executor_environment(source: dict[str, str] | None = None) -> dict[s
 
 def validate_unshare_binary(path: Path) -> str:
     """Accept only a private/root-owned executable, never a writable PATH shim."""
+    parent_fd = -1
+    fd = -1
     try:
         resolved = Path(path).resolve(strict=True)
-        fd = neuro_model._open_regular_file_nofollow(resolved)
-    except (OSError, RuntimeError, neuro_model.NeuroAdmissionError) as exc:
-        raise NeuroExecutionError("UNSAFE_NETWORK_NAMESPACE_TOOL") from exc
-    try:
+        parent_fd = neuro_model._open_directory_nofollow(resolved.parent)
+        parent_info = os.fstat(parent_fd)
+        neuro_model._require(
+            stat.S_ISDIR(parent_info.st_mode)
+            and parent_info.st_uid in (0, os.getuid())
+            and not parent_info.st_mode & 0o022,
+            "Network namespace launcher directory must not be group/world writable",
+        )
+        flags = (
+            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+        )
+        fd = os.open(resolved.name, flags, dir_fd=parent_fd)
         info = os.fstat(fd)
         neuro_model._require(
             stat.S_ISREG(info.st_mode)
@@ -85,10 +96,13 @@ def validate_unshare_binary(path: Path) -> str:
             "Network namespace launcher must be a non-writable, single-link executable",
         )
         return str(resolved)
-    except neuro_model.NeuroAdmissionError as exc:
+    except (OSError, RuntimeError, neuro_model.NeuroAdmissionError) as exc:
         raise NeuroExecutionError("UNSAFE_NETWORK_NAMESPACE_TOOL") from exc
     finally:
-        os.close(fd)
+        if fd >= 0:
+            os.close(fd)
+        if parent_fd >= 0:
+            os.close(parent_fd)
 
 
 def find_unshare_binary() -> str:

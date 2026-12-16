@@ -616,6 +616,17 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             validate_unshare_binary(launcher_a)
         self.assertEqual(caught.exception.code, "UNSAFE_NETWORK_NAMESPACE_TOOL")
 
+    def test_namespace_launcher_rejects_world_writable_parent_directory(self):
+        directory = self.root / "shared"
+        directory.mkdir(mode=0o700)
+        directory.chmod(0o777)
+        launcher = directory / "unshare"
+        launcher.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        launcher.chmod(0o700)
+        with self.assertRaises(NeuroExecutionError) as caught:
+            validate_unshare_binary(launcher)
+        self.assertEqual(caught.exception.code, "UNSAFE_NETWORK_NAMESPACE_TOOL")
+
     def test_namespace_launcher_rejects_group_or_world_writable_executable(self):
         launcher = self.root / "unshare"
         launcher.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
