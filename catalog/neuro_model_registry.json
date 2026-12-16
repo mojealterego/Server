@@ -118,10 +118,11 @@
     "raw_recording_export": false,
     "remote_dispatch": false,
     "cuda_binding": "GPU Fabric candidate cuda_device_index; verified visible then used as cuda:N",
-    "synthetic_tests": 57,
+    "synthetic_tests": 60,
     "test_status": "NOT_RUN",
     "executor_status": "IMPLEMENTED_NOT_HARDWARE_QUALIFIED",
-    "subprocess_environment": "allowlist only; strips credentials, proxies and user-site package injection; offline Hub flags forced"
+    "subprocess_environment": "allowlist only; strips credentials, proxies and user-site package injection; offline Hub flags forced",
+    "network_launcher": "validated resolved unshare executable: regular, executable, single-link, root/current-user owned, no group/world write or special permission bits"
   },
   "gpu_inventory_cuda_field": {
     "name": "cuda_device_index",

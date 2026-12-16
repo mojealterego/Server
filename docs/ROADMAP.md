@@ -641,3 +641,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **Legacy inventory execution fence:** the backward-compatible v1 GPU admission path accepts old records without `cuda_device_index`, but CUDA model execution now has a dedicated regression test proving that such a candidate is refused instead of guessing a CUDA device. New total: 68 GPU Fabric + 57 Universal Brain = 125 new tests, still **NOT_RUN**.
+
+
+- **Network launcher trust gate:** `neuro-run` now validates the resolved `unshare` binary before executing it: regular file, executable, single-link, root/current-user owned, no group/world write, no setuid/setgid/sticky bits. Added three tests for private, writable and non-executable launchers.
+- **Test inventory:** 68 GPU Fabric + 60 Universal Brain = 128 new cases. All remain **NOT_RUN**; this change adds test coverage definitions, not an execution result.

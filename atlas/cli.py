@@ -11,7 +11,7 @@ import subprocess
 import sys
 from typing import Any
 from . import audit, merkle, neuro_model, planner, remote, runner
-from .neuro_executor import offline_executor_environment
+from .neuro_executor import find_unshare_binary, offline_executor_environment
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CATALOG = ROOT / 'catalog' / 'model_roles.json'
@@ -158,9 +158,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == 'neuro-run':
             if type(args.timeout) is not int or not 1 <= args.timeout <= 86400:
                 raise ValueError('Neuro execution timeout must be 1..86400 seconds')
-            unshare = shutil.which('unshare')
-            if not unshare:
-                raise ValueError('NETWORK_NAMESPACE_UNAVAILABLE')
+            unshare = find_unshare_binary()
             child_args = [
                 sys.executable, '-m', 'atlas.neuro_executor',
                 '--job', str(args.job), '--manifest', str(args.manifest),

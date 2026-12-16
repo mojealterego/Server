@@ -15,8 +15,8 @@ from atlas.neuro_model import (
     verify_checkpoint_bundle,
 )
 from atlas.neuro_executor import (
-    NeuroExecutionError, offline_executor_environment,
-    require_supported_python, run_local_inference,
+    NeuroExecutionError, find_unshare_binary, offline_executor_environment,
+    require_supported_python, run_local_inference, validate_unshare_binary,
 )
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -582,6 +582,27 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             plan_with_neuro_model(
                 job, manifest, self.root, self.validation_report(), nodes, {},
             )
+
+    def test_namespace_launcher_accepts_private_executable(self):
+        launcher = self.root / "unshare"
+        launcher.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        launcher.chmod(0o700)
+        self.assertEqual(validate_unshare_binary(launcher), str(launcher.resolve()))
+
+    def test_namespace_launcher_rejects_group_or_world_writable_executable(self):
+        launcher = self.root / "unshare"
+        launcher.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        launcher.chmod(0o777)
+        with self.assertRaises(NeuroExecutionError) as caught:
+            validate_unshare_binary(launcher)
+        self.assertEqual(caught.exception.code, "UNSAFE_NETWORK_NAMESPACE_TOOL")
+
+    def test_namespace_launcher_rejects_non_executable_file(self):
+        launcher = self.root / "unshare"
+        launcher.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        launcher.chmod(0o600)
+        with self.assertRaises(NeuroExecutionError):
+            validate_unshare_binary(launcher)
 
     def test_executor_environment_drops_credentials_and_proxy_settings(self):
         env = offline_executor_environment({

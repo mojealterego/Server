@@ -13,6 +13,7 @@ import math
 import os
 from pathlib import Path
 import secrets
+import shutil
 import stat
 import sys
 import time
@@ -61,6 +62,38 @@ def offline_executor_environment(source: dict[str, str] | None = None) -> dict[s
         "TOKENIZERS_PARALLELISM": "false",
     })
     return env
+
+
+def validate_unshare_binary(path: Path) -> str:
+    """Accept only a private/root-owned executable, never a writable PATH shim."""
+    try:
+        resolved = Path(path).resolve(strict=True)
+        fd = neuro_model._open_regular_file_nofollow(resolved)
+    except OSError as exc:
+        raise NeuroExecutionError("UNSAFE_NETWORK_NAMESPACE_TOOL") from exc
+    try:
+        info = os.fstat(fd)
+        neuro_model._require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_nlink == 1
+            and info.st_uid in (0, os.getuid())
+            and bool(info.st_mode & 0o111)
+            and not info.st_mode & 0o022
+            and not info.st_mode & 0o7000,
+            "Network namespace launcher must be a non-writable, single-link executable",
+        )
+        return str(resolved)
+    except NeuroAdmissionError as exc:
+        raise NeuroExecutionError("UNSAFE_NETWORK_NAMESPACE_TOOL") from exc
+    finally:
+        os.close(fd)
+
+
+def find_unshare_binary() -> str:
+    candidate = shutil.which("unshare")
+    if not candidate:
+        raise NeuroExecutionError("NETWORK_NAMESPACE_UNAVAILABLE")
+    return validate_unshare_binary(Path(candidate))
 
 
 def network_namespace_isolated() -> bool:
