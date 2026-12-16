@@ -118,7 +118,7 @@
     "raw_recording_export": false,
     "remote_dispatch": false,
     "cuda_binding": "GPU Fabric candidate cuda_device_index; verified visible then used as cuda:N",
-    "synthetic_tests": 62,
+    "synthetic_tests": 65,
     "test_status": "NOT_RUN",
     "executor_status": "IMPLEMENTED_NOT_HARDWARE_QUALIFIED",
     "subprocess_environment": "allowlist only; strips credentials, proxies and user-site package injection; offline Hub flags forced",

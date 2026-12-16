@@ -10,7 +10,7 @@ import subprocess
 import sys
 from typing import Any
 from . import audit, merkle, neuro_model, planner, remote, runner
-from .neuro_executor import find_unshare_binary, offline_executor_environment
+from .neuro_executor import NeuroExecutionError, find_unshare_binary, offline_executor_environment
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CATALOG = ROOT / 'catalog' / 'model_roles.json'
@@ -255,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == 'neuro-plan':
             return 0 if result.get('status') == 'PRECHECK_PASS_NOT_EXECUTED' else 2
         return 0
-    except (ValueError, OSError, TypeError, json.JSONDecodeError, RecursionError) as exc:
+    except (ValueError, OSError, TypeError, json.JSONDecodeError, RecursionError, NeuroExecutionError) as exc:
         print(f'ATLAS ERROR: {exc}', file=sys.stderr)
         return 1
 

@@ -654,3 +654,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **CLI working-directory binding:** `neuro-run` now converts every user-provided job, manifest, checkpoint, validation, execution, node, model-catalog, GPU inventory/request and output path to an absolute path using the caller's current directory before launching from the repository root. Added relative/absolute path regression cases.
+
+
+- **CLI error-state test:** `neuro-run` now catches the executor's network-isolation error and returns a controlled CLI failure, rather than an uncaught traceback. Added a mocked failure-path test.
+- **Test inventory:** 68 GPU Fabric + 65 Universal Brain = 133 new regression cases; all still **NOT_RUN** pending a permitted local network namespace/runtime.

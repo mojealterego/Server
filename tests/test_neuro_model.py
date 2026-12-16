@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -14,14 +15,14 @@ from atlas.neuro_model import (
     canonical_digest, plan_with_neuro_model, validate_request,
     verify_checkpoint_bundle,
 )
-from atlas.cli import _absolute_cli_path
+from atlas.cli import _absolute_cli_path, main as atlas_cli_main
 from atlas.neuro_executor import (
     NeuroExecutionError, find_unshare_binary, offline_executor_environment,
     require_supported_python, run_local_inference, validate_unshare_binary,
 )
 from types import SimpleNamespace
 from unittest.mock import patch
-from contextlib import nullcontext
+from contextlib import nullcontext, redirect_stderr
 
 REVISION = "a" * 40
 
@@ -784,6 +785,26 @@ class UniversalBrainPreflightTests(unittest.TestCase):
                     self.execution(), self.local_nodes(), {}, self.root, runtime=self.fake_runtime(),
                 )
         self.assertEqual(caught.exception.code, "OUTPUT_ALREADY_EXISTS")
+
+    def test_neuro_run_returns_controlled_error_when_namespace_tool_is_unavailable(self):
+        stderr = io.StringIO()
+        with patch("atlas.cli.find_unshare_binary",
+                   side_effect=NeuroExecutionError("NETWORK_NAMESPACE_UNAVAILABLE")):
+            with redirect_stderr(stderr):
+                result = atlas_cli_main([
+                    "neuro-run",
+                    "--job", "job.json",
+                    "--manifest", "manifest.json",
+                    "--checkpoint-dir", "checkpoint",
+                    "--validation-report", "validation.json",
+                    "--execution", "execution.json",
+                    "--nodes", "nodes.json",
+                    "--model-catalog", "model-catalog.json",
+                    "--output-dir", "results",
+                ])
+        self.assertEqual(result, 1)
+        self.assertIn("NETWORK_NAMESPACE_UNAVAILABLE", stderr.getvalue())
+        self.assertNotIn("Traceback", stderr.getvalue())
 
     def test_atlas_cli_exposes_universal_brain_local_plan(self):
         job, manifest = self.job()
