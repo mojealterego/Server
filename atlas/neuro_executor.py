@@ -223,7 +223,13 @@ def _remove_tree_at(parent_fd: int, name: str) -> None:
     os.rmdir(name, dir_fd=parent_fd)
 
 
+def require_supported_python() -> None:
+    if sys.version_info < (3, 12):
+        raise NeuroExecutionError("PYTHON_312_REQUIRED")
+
+
 def _load_runtime() -> SimpleNamespace:
+    require_supported_python()
     os.environ.update({
         "HF_HUB_OFFLINE": "1",
         "TRANSFORMERS_OFFLINE": "1",

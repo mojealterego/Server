@@ -630,3 +630,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 - **Test inventory / execution docs updated:** 66 GPU Fabric tests + 54 Universal Brain tests = 120 new cases, all explicitly **NOT_RUN** in this environment. The historical 928-test PASS remains a separate baseline.
 - **Official local loader wired:** `neuro-run` calls the upstream Python 3.12+ `load_processor` and `load_encoder` only with a local checkpoint directory; online Hub fetch is disabled. Local embeddings are written to a private, no-overwrite NPZ. No neural recording is routed through distributed dispatch.
 - **Device binding / constraints documented:** CUDA uses the selected GPU Fabric candidate `cuda_device_index`; local RAM and disk checks are live observations, not reservations. Network namespace creation is unavailable in this container (`unshare --net` returns `Operation not permitted`), so no local inference was launched.
+
+
+- **Runtime version guard:** Universal Brain execution now refuses Python below 3.12, matching the official Meta project metadata. The optional package pin is kept separate from Server base requirements; PyTorch CPU/CUDA wheel selection remains explicit for the deployment target.
+- **Documentation cleanup:** README now describes both `neuro-plan` and the network-isolated `neuro-run`, the optional environment, and the 120 new tests that remain **NOT_RUN**.

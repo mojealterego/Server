@@ -15,7 +15,7 @@ from atlas.neuro_model import (
     verify_checkpoint_bundle,
 )
 from atlas.neuro_executor import (
-    NeuroExecutionError, run_local_inference,
+    NeuroExecutionError, require_supported_python, run_local_inference,
 )
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -581,6 +581,12 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             plan_with_neuro_model(
                 job, manifest, self.root, self.validation_report(), nodes, {},
             )
+
+    def test_executor_requires_python_312_before_loading_optional_runtime(self):
+        with patch("atlas.neuro_executor.sys.version_info", (3, 11)):
+            with self.assertRaises(NeuroExecutionError) as caught:
+                require_supported_python()
+        self.assertEqual(caught.exception.code, "PYTHON_312_REQUIRED")
 
     def test_local_executor_writes_only_private_embedding_archive(self):
         job, manifest = self.job()

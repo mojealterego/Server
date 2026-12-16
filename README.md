@@ -17,7 +17,7 @@ python -m unittest discover -s tests -p 'test_gpu_fabric.py' -v
 python -m unittest discover -s tests -p 'test_neuro_model.py' -v
 ```
 
-Universal Brain `neuro-plan` returns only an advisory preflight. `neuro-run` has a local executor, but it requires `unshare --net`, a same-node ATLAS plan, private recording/output files and (for CUDA) exact GPU Fabric admission plus the CUDA-visible device index. The executor has synthetic tests only; it has not been run with official model weights here. It does not reserve RAM/VRAM or provide clinical capability.
+Universal Brain `neuro-plan` returns only an advisory preflight. `neuro-run` loads the upstream encoder and processor in an isolated Linux network namespace. Install the optional dependencies with `pip install -r requirements-universal-brain.txt` in Python 3.12+ after choosing the correct PyTorch CPU/CUDA wheel. The runner requires `unshare --net`, a same-node ATLAS plan, private recording/output files and (for CUDA) exact GPU Fabric admission plus the CUDA-visible device index. The executor has synthetic tests only; it has not been run with official model weights here. It does not reserve RAM/VRAM or provide clinical capability.
 
 ---
 
