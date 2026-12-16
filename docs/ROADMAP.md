@@ -613,3 +613,8 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 - **Executor admission chain closed:** local execution now calls `plan_with_neuro_model` before loading the processor/encoder and requires the selected node ID to match the execution request. CUDA execution cannot start without the existing GPU Fabric inventory + request admission, bound to that same node. The GPU profile/license/lifecycle gate is therefore not bypassed by the executor.
 - Fixed output archive descriptor from write-only to read/write before hashing; archive publication remains atomic and no-overwrite.
 - **New executor limitation:** local ATLAS placement is advisory, not a reservation. The executor also checks observed free CUDA memory immediately before loading, but this is not a hardware reservation or device attestation.
+
+
+- **Runtime resource checks:** executor now validates selected-node RAM/headroom against live `MemAvailable` and cgroup limits, and disk free space against snapshot + bounded embedding output. It refuses inventories that overstate current local RAM/disk.
+- **CUDA bypass closed:** the execution path requires the GPU Fabric inventory/request tuple and checks the live CUDA free-memory floor before loading the encoder. Added negative tests for insufficient RAM and missing GPU Fabric request.
+- **Modality timing:** fMRI/fNIRS window starts earlier than the documented 5-second stimulus offset are rejected.

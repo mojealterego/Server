@@ -222,6 +222,16 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         value.update(overrides)
         return value
 
+    def execute_fake(self, job, manifest, execution=None, *, report=None):
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True), \
+             patch("atlas.neuro_executor.available_ram_mb", return_value=16384), \
+             patch("atlas.neuro_executor.available_disk_bytes", return_value=10**10):
+            return run_local_inference(
+                job, manifest, self.root, report or self.validation_report(),
+                execution or self.execution(), self.local_nodes(), {}, self.root,
+                runtime=self.fake_runtime(),
+            )
+
     def test_valid_local_checkpoint_returns_precheck_only(self):
         job, manifest = self.job()
         result = self.admit(job, manifest)
@@ -513,17 +523,42 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         recording = self.root / "sample.edf"
         recording.write_bytes(b"synthetic private EEG recording")
         recording.chmod(0o600)
-        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
-            result = run_local_inference(
-                job, manifest, self.root, self.validation_report(),
-                self.execution(), self.local_nodes(), {}, self.root, runtime=self.fake_runtime(),
-            )
+        result = self.execute_fake(job, manifest)
         self.assertEqual(result["status"], "COMPLETED_LOCAL_ONLY")
         self.assertEqual(result["embedding_shape"], [2, 3])
         output = self.root / result["output_file"]
         self.assertTrue(output.is_file())
         self.assertEqual(output.stat().st_mode & 0o777, 0o600)
         self.assertFalse(any(path.name.startswith(".neuro-") for path in self.root.iterdir()))
+
+    def test_local_executor_blocks_when_live_ram_is_below_job_plus_headroom(self):
+        job, manifest = self.job()
+        recording = self.root / "sample.edf"
+        recording.write_bytes(b"synthetic private EEG recording")
+        recording.chmod(0o600)
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True), \
+             patch("atlas.neuro_executor.available_ram_mb", return_value=2000):
+            with self.assertRaises(NeuroAdmissionError):
+                run_local_inference(
+                    job, manifest, self.root, self.validation_report(),
+                    self.execution(), self.local_nodes(), {}, self.root,
+                    runtime=self.fake_runtime(),
+                )
+
+    def test_cuda_local_executor_requires_gpu_fabric_request(self):
+        job, manifest = self.job(accelerator="cuda", min_vram_gb=8)
+        recording = self.root / "sample.edf"
+        recording.write_bytes(b"synthetic private EEG recording")
+        recording.chmod(0o600)
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True), \
+             patch("atlas.neuro_executor.available_ram_mb", return_value=16384), \
+             patch("atlas.neuro_executor.available_disk_bytes", return_value=10**10):
+            with self.assertRaises(NeuroAdmissionError):
+                run_local_inference(
+                    job, manifest, self.root, self.validation_report(),
+                    self.execution(), self.local_nodes(), {}, self.root,
+                    runtime=self.fake_runtime(),
+                )
 
     def test_local_executor_refuses_shared_network_namespace(self):
         job, manifest = self.job()
@@ -540,7 +575,9 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         recording = self.root / "sample.edf"
         recording.write_bytes(b"synthetic private EEG recording")
         recording.chmod(0o640)
-        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True), \
+             patch("atlas.neuro_executor.available_ram_mb", return_value=16384), \
+             patch("atlas.neuro_executor.available_disk_bytes", return_value=10**10):
             with self.assertRaises(NeuroAdmissionError):
                 run_local_inference(
                     job, manifest, self.root, self.validation_report(),
@@ -560,7 +597,9 @@ class UniversalBrainPreflightTests(unittest.TestCase):
     def test_local_executor_refuses_duplicate_output_instead_of_overwrite(self):
         job, manifest = self.job()
         (self.root / "brain-job-1.embeddings.npz").write_bytes(b"existing")
-        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True), \
+             patch("atlas.neuro_executor.available_ram_mb", return_value=16384), \
+             patch("atlas.neuro_executor.available_disk_bytes", return_value=10**10):
             with self.assertRaises(NeuroExecutionError) as caught:
                 run_local_inference(
                     job, manifest, self.root, self.validation_report(),

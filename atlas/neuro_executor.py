@@ -13,6 +13,7 @@ import math
 import os
 from pathlib import Path
 import secrets
+import shutil
 import stat
 import sys
 import time
@@ -81,6 +82,13 @@ def _check_execution(
         )
         normalized.append(float(value))
         previous = float(value)
+    minimum_start = float(
+        neuro_model.MODALITIES[job["modality"]].get("window_offset_after_stimulus_seconds", 0)
+    )
+    neuro_model._require(
+        all(value >= minimum_start for value in normalized),
+        "Window starts precede the modality's documented stimulus offset",
+    )
     suffix = next(
         (item for item in RECORDING_SUFFIXES[job["modality"]]
          if str(recording).lower().endswith(item)),
@@ -88,6 +96,63 @@ def _check_execution(
     )
     neuro_model._require(suffix is not None, "Recording format is not supported for this modality")
     return recording, normalized, execution["node_id"]
+
+
+
+
+
+def available_ram_mb() -> int:
+    """Best-effort hard-cap-aware available RAM from meminfo and cgroup limits."""
+    try:
+        values = {}
+        with open("/proc/meminfo", "r", encoding="ascii") as source:
+            for line in source:
+                key, separator, remainder = line.partition(":")
+                if separator:
+                    parts = remainder.split()
+                    if len(parts) >= 2 and parts[1] == "kB":
+                        values[key] = int(parts[0])
+        available_kb = values["MemAvailable"]
+    except (OSError, KeyError, ValueError):
+        raise NeuroExecutionError("LIVE_RAM_UNAVAILABLE")
+
+    for base in (Path("/sys/fs/cgroup"), Path("/sys/fs/cgroup/memory")):
+        limit_path = base / ("memory.max" if base.name == "cgroup" else "memory.limit_in_bytes")
+        current_path = base / ("memory.current" if base.name == "cgroup" else "memory.usage_in_bytes")
+        try:
+            raw_limit = limit_path.read_text(encoding="ascii").strip()
+            raw_current = current_path.read_text(encoding="ascii").strip()
+            if raw_limit != "max":
+                limit = int(raw_limit)
+                current = int(raw_current)
+                if 0 < limit < 2**60 and current >= 0:
+                    cgroup_available_kb = max(0, (limit - current) // 1024)
+                    available_kb = min(available_kb, cgroup_available_kb)
+        except (OSError, ValueError):
+            continue
+    return max(0, available_kb // 1024)
+
+
+def available_disk_bytes(path: Path) -> int:
+    try:
+        return shutil.disk_usage(path).free
+    except OSError as exc:
+        raise NeuroExecutionError("LIVE_DISK_UNAVAILABLE") from exc
+
+
+def _recording_size(path: Path) -> int:
+    fd = neuro_model._open_regular_file_nofollow(path)
+    try:
+        info = os.fstat(fd)
+        neuro_model._require(
+            stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+            and info.st_uid == os.getuid() and not info.st_mode & 0o077
+            and 1 <= info.st_size <= MAX_RECORDING_BYTES,
+            "Recording must be a current-user-owned private regular file within 4 GiB",
+        )
+        return info.st_size
+    finally:
+        os.close(fd)
 
 
 def _copy_recording_snapshot(
@@ -196,6 +261,7 @@ def run_local_inference(
     if not network_namespace_isolated():
         raise NeuroExecutionError("NETWORK_NAMESPACE_NOT_ISOLATED")
 
+    recording_path, starts, node_id = _check_execution(job, execution)
     local_plan = neuro_model.plan_with_neuro_model(
         job, manifest, checkpoint_dir, validation_report,
         nodes, model_catalog, gpu_inventory=gpu_inventory,
@@ -204,11 +270,10 @@ def run_local_inference(
     neuro_model._require(
         local_plan["status"] == "PRECHECK_PASS_NOT_EXECUTED"
         and local_plan["execution_status"] == "NOT_EXECUTED"
-        and local_plan["placement"]["node_id"] == execution.get("node_id"),
+        and local_plan["placement"]["node_id"] == node_id,
         "ATLAS local placement/GPU admission did not pass for the executing node",
     )
     preflight = local_plan["preflight"]
-    recording_path, starts, node_id = _check_execution(job, execution)
     output_path = Path(output_dir)
     output_fd = neuro_model._open_directory_nofollow(output_path)
     output_stat = os.fstat(output_fd)
@@ -218,6 +283,23 @@ def run_local_inference(
             and output_stat.st_uid == os.getuid()
             and not output_stat.st_mode & 0o077,
             "Output directory must be current-user-owned and private (0700 or stricter)",
+        )
+        node = next((item for item in nodes if type(item) is dict and item.get("id") == node_id), None)
+        neuro_model._require(type(node) is dict, "Selected local node disappeared from inventory")
+        actual_ram_mb = available_ram_mb()
+        required_ram_mb = job["ram_mb"] + node["ram_headroom_mb"]
+        neuro_model._require(
+            actual_ram_mb >= required_ram_mb
+            and node["ram_available_mb"] <= actual_ram_mb,
+            "Observed available RAM is below the job/headroom request or node inventory overstates RAM",
+        )
+        recording_bytes = _recording_size(recording_path)
+        actual_disk_bytes = available_disk_bytes(output_path)
+        required_disk_bytes = recording_bytes + MAX_EMBEDDING_BYTES
+        neuro_model._require(
+            actual_disk_bytes >= required_disk_bytes
+            and node["disk_free_bytes"] <= actual_disk_bytes,
+            "Observed output disk capacity is insufficient or node inventory overstates free disk",
         )
         final_name = job["id"] + ".embeddings.npz"
         try:
