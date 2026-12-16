@@ -673,3 +673,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Dynamic loader/search-path hardening:** `PATH` and `LD_LIBRARY_PATH` entries are now required to be absolute, existing directories owned by root/current user and not group/world writable; empty/relative components fail closed. Added negative tests for public writeable PATH and relative library paths.
 - **Test inventory:** 68 GPU Fabric + 70 Universal Brain = 138 new cases, all **NOT_RUN**.
+
+
+- **Search-path policy refined against the real host:** unsafe PATH components are filtered while secure system entries remain; any unsafe or relative LD_LIBRARY_PATH component is a hard block. This avoids rejecting a usable host solely because its PATH also contains a writeable convenience directory, while still protecting native library loading.
+- **Test inventory:** 68 GPU Fabric + 73 Universal Brain = 141 new cases, all **NOT_RUN**.

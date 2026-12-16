@@ -45,33 +45,42 @@ class NeuroExecutionError(RuntimeError):
         super().__init__(code)
 
 
-def _validated_environment_path(value: str, field: str) -> str:
+def _validated_environment_path(
+    value: str, field: str, *, strict: bool
+) -> str:
     neuro_model._require(isinstance(value, str) and value, "Empty execution environment path: " + field)
     resolved_paths = []
+    rejected_components = []
     for item in value.split(os.pathsep):
-        neuro_model._require(bool(item), "Empty path component in execution environment: " + field)
-        path = Path(item)
-        neuro_model._require(path.is_absolute(), "Relative path component refused: " + field)
+        if not item or not Path(item).is_absolute():
+            rejected_components.append(item or "<empty>")
+            continue
+        directory_fd = -1
         try:
-            resolved = path.resolve(strict=True)
+            resolved = Path(item).resolve(strict=True)
             directory_fd = neuro_model._open_directory_nofollow(resolved)
-        except (OSError, RuntimeError, neuro_model.NeuroAdmissionError) as exc:
-            raise NeuroExecutionError("UNSAFE_EXECUTION_ENVIRONMENT") from exc
-        try:
             info = os.fstat(directory_fd)
-            neuro_model._require(
+            safe = (
                 stat.S_ISDIR(info.st_mode)
                 and info.st_uid in (0, os.getuid())
-                and not info.st_mode & 0o022,
-                "Execution environment path directory is group/world writable or untrusted: " + field,
+                and not info.st_mode & 0o022
             )
-        except neuro_model.NeuroAdmissionError as exc:
-            raise NeuroExecutionError("UNSAFE_EXECUTION_ENVIRONMENT") from exc
+            if safe:
+                resolved_paths.append(str(resolved))
+            else:
+                rejected_components.append(item)
+        except (OSError, RuntimeError, neuro_model.NeuroAdmissionError):
+            rejected_components.append(item)
         finally:
-            os.close(directory_fd)
-        resolved_paths.append(str(resolved))
-    return os.pathsep.join(resolved_paths)
-
+            if directory_fd >= 0:
+                os.close(directory_fd)
+    if strict and rejected_components:
+        raise NeuroExecutionError("UNSAFE_EXECUTION_ENVIRONMENT")
+    neuro_model._require(
+        bool(resolved_paths),
+        "No trusted directories remain in execution environment path: " + field,
+    )
+    return os.pathsep.join(dict.fromkeys(resolved_paths))
 
 def offline_executor_environment(source: dict[str, str] | None = None) -> dict[str, str]:
     """Build a minimal environment; strips credentials and validates code/library search paths."""
@@ -83,7 +92,9 @@ def offline_executor_environment(source: dict[str, str] | None = None) -> dict[s
     env = {key: source[key] for key in allowed if key in source}
     for key in ("PATH", "LD_LIBRARY_PATH"):
         if key in source and source[key]:
-            env[key] = _validated_environment_path(source[key], key)
+            env[key] = _validated_environment_path(
+                source[key], key, strict=(key == "LD_LIBRARY_PATH")
+            )
     env.update({
         "HF_HUB_OFFLINE": "1",
         "TRANSFORMERS_OFFLINE": "1",
