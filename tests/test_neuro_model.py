@@ -657,6 +657,27 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         self.assertEqual(result["cuda_device_index"], 1)
         self.assertEqual(runtime.torch.cuda.device, 1)
 
+    def test_cuda_executor_refuses_legacy_gpu_inventory_without_device_index(self):
+        job, manifest = self.job(accelerator="cuda", min_vram_gb=8)
+        recording = self.root / "sample.edf"
+        recording.write_bytes(b"synthetic private EEG recording")
+        recording.chmod(0o600)
+        runtime = self.fake_runtime()
+        runtime.torch.cuda.available = True
+        inventory = self.passthrough_gpu_inventory(1)
+        del inventory["gpus"][0]["cuda_device_index"]
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True), \
+             patch("atlas.neuro_executor.available_ram_mb", return_value=16384), \
+             patch("atlas.neuro_executor.available_disk_bytes", return_value=10**10):
+            with self.assertRaises(NeuroAdmissionError):
+                run_local_inference(
+                    job, manifest, self.root, self.validation_report(),
+                    self.execution(), self.local_nodes(), {}, self.root,
+                    gpu_inventory=inventory,
+                    gpu_request=self.passthrough_gpu_request(),
+                    now=int(time.time()), runtime=runtime,
+                )
+
     def test_cuda_local_executor_requires_gpu_fabric_request(self):
         job, manifest = self.job(accelerator="cuda", min_vram_gb=8)
         recording = self.root / "sample.edf"

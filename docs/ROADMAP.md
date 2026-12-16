@@ -638,3 +638,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Blue Team subprocess environment:** executor child receives a minimal allowlist preserving only runtime necessities (CUDA_VISIBLE_DEVICES, LD_LIBRARY_PATH, local PATH/HOME/TMPDIR and locale). Tokens, cloud credentials, HTTP/SOCKS proxy variables and user-site package injection are dropped. Added a redaction regression test.
 - **Test inventory corrected:** 68 GPU Fabric + 56 Universal Brain = 124 new tests; all remain **NOT_RUN** until local runtime becomes available.
+
+
+- **Legacy inventory execution fence:** the backward-compatible v1 GPU admission path accepts old records without `cuda_device_index`, but CUDA model execution now has a dedicated regression test proving that such a candidate is refused instead of guessing a CUDA device. New total: 68 GPU Fabric + 57 Universal Brain = 125 new tests, still **NOT_RUN**.
