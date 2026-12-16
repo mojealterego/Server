@@ -677,3 +677,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Search-path policy refined against the real host:** unsafe PATH components are filtered while secure system entries remain; any unsafe or relative LD_LIBRARY_PATH component is a hard block. This avoids rejecting a usable host solely because its PATH also contains a writeable convenience directory, while still protecting native library loading.
 - **Test inventory:** 68 GPU Fabric + 73 Universal Brain = 141 new cases, all **NOT_RUN**.
+
+
+- **Private JSON inputs enforced:** the Universal Brain loader now requires mode 0600 (or stricter), current-user ownership and a single regular-file link for job, manifest, validation report, execution, node and catalog JSON. Added a negative group/world-read regression case and updated CLI fixtures/docs.

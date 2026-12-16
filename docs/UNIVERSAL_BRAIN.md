@@ -51,7 +51,7 @@ The uploaded *Algorithms and Numerical Methods | Research* PDF is a research-top
 
 ## Verification
 
-Run the local-only placement path through the existing ATLAS CLI (all JSON inputs and checkpoint files must be owned by the current user; checkpoint directory mode 0700). The validation report can be up to 32 MiB because it carries hashed unit identifiers:
+Run the local-only placement path through the existing ATLAS CLI (all JSON inputs must be current-user-owned and mode 0600 or stricter; checkpoint files must be current-user-owned; checkpoint directory mode 0700). The validation report can be up to 32 MiB because it carries hashed unit identifiers:
 
 ```bash
 python -m atlas.cli neuro-plan --job job.json --manifest checkpoint-manifest.json --checkpoint-dir ./checkpoint --validation-report target-validation.json --nodes nodes.json --model-catalog model-catalog.json
@@ -66,6 +66,8 @@ Run a local embedding job in a fresh Linux network namespace:
 ```bash
 python -m atlas.cli neuro-run --job job.json --manifest checkpoint-manifest.json --checkpoint-dir ./checkpoint --validation-report target-validation.json --execution execution.json --nodes nodes.json --model-catalog model-catalog.json --output-dir ./private-results --timeout 1800
 ```
+
+All JSON request, manifest, report, node, catalog and execution files must have owner-only permissions (0600 or stricter); the runner refuses group/world-readable JSON. Create them with `umask 077` or explicitly `chmod 600`.
 
 The `execution.json` schema is `omega.universal_brain.execution.v1` and contains exactly `request_id`, the selected local `node_id`, an absolute `recording_path`, and an ascending `window_starts_s` list whose length equals `num_windows`. `nodes.json` must advertise that same node as `trust=local`, capability `universal-brain`, and the matching `universal-brain-<size>` checkpoint alias; the model catalogue is extended in memory from the verified checkpoint. For CUDA, add `--gpu-inventory inventory.json --gpu-request request.json`; both are mandatory together and pass through GPU Fabric on the selected node. Supported single-file formats are EEG/MEG/iEEG `.fif`, `.edf`, `.bdf`; fMRI `.dtseries.nii`; fNIRS `.snirf`, `.csv`, `.txt`. The source recording must be owner-only mode 0600 (or stricter), single-link, regular and at most 4 GiB. The output directory must be owner-only mode 0700 (or stricter). Results are not uploaded or added to the CAS. The official Meta processor also supports NIRx fNIRS `.hdr` input, but this runner deliberately rejects it for now: NIRx header files can reference companion data files, and the current snapshot implementation only copies one regular file. It will remain blocked until a sidecar manifest/copy contract and tests cover the complete NIRx file set. The command requires Linux `unshare --net`; it does not fall back to shared-network execution.
 

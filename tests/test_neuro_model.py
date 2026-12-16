@@ -11,7 +11,7 @@ import unittest
 
 from atlas.neuro_model import (
     CODE_LICENSE, MANIFEST_SCHEMA, MODEL_SIZES, MODALITIES, SCHEMA,
-    SOURCE_REPOSITORY, WEIGHTS_LICENSE, NeuroAdmissionError, admit_request,
+    SOURCE_REPOSITORY, WEIGHTS_LICENSE, NeuroAdmissionError, _read_json, admit_request,
     canonical_digest, plan_with_neuro_model, validate_request,
     verify_checkpoint_bundle,
 )
@@ -900,6 +900,8 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         validation_path.write_text(json.dumps(self.validation_report()))
         nodes_path.write_text(json.dumps(nodes))
         catalog_path.write_text("{}")
+        for private_json in (job_path, manifest_path, validation_path, nodes_path, catalog_path):
+            private_json.chmod(0o600)
         proc = subprocess.run(
             [sys.executable, "-m", "atlas.cli", "neuro-plan",
              "--job", str(job_path), "--manifest", str(manifest_path),
@@ -924,6 +926,8 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         job_path.write_text(json.dumps(job))
         manifest_path.write_text(json.dumps(manifest))
         validation_path.write_text(json.dumps(self.validation_report()))
+        for private_json in (job_path, manifest_path, validation_path):
+            private_json.chmod(0o600)
         link = self.root / "linked-inputs"
         link.symlink_to(real, target_is_directory=True)
         cli = Path(__file__).resolve().parents[1] / "atlas" / "neuro_model.py"
@@ -937,6 +941,13 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn("symlinked directory component", proc.stderr.lower())
 
+    def test_json_input_rejects_group_or_world_read_permissions(self):
+        path = self.root / "public-job.json"
+        path.write_text("{}")
+        path.chmod(0o644)
+        with self.assertRaises(NeuroAdmissionError):
+            _read_json(path)
+
     def test_cli_rejects_duplicate_json_keys(self):
         job, manifest = self.job()
         job_path = self.root / "job.json"
@@ -945,6 +956,8 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         job_path.write_text('{"schema":"omega.universal_brain.request.v1","schema":"omega.universal_brain.request.v1"}')
         manifest_path.write_text(json.dumps(manifest))
         validation_path.write_text(json.dumps(self.validation_report()))
+        for private_json in (job_path, manifest_path, validation_path):
+            private_json.chmod(0o600)
         cli = Path(__file__).resolve().parents[1] / "atlas" / "neuro_model.py"
         proc = subprocess.run(
             [sys.executable, str(cli), "--job", str(job_path),

@@ -551,8 +551,8 @@ def _read_json(
         st = os.fstat(fd)
         _require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1
                  and st.st_uid == os.getuid()
-                 and not st.st_mode & 0o022 and st.st_size <= max_bytes,
-                 "JSON input must be a current-user-owned private regular file within the configured size limit")
+                 and not st.st_mode & 0o077 and st.st_size <= max_bytes,
+                 "JSON input must be owner-only (0600 or stricter), current-user-owned and within the configured size limit")
         raw = bytearray()
         while len(raw) <= max_bytes:
             chunk = os.read(fd, min(65536, max_bytes + 1 - len(raw)))
