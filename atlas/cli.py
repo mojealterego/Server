@@ -133,6 +133,10 @@ def main(argv: list[str] | None = None) -> int:
     nr.add_argument('--checkpoint-dir', type=Path, required=True)
     nr.add_argument('--validation-report', type=Path, required=True)
     nr.add_argument('--execution', type=Path, required=True)
+    nr.add_argument('--nodes', type=Path, required=True)
+    nr.add_argument('--model-catalog', type=Path, required=True)
+    nr.add_argument('--gpu-inventory', type=Path)
+    nr.add_argument('--gpu-request', type=Path)
     nr.add_argument('--output-dir', type=Path, required=True)
     nr.add_argument('--timeout', type=int, default=1800)
     run = sub.add_parser('run-local', help='Call a verified local llama-server ID and audit output')
@@ -161,8 +165,14 @@ def main(argv: list[str] | None = None) -> int:
                 '--job', str(args.job), '--manifest', str(args.manifest),
                 '--checkpoint-dir', str(args.checkpoint_dir),
                 '--validation-report', str(args.validation_report),
-                '--execution', str(args.execution), '--output-dir', str(args.output_dir),
+                '--execution', str(args.execution),
+                '--nodes', str(args.nodes), '--model-catalog', str(args.model_catalog),
+                '--output-dir', str(args.output_dir),
             ]
+            if args.gpu_inventory:
+                child_args.extend(['--gpu-inventory', str(args.gpu_inventory)])
+            if args.gpu_request:
+                child_args.extend(['--gpu-request', str(args.gpu_request)])
             env = os.environ.copy()
             env.update({
                 'HF_HUB_OFFLINE': '1',

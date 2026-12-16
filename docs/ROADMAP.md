@@ -608,3 +608,8 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 - **Local Universal Brain executor added:** new `atlas.neuro_executor` calls the official Meta `load_processor`/`load_encoder` against a verified local checkpoint, under a fresh Linux network namespace. A private, stable recording snapshot is processed; only mean token embeddings are persisted to a private no-overwrite NPZ file. HF offline mode is forced and distributed dispatch remains prohibited for `local_only` brain data.
 - **CLI:** `python -m atlas.cli neuro-run` launches the executor using argv (no shell), `unshare --net`, a bounded wall-clock timeout, and fail-closed behavior when network namespaces are unsupported.
 - Added synthetic executor tests for local output permissions, no-network gate, file permissions, supported formats and no-overwrite behavior. These are **NOT_RUN** here; no real checkpoint/model inference is claimed.
+
+
+- **Executor admission chain closed:** local execution now calls `plan_with_neuro_model` before loading the processor/encoder and requires the selected node ID to match the execution request. CUDA execution cannot start without the existing GPU Fabric inventory + request admission, bound to that same node. The GPU profile/license/lifecycle gate is therefore not bypassed by the executor.
+- Fixed output archive descriptor from write-only to read/write before hashing; archive publication remains atomic and no-overwrite.
+- **New executor limitation:** local ATLAS placement is advisory, not a reservation. The executor also checks observed free CUDA memory immediately before loading, but this is not a hardware reservation or device attestation.

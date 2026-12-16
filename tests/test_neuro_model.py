@@ -202,10 +202,20 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             load_processor=lambda path, **kwargs: FakeProcessor(),
         )
 
+    def local_nodes(self):
+        return [{
+            "id": "local-neuro", "trust": "local",
+            "ram_available_mb": 8192, "ram_headroom_mb": 512,
+            "disk_free_bytes": 10000000, "thermal_c": 30,
+            "capabilities": ["universal-brain"],
+            "models": ["universal-brain-xtiny"],
+        }]
+
     def execution(self, **overrides):
         value = {
             "schema": "omega.universal_brain.execution.v1",
             "request_id": "brain-job-1",
+            "node_id": "local-neuro",
             "recording_path": str(self.root / "sample.edf"),
             "window_starts_s": [0.0, 8.0],
         }
@@ -506,7 +516,7 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
             result = run_local_inference(
                 job, manifest, self.root, self.validation_report(),
-                self.execution(), self.root, runtime=self.fake_runtime(),
+                self.execution(), self.local_nodes(), {}, self.root, runtime=self.fake_runtime(),
             )
         self.assertEqual(result["status"], "COMPLETED_LOCAL_ONLY")
         self.assertEqual(result["embedding_shape"], [2, 3])
@@ -521,7 +531,7 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             with self.assertRaises(NeuroExecutionError) as caught:
                 run_local_inference(
                     job, manifest, self.root, self.validation_report(),
-                    self.execution(), self.root, runtime=self.fake_runtime(),
+                    self.execution(), self.local_nodes(), {}, self.root, runtime=self.fake_runtime(),
                 )
         self.assertEqual(caught.exception.code, "NETWORK_NAMESPACE_NOT_ISOLATED")
 
@@ -534,7 +544,7 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             with self.assertRaises(NeuroAdmissionError):
                 run_local_inference(
                     job, manifest, self.root, self.validation_report(),
-                    self.execution(), self.root, runtime=self.fake_runtime(),
+                    self.execution(), self.local_nodes(), {}, self.root, runtime=self.fake_runtime(),
                 )
 
     def test_local_executor_refuses_unsupported_recording_format(self):
@@ -544,7 +554,7 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             with self.assertRaises(NeuroAdmissionError):
                 run_local_inference(
                     job, manifest, self.root, self.validation_report(),
-                    execution, self.root, runtime=self.fake_runtime(),
+                    execution, self.local_nodes(), {}, self.root, runtime=self.fake_runtime(),
                 )
 
     def test_local_executor_refuses_duplicate_output_instead_of_overwrite(self):
@@ -554,7 +564,7 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             with self.assertRaises(NeuroExecutionError) as caught:
                 run_local_inference(
                     job, manifest, self.root, self.validation_report(),
-                    self.execution(), self.root, runtime=self.fake_runtime(),
+                    self.execution(), self.local_nodes(), {}, self.root, runtime=self.fake_runtime(),
                 )
         self.assertEqual(caught.exception.code, "OUTPUT_ALREADY_EXISTS")
 

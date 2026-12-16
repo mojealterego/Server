@@ -54,12 +54,14 @@ def network_namespace_isolated() -> bool:
 
 def _check_execution(
     job: dict[str, Any], execution: dict[str, Any]
-) -> tuple[Path, list[float]]:
-    fields = {"schema", "request_id", "recording_path", "window_starts_s"}
+) -> tuple[Path, list[float], str]:
+    fields = {"schema", "request_id", "node_id", "recording_path", "window_starts_s"}
     neuro_model._require(
         type(execution) is dict and set(execution) == fields
         and execution["schema"] == "omega.universal_brain.execution.v1"
-        and execution["request_id"] == job["id"],
+        and execution["request_id"] == job["id"]
+        and isinstance(execution["node_id"], str)
+        and neuro_model.ID.fullmatch(execution["node_id"]) is not None,
         "Invalid or mismatched Universal Brain execution request",
     )
     recording = Path(execution["recording_path"])
@@ -85,7 +87,7 @@ def _check_execution(
         None,
     )
     neuro_model._require(suffix is not None, "Recording format is not supported for this modality")
-    return recording, normalized
+    return recording, normalized, execution["node_id"]
 
 
 def _copy_recording_snapshot(
@@ -181,22 +183,32 @@ def run_local_inference(
     checkpoint_dir: str | Path,
     validation_report: dict[str, Any],
     execution: dict[str, Any],
+    nodes: list[dict[str, Any]],
+    model_catalog: dict[str, Any],
     output_dir: str | Path,
     *,
+    gpu_inventory: dict[str, Any] | None = None,
+    gpu_request: dict[str, Any] | None = None,
+    now: int | None = None,
     runtime: Any | None = None,
 ) -> dict[str, Any]:
     """Run the official processor + encoder locally and persist mean token embeddings."""
     if not network_namespace_isolated():
         raise NeuroExecutionError("NETWORK_NAMESPACE_NOT_ISOLATED")
 
-    preflight = neuro_model.admit_request(
-        job, manifest, checkpoint_dir, validation_report
+    local_plan = neuro_model.plan_with_neuro_model(
+        job, manifest, checkpoint_dir, validation_report,
+        nodes, model_catalog, gpu_inventory=gpu_inventory,
+        gpu_request=gpu_request, now=now if now is not None else int(time.time()),
     )
     neuro_model._require(
-        preflight["status"] == "PRECHECK_PASS_NOT_EXECUTED",
-        "Universal Brain request did not pass preflight",
+        local_plan["status"] == "PRECHECK_PASS_NOT_EXECUTED"
+        and local_plan["execution_status"] == "NOT_EXECUTED"
+        and local_plan["placement"]["node_id"] == execution.get("node_id"),
+        "ATLAS local placement/GPU admission did not pass for the executing node",
     )
-    recording_path, starts = _check_execution(job, execution)
+    preflight = local_plan["preflight"]
+    recording_path, starts, node_id = _check_execution(job, execution)
     output_path = Path(output_dir)
     output_fd = neuro_model._open_directory_nofollow(output_path)
     output_stat = os.fstat(output_fd)
@@ -325,13 +337,15 @@ def run_local_inference(
                 "embedding_shape": list(embeddings.shape),
                 "compute_device": compute_device,
                 "network_scope": "isolated_linux_network_namespace",
+                "placement_node_id": node_id,
+                "gpu_admission": local_plan.get("gpu"),
                 "raw_recording_persisted": False,
                 "remote_dispatch": False,
                 "timestamp_unix": int(time.time()),
             }
             temp_fd = os.open(
                 temp_name,
-                os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                os.O_RDWR | os.O_CREAT | os.O_EXCL
                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
                 0o600, dir_fd=output_fd,
             )
@@ -363,7 +377,6 @@ def run_local_inference(
                     total += len(data)
                     digest.update(data)
                 neuro_model._require(total == info.st_size, "Embedding archive changed while hashing")
-                metadata["output_sha256"] = digest.hexdigest()
                 os.link(
                     temp_name, final_name,
                     src_dir_fd=output_fd, dst_dir_fd=output_fd,
@@ -380,6 +393,8 @@ def run_local_inference(
                     "embedding_shape": list(embeddings.shape),
                     "compute_device": compute_device,
                     "network_scope": "isolated_linux_network_namespace",
+                    "placement_node_id": node_id,
+                    "gpu": local_plan.get("gpu"),
                     "raw_recording_persisted": False,
                     "remote_dispatch": False,
                 }
@@ -403,9 +418,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--checkpoint-dir", type=Path, required=True)
     parser.add_argument("--validation-report", type=Path, required=True)
     parser.add_argument("--execution", type=Path, required=True)
+    parser.add_argument("--nodes", type=Path, required=True)
+    parser.add_argument("--model-catalog", type=Path, required=True)
+    parser.add_argument("--gpu-inventory", type=Path)
+    parser.add_argument("--gpu-request", type=Path)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
+        if bool(args.gpu_inventory) != bool(args.gpu_request):
+            raise NeuroExecutionError("GPU_INVENTORY_AND_REQUEST_REQUIRED_TOGETHER")
+        if args.gpu_inventory and not args.job:
+            raise NeuroExecutionError("INVALID_GPU_EXECUTION_REQUEST")
         result = run_local_inference(
             neuro_model._read_json(args.job),
             neuro_model._read_json(args.manifest),
@@ -415,7 +438,12 @@ def main(argv: list[str] | None = None) -> int:
                 max_bytes=neuro_model.MAX_VALIDATION_REPORT_BYTES,
             ),
             neuro_model._read_json(args.execution),
+            neuro_model._read_json(args.nodes),
+            neuro_model._read_json(args.model_catalog),
             args.output_dir,
+            gpu_inventory=neuro_model._read_json(args.gpu_inventory) if args.gpu_inventory else None,
+            gpu_request=neuro_model._read_json(args.gpu_request) if args.gpu_request else None,
+            now=int(time.time()) if args.gpu_inventory else None,
         )
         print(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False))
         return 0
