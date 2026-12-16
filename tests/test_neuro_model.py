@@ -14,6 +14,7 @@ from atlas.neuro_model import (
     canonical_digest, plan_with_neuro_model, validate_request,
     verify_checkpoint_bundle,
 )
+from atlas.cli import _absolute_cli_path
 from atlas.neuro_executor import (
     NeuroExecutionError, find_unshare_binary, offline_executor_environment,
     require_supported_python, run_local_inference, validate_unshare_binary,
@@ -582,6 +583,15 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             plan_with_neuro_model(
                 job, manifest, self.root, self.validation_report(), nodes, {},
             )
+
+    def test_relative_cli_paths_are_bound_to_callers_working_directory(self):
+        relative = Path("private-data") / "job.json"
+        expected = Path.cwd() / relative
+        self.assertEqual(_absolute_cli_path(relative), str(expected))
+
+    def test_absolute_cli_paths_are_preserved(self):
+        absolute = self.root / "job.json"
+        self.assertEqual(_absolute_cli_path(absolute), str(absolute))
 
     def test_namespace_launcher_accepts_private_executable(self):
         launcher = self.root / "unshare"

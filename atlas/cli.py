@@ -16,6 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CATALOG = ROOT / 'catalog' / 'model_roles.json'
 
 
+def _absolute_cli_path(path: Path) -> str:
+    path = Path(path)
+    return str(path if path.is_absolute() else Path.cwd() / path)
+
+
 def _read_json(path: Path, *, max_bytes: int = 8 * 1024 * 1024) -> Any:
     if path.is_symlink() or not path.is_file() or path.stat().st_size > max_bytes:
         raise ValueError('Missing, symlinked or oversized JSON input')
@@ -160,17 +165,17 @@ def main(argv: list[str] | None = None) -> int:
             unshare = find_unshare_binary()
             child_args = [
                 sys.executable, '-m', 'atlas.neuro_executor',
-                '--job', str(args.job), '--manifest', str(args.manifest),
-                '--checkpoint-dir', str(args.checkpoint_dir),
-                '--validation-report', str(args.validation_report),
-                '--execution', str(args.execution),
-                '--nodes', str(args.nodes), '--model-catalog', str(args.model_catalog),
-                '--output-dir', str(args.output_dir),
+                '--job', _absolute_cli_path(args.job), '--manifest', _absolute_cli_path(args.manifest),
+                '--checkpoint-dir', _absolute_cli_path(args.checkpoint_dir),
+                '--validation-report', _absolute_cli_path(args.validation_report),
+                '--execution', _absolute_cli_path(args.execution),
+                '--nodes', _absolute_cli_path(args.nodes), '--model-catalog', _absolute_cli_path(args.model_catalog),
+                '--output-dir', _absolute_cli_path(args.output_dir),
             ]
             if args.gpu_inventory:
-                child_args.extend(['--gpu-inventory', str(args.gpu_inventory)])
+                child_args.extend(['--gpu-inventory', _absolute_cli_path(args.gpu_inventory)])
             if args.gpu_request:
-                child_args.extend(['--gpu-request', str(args.gpu_request)])
+                child_args.extend(['--gpu-request', _absolute_cli_path(args.gpu_request)])
             env = offline_executor_environment(dict(os.environ))
             proc = subprocess.Popen(
                 [unshare, '--net', '--', *child_args],

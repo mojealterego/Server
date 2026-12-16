@@ -651,3 +651,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **Test inventory corrected after launcher edge cases:** 68 GPU Fabric + 62 Universal Brain = 130 new tests. The README and registry both state that none have run in this execution environment; prior full-suite counts remain historical.
+
+
+- **CLI working-directory binding:** `neuro-run` now converts every user-provided job, manifest, checkpoint, validation, execution, node, model-catalog, GPU inventory/request and output path to an absolute path using the caller's current directory before launching from the repository root. Added relative/absolute path regression cases.
