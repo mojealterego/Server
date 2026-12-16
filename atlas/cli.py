@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sys
 from typing import Any
-from . import audit, merkle, planner, remote, runner
+from . import audit, merkle, neuro_model, planner, remote, runner
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CATALOG = ROOT / 'catalog' / 'model_roles.json'
@@ -114,6 +114,16 @@ def main(argv: list[str] | None = None) -> int:
     verify.add_argument('--key', type=Path, required=True)
     verify.add_argument('--outputs', action='store_true')
     verify.add_argument('--expected-head', help='Previously anchored audit chain head (detects truncation)')
+    np = sub.add_parser('neuro-plan', help='Validate a local Universal Brain checkpoint and propose local-only ATLAS placement')
+    np.add_argument('--job', type=Path, required=True)
+    np.add_argument('--manifest', type=Path, required=True)
+    np.add_argument('--checkpoint-dir', type=Path, required=True)
+    np.add_argument('--validation-report', type=Path, required=True)
+    np.add_argument('--nodes', type=Path, required=True)
+    np.add_argument('--model-catalog', type=Path, required=True)
+    np.add_argument('--gpu-inventory', type=Path)
+    np.add_argument('--gpu-request', type=Path)
+    np.add_argument('--now', type=int)
     run = sub.add_parser('run-local', help='Call a verified local llama-server ID and audit output')
     run.add_argument('--prompt-file', type=Path, required=True)
     run.add_argument('--output', type=Path, required=True)
@@ -129,6 +139,20 @@ def main(argv: list[str] | None = None) -> int:
             result = doctor(args.model_dir, _read_json(args.catalog))
         elif args.command == 'plan':
             result = planner.plan(_read_json(args.tasks), _read_json(args.nodes), _read_json(args.catalog))
+        elif args.command == 'neuro-plan':
+            if bool(args.gpu_inventory) != bool(args.gpu_request) or bool(args.gpu_inventory) != bool(args.now):
+                raise ValueError('GPU inventory, GPU request and --now must be supplied together')
+            result = neuro_model.plan_with_neuro_model(
+                neuro_model._read_json(args.job),
+                neuro_model._read_json(args.manifest),
+                args.checkpoint_dir,
+                neuro_model._read_json(args.validation_report),
+                neuro_model._read_json(args.nodes),
+                neuro_model._read_json(args.model_catalog),
+                gpu_inventory=neuro_model._read_json(args.gpu_inventory) if args.gpu_inventory else None,
+                gpu_request=neuro_model._read_json(args.gpu_request) if args.gpu_request else None,
+                now=args.now,
+            )
         elif args.command == 'manifest':
             result = merkle.make_manifest(args.source, chunk_size=args.chunk_mib * 1024 * 1024)
             _write_json(args.output, result)
@@ -161,8 +185,10 @@ def main(argv: list[str] | None = None) -> int:
         else:
             parser.error('Unknown command')
         print(json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2))
+        if args.command == 'neuro-plan':
+            return 0 if result.get('status') == 'PRECHECK_PASS_NOT_EXECUTED' else 2
         return 0
-    except (ValueError, OSError, TypeError, json.JSONDecodeError) as exc:
+    except (ValueError, OSError, TypeError, json.JSONDecodeError, RecursionError) as exc:
         print(f'ATLAS ERROR: {exc}', file=sys.stderr)
         return 1
 

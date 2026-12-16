@@ -364,6 +364,39 @@ class UniversalBrainPreflightTests(unittest.TestCase):
                 job, manifest, self.root, self.validation_report(), nodes, {},
             )
 
+    def test_atlas_cli_exposes_universal_brain_local_plan(self):
+        job, manifest = self.job()
+        job_path = self.root / "job.json"
+        manifest_path = self.root / "manifest.json"
+        validation_path = self.root / "validation.json"
+        nodes_path = self.root / "nodes.json"
+        catalog_path = self.root / "model-catalog.json"
+        alias = "universal-brain-xtiny"
+        nodes = [{
+            "id": "local-neuro", "trust": "local",
+            "ram_available_mb": 8192, "ram_headroom_mb": 512,
+            "disk_free_bytes": 10000000, "thermal_c": 30,
+            "capabilities": ["universal-brain"], "models": [alias],
+        }]
+        job_path.write_text(json.dumps(job))
+        manifest_path.write_text(json.dumps(manifest))
+        validation_path.write_text(json.dumps(self.validation_report()))
+        nodes_path.write_text(json.dumps(nodes))
+        catalog_path.write_text("{}")
+        proc = subprocess.run(
+            [sys.executable, "-m", "atlas.cli", "neuro-plan",
+             "--job", str(job_path), "--manifest", str(manifest_path),
+             "--checkpoint-dir", str(self.root),
+             "--validation-report", str(validation_path),
+             "--nodes", str(nodes_path), "--model-catalog", str(catalog_path)],
+            text=True, capture_output=True, timeout=10,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        result = json.loads(proc.stdout)
+        self.assertEqual(result["status"], "PRECHECK_PASS_NOT_EXECUTED")
+        self.assertEqual(result["placement"]["node_id"], "local-neuro")
+        self.assertEqual(result["execution_status"], "NOT_EXECUTED")
+
     def test_cli_rejects_json_file_through_symlinked_parent_directory(self):
         job, manifest = self.job()
         real = self.root / "real-inputs"

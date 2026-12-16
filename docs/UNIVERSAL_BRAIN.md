@@ -49,6 +49,14 @@ The uploaded *Algorithms and Numerical Methods | Research* PDF is a research-top
 
 ## Verification
 
+Run the local-only placement path through the existing ATLAS CLI (all JSON inputs and checkpoint files must be owned by the current user; checkpoint directory mode 0700):
+
+```bash
+python -m atlas.cli neuro-plan --job job.json --manifest checkpoint-manifest.json --checkpoint-dir ./checkpoint --validation-report target-validation.json --nodes nodes.json --model-catalog model-catalog.json
+```
+
+For CUDA, add `--gpu-inventory inventory.json --gpu-request request.json --now UNIX_TIMESTAMP`; all three are required together. The GPU request is bound to the ATLAS-selected local node. This still returns an advisory plan only; it does not reserve the GPU or run the encoder.
+
 Run the focused offline policy tests:
 
 ```bash

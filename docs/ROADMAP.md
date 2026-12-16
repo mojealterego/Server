@@ -592,3 +592,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Universal Brain filesystem hardening:** replaced path-check-then-open sequences with directory-FD traversal and relative open calls using O_NOFOLLOW; checkpoint and JSON parent-directory symlink swaps are blocked at the opened-directory boundary. Existing ATLAS catalogue entries must match the verified checkpoint SHA-256 as well as size/format/role.
 - Added a CLI regression case for a symlinked parent directory. **NOT_RUN**: local runtime execution remains unavailable; code and test definitions are committed, not claimed as passed.
+
+
+- **ATLAS CLI integration:** added `python -m atlas.cli neuro-plan` with strict local job, manifest, validation report, node inventory and model-catalog inputs. Optional CUDA mode requires the full GPU inventory/request/timestamp tuple and uses same-node GPU Fabric admission. Exit codes distinguish preflight pass (0), policy block (2) and malformed/unsafe input (1). No executor or inference is implied.
+- Added a subprocess regression test for the public ATLAS CLI path. **NOT_RUN** pending local runtime execution.
