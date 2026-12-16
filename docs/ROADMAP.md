@@ -599,3 +599,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **CLI and verification documentation:** documented the `atlas.cli neuro-plan` entrypoint and the full local `python tools/verify.py` verification path. The historical 928-test PASS in README is explicitly labelled as a prior baseline; the 105 newly added GPU/Neuro tests are NOT_RUN until a local execution environment is available.
+
+
+- **Validation leakage checks strengthened:** target validation reports now bind dataset, split manifest and evaluation code hashes, and include pseudonymized per-unit digests for train/validation/test. Server verifies split counts, duplicate IDs and all cross-split intersections rather than trusting a single `no_unit_overlap=true` declaration. Reports are capped at 32 MiB.
+- Added regression cases for participant leakage, duplicate IDs, count/hash mismatches and invalid dataset fingerprint. This is still operator-supplied evidence, not independent proof that the dataset was represented truthfully.

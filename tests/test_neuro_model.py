@@ -55,10 +55,18 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             "target_task": "four-class visual stimulus decoding",
             "dataset_id": "synthetic-public-research-set",
             "dataset_version": "v1",
+            "dataset_sha256": "d" * 64,
+            "split_manifest_sha256": "e" * 64,
+            "evaluation_code_sha256": "f" * 64,
             "split_unit": "participant",
             "train_units": 80,
             "validation_units": 20,
             "test_units": 20,
+            "unit_hashes": {
+                "train": [hashlib.sha256(f"train-{i}".encode()).hexdigest() for i in range(80)],
+                "validation": [hashlib.sha256(f"validation-{i}".encode()).hexdigest() for i in range(20)],
+                "test": [hashlib.sha256(f"test-{i}".encode()).hexdigest() for i in range(20)],
+            },
             "no_unit_overlap": True,
             "test_set_held_out": True,
             "metric": "balanced_accuracy",
@@ -180,6 +188,34 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         job, _ = self.job(diagnostic_output=True)
         with self.assertRaises(NeuroAdmissionError):
             validate_request(job)
+
+    def test_target_validation_rejects_participant_overlap_between_splits(self):
+        job, manifest = self.job()
+        report = self.validation_report()
+        report["unit_hashes"]["test"][0] = report["unit_hashes"]["train"][0]
+        with self.assertRaises(NeuroAdmissionError):
+            self.admit(job, manifest, report)
+
+    def test_target_validation_rejects_unit_count_hash_count_mismatch(self):
+        job, manifest = self.job()
+        report = self.validation_report()
+        report["unit_hashes"]["validation"].pop()
+        with self.assertRaises(NeuroAdmissionError):
+            self.admit(job, manifest, report)
+
+    def test_target_validation_rejects_duplicate_unit_inside_split(self):
+        job, manifest = self.job()
+        report = self.validation_report()
+        report["unit_hashes"]["train"][1] = report["unit_hashes"]["train"][0]
+        with self.assertRaises(NeuroAdmissionError):
+            self.admit(job, manifest, report)
+
+    def test_target_validation_rejects_malformed_dataset_digest(self):
+        job, manifest = self.job()
+        report = self.validation_report(dataset_sha256="not-a-digest")
+        job["target_validation_sha256"] = canonical_digest(report)
+        with self.assertRaises(NeuroAdmissionError):
+            self.admit(job, manifest, report)
 
     def test_target_validation_requires_held_out_unit_disjoint_report(self):
         job, manifest = self.job()

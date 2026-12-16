@@ -22,6 +22,8 @@ SOURCE_REPOSITORY = "facebookresearch/universal-brain"
 CODE_LICENSE = "MIT"
 WEIGHTS_LICENSE = "CC-BY-NC-4.0"
 MAX_MANIFEST_BYTES = 64 * 1024
+MAX_VALIDATION_REPORT_BYTES = 32 * 1024 * 1024
+MAX_VALIDATION_UNITS_PER_SPLIT = 100_000
 MAX_CHECKPOINT_FILE_BYTES = 16 * 1024**3
 CHUNK_BYTES = 1024 * 1024
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z", re.ASCII)
@@ -84,8 +86,9 @@ JOB_FIELDS = {
 VALIDATION_FIELDS = {
     "schema", "model_revision", "modality", "model_size",
     "target_population", "target_device", "target_task",
-    "dataset_id", "dataset_version", "split_unit",
-    "train_units", "validation_units", "test_units",
+    "dataset_id", "dataset_version", "dataset_sha256",
+    "split_manifest_sha256", "evaluation_code_sha256", "split_unit",
+    "train_units", "validation_units", "test_units", "unit_hashes",
     "no_unit_overlap", "test_set_held_out",
     "metric", "direction", "score", "acceptance_threshold",
     "evaluation_protocol", "passed",
@@ -192,9 +195,33 @@ def validate_validation_report(
         _require(isinstance(value, str) and 1 <= len(value.strip()) <= 1024
                  and not any(ord(ch) < 32 for ch in value),
                  "Invalid validation report field: " + field)
-    for field in ("train_units", "validation_units", "test_units"):
-        _require(type(report[field]) is int and 1 <= report[field] <= 10_000_000,
-                 "Invalid validation unit count: " + field)
+    for field in ("dataset_sha256", "split_manifest_sha256", "evaluation_code_sha256"):
+        _require(isinstance(report[field], str) and SHA256.fullmatch(report[field]) is not None,
+                 "Invalid validation evidence digest: " + field)
+    counts = {
+        "train": report["train_units"],
+        "validation": report["validation_units"],
+        "test": report["test_units"],
+    }
+    _require(all(type(value) is int and 1 <= value <= MAX_VALIDATION_UNITS_PER_SPLIT
+                 for value in counts.values()),
+             "Validation split unit count is outside supported bounds")
+    hashes = report["unit_hashes"]
+    _require(type(hashes) is dict and set(hashes) == set(counts),
+             "Validation report must include unit hashes for all three splits")
+    seen_units: set[str] = set()
+    for split_name, expected_count in counts.items():
+        values = hashes[split_name]
+        _require(type(values) is list and len(values) == expected_count,
+                 "Unit hash count does not match declared split size: " + split_name)
+        _require(all(isinstance(value, str) and SHA256.fullmatch(value) is not None
+                     for value in values),
+                 "Unit hashes must be SHA-256 digests: " + split_name)
+        _require(len(set(values)) == len(values),
+                 "Duplicate unit hash inside split: " + split_name)
+        overlap = seen_units.intersection(values)
+        _require(not overlap, "Participant/session leakage across validation splits")
+        seen_units.update(values)
     _require(type(report["no_unit_overlap"]) is bool and report["no_unit_overlap"],
              "Validation split must declare zero unit leakage")
     _require(type(report["test_set_held_out"]) is bool and report["test_set_held_out"],
@@ -370,6 +397,14 @@ def admit_request(
             "sha256": canonical_digest(validation_report),
             "dataset_id": validation_report["dataset_id"],
             "dataset_version": validation_report["dataset_version"],
+            "dataset_sha256": validation_report["dataset_sha256"],
+            "split_manifest_sha256": validation_report["split_manifest_sha256"],
+            "evaluation_code_sha256": validation_report["evaluation_code_sha256"],
+            "split_unit_counts": {
+                "train": validation_report["train_units"],
+                "validation": validation_report["validation_units"],
+                "test": validation_report["test_units"],
+            },
             "target_population": validation_report["target_population"],
             "target_device": validation_report["target_device"],
             "target_task": validation_report["target_task"],
@@ -506,17 +541,21 @@ def _strict_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _read_json(path: Path) -> dict[str, Any]:
+def _read_json(
+    path: Path, *, max_bytes: int = MAX_MANIFEST_BYTES
+) -> dict[str, Any]:
+    _require(type(max_bytes) is int and 1 <= max_bytes <= MAX_VALIDATION_REPORT_BYTES,
+             "Invalid JSON input size limit")
     fd = _open_regular_file_nofollow(Path(path))
     try:
         st = os.fstat(fd)
         _require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1
                  and st.st_uid == os.getuid()
-                 and not st.st_mode & 0o022 and st.st_size <= MAX_MANIFEST_BYTES,
-                 "JSON input must be a current-user-owned private regular file <= 64 KiB")
+                 and not st.st_mode & 0o022 and st.st_size <= max_bytes,
+                 "JSON input must be a current-user-owned private regular file within the configured size limit")
         raw = bytearray()
-        while len(raw) <= MAX_MANIFEST_BYTES:
-            chunk = os.read(fd, min(8192, MAX_MANIFEST_BYTES + 1 - len(raw)))
+        while len(raw) <= max_bytes:
+            chunk = os.read(fd, min(65536, max_bytes + 1 - len(raw)))
             if not chunk:
                 break
             raw.extend(chunk)
@@ -524,7 +563,7 @@ def _read_json(path: Path) -> dict[str, Any]:
         _require((st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
                  == (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns),
                  "JSON input changed while reading")
-        _require(len(raw) <= MAX_MANIFEST_BYTES, "JSON input too large")
+        _require(len(raw) <= max_bytes, "JSON input exceeds the configured size limit")
     finally:
         os.close(fd)
     try:
@@ -549,7 +588,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = admit_request(
             _read_json(args.job), _read_json(args.manifest), args.checkpoint_dir,
-            _read_json(args.validation_report),
+            _read_json(args.validation_report, max_bytes=MAX_VALIDATION_REPORT_BYTES),
         )
         print(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False))
         return 0 if result["status"] == "PRECHECK_PASS_NOT_EXECUTED" else 2

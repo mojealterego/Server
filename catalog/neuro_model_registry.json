@@ -78,7 +78,7 @@
     "benchmark"
   ],
   "validation_required": true,
-  "validation_evidence": "canonical SHA-256 of aggregate target-population/device/task validation report; binds model revision/modality/size, dataset version, split unit/counts, held-out test set, zero overlap, metric/threshold and evaluation protocol; operator attestation, not third-party validation or remote attestation",
+  "validation_evidence": "canonical SHA-256 pin over aggregate target-population/device/task validation report; includes dataset/split/evaluation-code fingerprints and pseudonymized SHA-256 unit hashes for train/validation/test; Server verifies counts, digest syntax and disjointness only; operator attestation, not third-party validation or remote attestation",
   "out_of_scope": [
     "clinical diagnosis",
     "clinical monitoring",
@@ -96,5 +96,17 @@
     "placement_status": "ADVISORY_PRECHECK_ONLY",
     "executor_present": false,
     "cuda_requires_gpu_fabric_admission": true
+  },
+  "validation_report_fields": {
+    "dataset_sha256": "sha256",
+    "split_manifest_sha256": "sha256",
+    "evaluation_code_sha256": "sha256",
+    "unit_hashes": {
+      "train": "array of unique SHA-256 HMAC digests",
+      "validation": "array of unique SHA-256 HMAC digests",
+      "test": "array of unique SHA-256 HMAC digests"
+    },
+    "maximum_units_per_split": 100000,
+    "maximum_report_bytes": 33554432
   }
 }

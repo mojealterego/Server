@@ -12,7 +12,7 @@ The supplied paper reports pretraining on 113.1k hours from 526 public studies a
 - admits only the five documented modalities and their declared sample rates/window lengths;
 - admits the released xtiny/tiny/small/base checkpoint families, not the unreleased large checkpoint;
 - requires a locally present `config.json` and `model.safetensors` bundle, pinned to a 40-character model revision and a SHA-256 manifest;
-- requires an aggregate-only target validation report bound to model revision/modality/size, dataset version, split unit, counts, held-out test set, zero split-unit overlap and a metric value passing its threshold; the report itself is pinned by canonical SHA-256;
+- requires an aggregate-only target validation report bound to model revision/modality/size, dataset fingerprint, split-manifest fingerprint, evaluation-code fingerprint, split unit/counts, pseudonymized per-unit SHA-256 values, held-out test set, verified non-overlapping splits and a metric value passing its threshold; the report itself is pinned by canonical SHA-256;
 - verifies regular files, single hard-link count, no symlink path components using directory-FD traversal, bounded sizes and no group/world-writable checkpoint files;
 - requires local-only processing, no automatic network fetch, no remote dispatch, no raw neural data export, no diagnostic output and a research/benchmark purpose;
 - blocks commercial use of the supplied CC BY-NC 4.0 weights.
@@ -31,7 +31,7 @@ The values below come directly from the supplied official README's expected-inpu
 | fMRI | 1 Hz | 16 s | Detrended fs_LR 91k grayordinates; z-scored per grayordinate; 5 s after stimulus window |
 | fNIRS | 5 Hz | 16 s | HbO/HbR consecutive channels; 0.01-0.5 Hz band-pass; robust scaling clipped at ±5; pairs closer than 15 mm dropped |
 
-The preflight validates declared metadata and the aggregate validation report; it does not inspect or transform recordings. It does not estimate VRAM/RAM: those floors are operator-declared so this repository does not invent memory guarantees. It also requires a target-population/device/task validation declaration and a SHA-256 pin of the operator validation record; that pin is evidence tracking, not third-party validation or remote attestation.
+The preflight validates declared metadata and the aggregate validation report; it does not inspect or transform recordings. It does not estimate VRAM/RAM: those floors are operator-declared so this repository does not invent memory guarantees. It also requires a target-population/device/task validation report containing dataset/code fingerprints and pseudonymized split-unit digests, plus a SHA-256 pin of the operator validation record; that pin is evidence tracking, not third-party validation or remote attestation.
 
 ## Safety and execution boundary
 
@@ -49,7 +49,7 @@ The uploaded *Algorithms and Numerical Methods | Research* PDF is a research-top
 
 ## Verification
 
-Run the local-only placement path through the existing ATLAS CLI (all JSON inputs and checkpoint files must be owned by the current user; checkpoint directory mode 0700):
+Run the local-only placement path through the existing ATLAS CLI (all JSON inputs and checkpoint files must be owned by the current user; checkpoint directory mode 0700). The validation report can be up to 32 MiB because it carries hashed unit identifiers:
 
 ```bash
 python -m atlas.cli neuro-plan --job job.json --manifest checkpoint-manifest.json --checkpoint-dir ./checkpoint --validation-report target-validation.json --nodes nodes.json --model-catalog model-catalog.json
