@@ -17,8 +17,9 @@ from atlas.neuro_model import (
 )
 from atlas.cli import _absolute_cli_path, main as atlas_cli_main
 from atlas.neuro_executor import (
-    NeuroExecutionError, find_unshare_binary, offline_executor_environment,
-    require_supported_python, run_local_inference, validate_unshare_binary,
+    NeuroExecutionError, UPSTREAM_RUNTIME_VERSION, find_unshare_binary,
+    offline_executor_environment, require_supported_python, run_local_inference,
+    validate_runtime_version, validate_unshare_binary,
 )
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -221,6 +222,7 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             torch=FakeTorch(), np=fake_numpy,
             load_encoder=lambda path, **kwargs: FakeEncoder(),
             load_processor=lambda path, **kwargs: FakeProcessor(),
+            package_version=UPSTREAM_RUNTIME_VERSION,
         )
 
     def local_nodes(self):
@@ -648,6 +650,14 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         self.assertNotIn("AWS_ACCESS_KEY_ID", env)
         self.assertNotIn("HTTPS_PROXY", env)
         self.assertNotIn("ALL_PROXY", env)
+
+    def test_exact_upstream_runtime_version_is_accepted(self):
+        self.assertEqual(validate_runtime_version("0.1.1"), "0.1.1")
+
+    def test_unexpected_upstream_runtime_version_is_rejected(self):
+        with self.assertRaises(NeuroExecutionError) as caught:
+            validate_runtime_version("0.2.0")
+        self.assertEqual(caught.exception.code, "UNIVERSAL_BRAIN_VERSION_MISMATCH")
 
     def test_executor_requires_python_312_before_loading_optional_runtime(self):
         with patch("atlas.neuro_executor.sys.version_info", (3, 11)):

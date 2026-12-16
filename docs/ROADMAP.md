@@ -658,3 +658,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **CLI error-state test:** `neuro-run` now catches the executor's network-isolation error and returns a controlled CLI failure, rather than an uncaught traceback. Added a mocked failure-path test.
 - **Test inventory:** 68 GPU Fabric + 65 Universal Brain = 133 new regression cases; all still **NOT_RUN** pending a permitted local network namespace/runtime.
+
+
+- **Upstream package pin enforced at runtime:** executor checks installed distribution metadata and refuses any version other than 0.1.1; the package version is recorded with each embedding result. Added positive/negative version regression tests.
+- **Test inventory:** 68 GPU Fabric + 67 Universal Brain = 135 new cases. All remain **NOT_RUN** in this environment.

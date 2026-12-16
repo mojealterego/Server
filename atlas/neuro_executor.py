@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from importlib.metadata import PackageNotFoundError, version as package_version
 import math
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ from typing import Any
 
 from . import neuro_model
 
+UPSTREAM_RUNTIME_VERSION = "0.1.1"
 MAX_RECORDING_BYTES = 4 * 1024**3
 MAX_EMBEDDING_BYTES = 256 * 1024**2
 CHUNK_BYTES = 1024 * 1024
@@ -277,6 +279,12 @@ def _remove_tree_at(parent_fd: int, name: str) -> None:
     os.rmdir(name, dir_fd=parent_fd)
 
 
+def validate_runtime_version(installed_version: str) -> str:
+    if installed_version != UPSTREAM_RUNTIME_VERSION:
+        raise NeuroExecutionError("UNIVERSAL_BRAIN_VERSION_MISMATCH")
+    return installed_version
+
+
 def require_supported_python() -> None:
     if sys.version_info < (3, 12):
         raise NeuroExecutionError("PYTHON_312_REQUIRED")
@@ -294,11 +302,14 @@ def _load_runtime() -> SimpleNamespace:
         import numpy
         import torch
         from universal_brain import load_encoder, load_processor
-    except ImportError as exc:
+        installed_version = package_version("universal-brain")
+    except (ImportError, PackageNotFoundError) as exc:
         raise NeuroExecutionError("UNIVERSAL_BRAIN_DEPENDENCIES_MISSING") from exc
+    installed_version = validate_runtime_version(installed_version)
     return SimpleNamespace(
         np=numpy, torch=torch,
         load_encoder=load_encoder, load_processor=load_processor,
+        package_version=installed_version,
     )
 
 
@@ -399,6 +410,9 @@ def run_local_inference(
 
             if runtime is None:
                 runtime = _load_runtime()
+            runtime_version = validate_runtime_version(
+                getattr(runtime, "package_version", "")
+            )
             torch = runtime.torch
             np = runtime.np
             compute_device = "cpu"
@@ -482,6 +496,7 @@ def run_local_inference(
                 "model_id": preflight["model_id"],
                 "model_size": job["model_size"],
                 "model_revision": job["model_revision"],
+                "universal_brain_package_version": runtime_version,
                 "modality": job["modality"],
                 "checkpoint_manifest_sha256": preflight["checkpoint_manifest_sha256"],
                 "validation_report_sha256": preflight["target_validation"]["sha256"],
