@@ -626,3 +626,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **CUDA device binding:** GPU Fabric inventory now requires a unique per-node `cuda_device_index`; the selected candidate returns that index. Universal Brain uses the exact admitted `cuda:N`, verifies that device is visible, selects it explicitly and checks its free memory. It no longer assumes the admitted GPU is `cuda:0`.
 - Added GPU Fabric tests for duplicate/boolean indices and a Universal Brain test proving the runner uses the selected CUDA index. **NOT_RUN**: no local execution runtime is available.
+
+- **Test inventory / execution docs updated:** 66 GPU Fabric tests + 54 Universal Brain tests = 120 new cases, all explicitly **NOT_RUN** in this environment. The historical 928-test PASS remains a separate baseline.
+- **Official local loader wired:** `neuro-run` calls the upstream Python 3.12+ `load_processor` and `load_encoder` only with a local checkpoint directory; online Hub fetch is disabled. Local embeddings are written to a private, no-overwrite NPZ. No neural recording is routed through distributed dispatch.
+- **Device binding / constraints documented:** CUDA uses the selected GPU Fabric candidate `cuda_device_index`; local RAM and disk checks are live observations, not reservations. Network namespace creation is unavailable in this container (`unshare --net` returns `Operation not permitted`), so no local inference was launched.

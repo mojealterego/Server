@@ -2,7 +2,7 @@
 
 The current continuation adds NVIDIA RTX 6000 Ada time-sliced profiles, corrected per-physical-GPU Blackwell MIG capacity limits, NVIDIA SUMS lifecycle gates, an offline Meta FAIR Universal Brain checkpoint preflight, and a local-only ATLAS placement adapter exposed as `python -m atlas.cli neuro-plan`.
 
-**Verification boundary:** this continuation adds 63 GPU Fabric test cases and 42 Universal Brain test cases. They are committed but **NOT_RUN** in this environment. The earlier 928/928 full-suite result documented below is a historical baseline and does not include these 105 new test cases. No GitHub Actions run is substituted for local simulation. The GDP execution-node connector currently reports that its account must be linked, so local test execution and hardware qualification remain open.
+**Verification boundary:** this continuation adds 66 GPU Fabric test cases and 54 Universal Brain test cases (120 total). They are committed but **NOT_RUN** in this environment. The earlier 928/928 full-suite result documented below is a historical baseline and does not include these 120 new test cases. No GitHub Actions run is substituted for local simulation. The GDP execution-node connector currently reports that its account must be linked, so local test execution and hardware qualification remain open.
 
 Run the full local verification on the repository host:
 
@@ -17,7 +17,7 @@ python -m unittest discover -s tests -p 'test_gpu_fabric.py' -v
 python -m unittest discover -s tests -p 'test_neuro_model.py' -v
 ```
 
-Universal Brain output `PRECHECK_PASS_NOT_EXECUTED` is only a local checkpoint/policy/placement preflight. There is no model executor, no inference, no GPU reservation and no clinical capability in this change.
+Universal Brain `neuro-plan` returns only an advisory preflight. `neuro-run` has a local executor, but it requires `unshare --net`, a same-node ATLAS plan, private recording/output files and (for CUDA) exact GPU Fabric admission plus the CUDA-visible device index. The executor has synthetic tests only; it has not been run with official model weights here. It does not reserve RAM/VRAM or provide clinical capability.
 
 ---
 
