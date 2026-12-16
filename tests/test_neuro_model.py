@@ -364,6 +364,29 @@ class UniversalBrainPreflightTests(unittest.TestCase):
                 job, manifest, self.root, self.validation_report(), nodes, {},
             )
 
+    def test_cli_rejects_json_file_through_symlinked_parent_directory(self):
+        job, manifest = self.job()
+        real = self.root / "real-inputs"
+        real.mkdir(mode=0o700)
+        job_path = real / "job.json"
+        manifest_path = real / "manifest.json"
+        validation_path = real / "validation.json"
+        job_path.write_text(json.dumps(job))
+        manifest_path.write_text(json.dumps(manifest))
+        validation_path.write_text(json.dumps(self.validation_report()))
+        link = self.root / "linked-inputs"
+        link.symlink_to(real, target_is_directory=True)
+        cli = Path(__file__).resolve().parents[1] / "atlas" / "neuro_model.py"
+        proc = subprocess.run(
+            [sys.executable, str(cli), "--job", str(link / "job.json"),
+             "--manifest", str(link / "manifest.json"),
+             "--checkpoint-dir", str(self.root),
+             "--validation-report", str(link / "validation.json")],
+            text=True, capture_output=True, timeout=5,
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("symlinked directory component", proc.stderr.lower())
+
     def test_cli_rejects_duplicate_json_keys(self):
         job, manifest = self.job()
         job_path = self.root / "job.json"

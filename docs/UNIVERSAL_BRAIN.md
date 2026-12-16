@@ -13,11 +13,11 @@ The supplied paper reports pretraining on 113.1k hours from 526 public studies a
 - admits the released xtiny/tiny/small/base checkpoint families, not the unreleased large checkpoint;
 - requires a locally present `config.json` and `model.safetensors` bundle, pinned to a 40-character model revision and a SHA-256 manifest;
 - requires an aggregate-only target validation report bound to model revision/modality/size, dataset version, split unit, counts, held-out test set, zero split-unit overlap and a metric value passing its threshold; the report itself is pinned by canonical SHA-256;
-- verifies regular files, single hard-link count, no symlink path components, bounded sizes and no group/world-writable checkpoint files;
+- verifies regular files, single hard-link count, no symlink path components using directory-FD traversal, bounded sizes and no group/world-writable checkpoint files;
 - requires local-only processing, no automatic network fetch, no remote dispatch, no raw neural data export, no diagnostic output and a research/benchmark purpose;
 - blocks commercial use of the supplied CC BY-NC 4.0 weights.
 
-The model code is MIT-licensed; the published weights are CC BY-NC 4.0. That distinction is deliberate. The preflight does not silently treat an MIT code license as a commercial weight license. The checkpoint hash is an operator integrity pin, not a Meta signature or proof of provenance.
+The model code is MIT-licensed; the published weights are CC BY-NC 4.0. That distinction is deliberate. The preflight does not silently treat an MIT code license as a commercial weight license. The checkpoint hash is an operator integrity pin, not a Meta signature or proof of provenance. Existing ATLAS model-catalog entries must also match the verified checkpoint byte count and SHA-256 before placement.
 
 ## Modality input contract
 

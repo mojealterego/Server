@@ -214,23 +214,48 @@ def validate_validation_report(
     return report
 
 
-def _reject_symlink_components(path: Path) -> None:
-    _require(path.is_absolute() and all(part not in (".", "..") for part in path.parts[1:]),
-             "Checkpoint path must be absolute and cannot contain dot segments")
-    current = Path(path.anchor)
-    for part in path.parts[1:]:
-        current = current / part
-        try:
-            mode = current.lstat().st_mode
-        except OSError as exc:
-            raise NeuroAdmissionError("Checkpoint path component is unavailable") from exc
-        _require(not stat.S_ISLNK(mode), "Symlink path components are refused")
+def _validated_absolute_path(path: Path) -> Path:
+    path = Path(path).absolute()
+    _require(path.is_absolute()
+             and all(part not in (".", "..") for part in path.parts[1:]),
+             "Path must be absolute and cannot contain dot segments")
+    return path
 
 
-def _hash_regular_file(path: Path) -> tuple[str, int]:
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+def _open_directory_nofollow(path: Path) -> int:
+    path = _validated_absolute_path(path)
+    flags = (os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0))
+    fd = os.open(path.anchor, flags)
     try:
-        fd = os.open(path, flags)
+        for part in path.parts[1:]:
+            next_fd = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = next_fd
+        return fd
+    except OSError as exc:
+        os.close(fd)
+        raise NeuroAdmissionError("Path contains an unavailable or symlinked directory component") from exc
+
+
+def _open_regular_file_nofollow(path: Path) -> int:
+    path = _validated_absolute_path(path)
+    parent_fd = _open_directory_nofollow(path.parent)
+    flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    try:
+        return os.open(path.name, flags, dir_fd=parent_fd)
+    except OSError as exc:
+        raise NeuroAdmissionError("File cannot be opened safely without following symlinks") from exc
+    finally:
+        os.close(parent_fd)
+
+
+def _hash_regular_file_at(directory_fd: int, filename: str) -> tuple[str, int]:
+    flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+    try:
+        fd = os.open(filename, flags, dir_fd=directory_fd)
     except OSError as exc:
         raise NeuroAdmissionError("Checkpoint file cannot be opened safely") from exc
     try:
@@ -285,22 +310,21 @@ def verify_checkpoint_bundle(
     digest = canonical_digest(manifest)
     _require(digest == expected_manifest_sha256, "Checkpoint manifest digest mismatch")
 
-    root = Path(checkpoint_dir)
-    _reject_symlink_components(root)
+    root_fd = _open_directory_nofollow(Path(checkpoint_dir))
     try:
-        root_stat = root.stat()
-    except OSError as exc:
-        raise NeuroAdmissionError("Checkpoint directory unavailable") from exc
-    _require(stat.S_ISDIR(root_stat.st_mode) and root_stat.st_uid == os.getuid()
-             and not root_stat.st_mode & 0o077,
-             "Checkpoint directory must be current-user-owned and private (0700 or stricter)")
-    verified = {}
-    for filename in CHECKPOINT_FILES:
-        file_hash, size = _hash_regular_file(root / filename)
-        _require(file_hash == manifest["files"][filename],
-                 "Checkpoint SHA-256 mismatch: " + filename)
-        verified[filename] = {"sha256": file_hash, "size_bytes": size}
-    return {"manifest_sha256": digest, "files": verified}
+        root_stat = os.fstat(root_fd)
+        _require(stat.S_ISDIR(root_stat.st_mode) and root_stat.st_uid == os.getuid()
+                 and not root_stat.st_mode & 0o077,
+                 "Checkpoint directory must be current-user-owned and private (0700 or stricter)")
+        verified = {}
+        for filename in CHECKPOINT_FILES:
+            file_hash, size = _hash_regular_file_at(root_fd, filename)
+            _require(file_hash == manifest["files"][filename],
+                     "Checkpoint SHA-256 mismatch: " + filename)
+            verified[filename] = {"sha256": file_hash, "size_bytes": size}
+        return {"manifest_sha256": digest, "files": verified}
+    finally:
+        os.close(root_fd)
 
 
 def admit_request(
@@ -407,7 +431,8 @@ def plan_with_neuro_model(
         current = planned_catalog[model_key]
         _require(type(current) is dict and current.get("bytes") == model_bytes
                  and current.get("format") == "safetensors"
-                 and current.get("role") == "brain_encoder",
+                 and current.get("role") == "brain_encoder"
+                 and current.get("sha256") == preflight["checkpoint_files"]["model.safetensors"]["sha256"],
                  "Staged Universal Brain catalog entry conflicts with the verified checkpoint")
     else:
         planned_catalog[model_key] = {
@@ -482,13 +507,7 @@ def _strict_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _read_json(path: Path) -> dict[str, Any]:
-    path = Path(path).absolute()
-    _reject_symlink_components(path)
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    try:
-        fd = os.open(path, flags)
-    except OSError as exc:
-        raise NeuroAdmissionError("JSON input cannot be opened safely") from exc
+    fd = _open_regular_file_nofollow(Path(path))
     try:
         st = os.fstat(fd)
         _require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1

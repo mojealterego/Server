@@ -588,3 +588,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 - **NVIDIA profile capacity correction:** Blackwell MIG profile catalogue now stores the documented per-physical-GPU vGPU count (including 2× for DC-4-48Q MIG, 3× DC-4-32Q MIG, and up to 12× DC-1-2Q/DC-1-2B MIG). The inventory semantics are clarified as one physical GPU with one homogeneous selected profile; mixed MIG layouts remain explicitly unsupported.
 - **Ada family documented and regression-covered:** RTX 6000 Ada Q/B/A remain time-sliced, with vWS/vPC-or-vWS/vApps licensing and conservative mixed-profile caps taken from the supplied NVIDIA reference.
 - Added complete profile-cap table tests for all 17 Blackwell MIG and 23 Ada Q/B/A entries, plus a MIG capacity-boundary test. **NOT_RUN**: no local execution node is linked in this session; no CI result is substituted.
+
+
+- **Universal Brain filesystem hardening:** replaced path-check-then-open sequences with directory-FD traversal and relative open calls using O_NOFOLLOW; checkpoint and JSON parent-directory symlink swaps are blocked at the opened-directory boundary. Existing ATLAS catalogue entries must match the verified checkpoint SHA-256 as well as size/format/role.
+- Added a CLI regression case for a symlinked parent directory. **NOT_RUN**: local runtime execution remains unavailable; code and test definitions are committed, not claimed as passed.
