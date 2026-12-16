@@ -488,6 +488,11 @@ def run_local_inference(
             # Processor opens a private immutable snapshot, not the user path.
             processor_path = output_path.absolute() / work_name / recording_name
 
+            # Prevent user-global caches/temp files from receiving recordings or derived data.
+            os.environ["HOME"] = str(processor_path.parent)
+            os.environ["TMPDIR"] = str(processor_path.parent)
+            os.environ["XDG_CACHE_HOME"] = str(processor_path.parent / "cache")
+            Path(os.environ["XDG_CACHE_HOME"]).mkdir(mode=0o700, exist_ok=True)
             if runtime is None:
                 runtime = _load_runtime()
             runtime_version = validate_runtime_version(
@@ -548,8 +553,14 @@ def run_local_inference(
                     and inputs["channel_positions"].shape[0] == job["num_windows"],
                     "Official processor omitted the modality channel-position tensor",
                 )
-            with torch.no_grad():
-                tokens = encoder(**inputs)
+            # PyTorch does not move nested processor outputs when the module is moved.
+            # Move every tensor field to the exact device admitted by GPU Fabric.
+            model_inputs = {
+                key: value.to(compute_device) if torch.is_tensor(value) else value
+                for key, value in inputs.items()
+            }
+            with torch.inference_mode():
+                tokens = encoder(**model_inputs)
             neuro_model._require(
                 torch.is_tensor(tokens) and tokens.ndim == 3
                 and tokens.shape[0] == job["num_windows"]

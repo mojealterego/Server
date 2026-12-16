@@ -133,12 +133,16 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             nbytes = 24
 
         class FakeTensor:
-            def __init__(self, shape):
+            def __init__(self, shape, device="cpu"):
                 self.shape = shape
                 self.ndim = len(shape)
+                self.device = device
+
+            def to(self, device):
+                return FakeTensor(self.shape, str(device))
 
             def mean(self, dim):
-                return FakeTensor((self.shape[0], self.shape[2]))
+                return FakeTensor((self.shape[0], self.shape[2]), self.device)
 
             def detach(self):
                 return self
@@ -203,12 +207,15 @@ class UniversalBrainPreflightTests(unittest.TestCase):
                 return FakeTensor((inputs["x"].shape[0], 4, 3))
 
         class FakeProcessor:
+            input_devices = {}
+
             def __call__(self, recording, *, starts, duration):
                 if not Path(recording).is_file():
                     raise RuntimeError("recording snapshot missing")
                 return {
                     "x": FakeTensor((len(starts), 4, 16)),
                     "channel_positions": FakeTensor((len(starts), 4, 3)),
+                    "non_tensor_metadata": "synthetic",
                 }
 
         def savez(stream, **values):
@@ -219,10 +226,12 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             savez_compressed=savez,
             asarray=lambda value: value,
         )
+        processor = FakeProcessor()
         return SimpleNamespace(
             torch=FakeTorch(), np=fake_numpy,
             load_encoder=lambda path, **kwargs: FakeEncoder(),
-            load_processor=lambda path, **kwargs: FakeProcessor(),
+            load_processor=lambda path, **kwargs: processor,
+            processor=processor,
             package_version=UPSTREAM_RUNTIME_VERSION,
         )
 
@@ -739,6 +748,28 @@ class UniversalBrainPreflightTests(unittest.TestCase):
                     self.execution(), self.local_nodes(), {}, self.root,
                     runtime=self.fake_runtime(),
                 )
+
+    def test_cuda_executor_moves_all_processor_tensors_to_selected_device(self):
+        job, manifest = self.job(accelerator="cuda", min_vram_gb=8)
+        recording = self.root / "sample.edf"
+        recording.write_bytes(b"synthetic private EEG recording")
+        recording.chmod(0o600)
+        runtime = self.fake_runtime()
+        runtime.torch.cuda.available = True
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True), \
+             patch("atlas.neuro_executor.available_ram_mb", return_value=16384), \
+             patch("atlas.neuro_executor.available_disk_bytes", return_value=10**10):
+            result = run_local_inference(
+                job, manifest, self.root, self.validation_report(),
+                self.execution(), self.local_nodes(), {}, self.root,
+                gpu_inventory=self.passthrough_gpu_inventory(1),
+                gpu_request=self.passthrough_gpu_request(),
+                now=int(time.time()), runtime=runtime,
+            )
+        self.assertEqual(result["compute_device"], "cuda:1")
+        self.assertEqual(runtime.processor.input_devices["x"], "cuda:1")
+        self.assertEqual(runtime.processor.input_devices["channel_positions"], "cuda:1")
+        self.assertEqual(runtime.processor.input_devices.get("non_tensor_metadata"), None)
 
     def test_cuda_executor_uses_the_gpu_fabric_selected_device_index(self):
         job, manifest = self.job(accelerator="cuda", min_vram_gb=8)

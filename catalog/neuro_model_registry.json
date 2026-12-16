@@ -118,7 +118,7 @@
     "raw_recording_export": false,
     "remote_dispatch": false,
     "cuda_binding": "GPU Fabric candidate cuda_device_index; verified visible then used as cuda:N",
-    "synthetic_tests": 77,
+    "synthetic_tests": 78,
     "test_status": "NOT_RUN",
     "executor_status": "IMPLEMENTED_NOT_HARDWARE_QUALIFIED",
     "subprocess_environment": "allowlist only; PATH filters untrusted components; LD_LIBRARY_PATH rejects any unsafe component; strips credentials, proxies and user-site injection; offline Hub flags forced",
@@ -128,7 +128,9 @@
     "unsupported_formats": {
       "fnirs_nirx_hdr": "blocked until referenced companion files are included in a verified sidecar snapshot manifest"
     },
-    "concurrency": "private persistent per-request flock; one process per request ID/output directory; automatic release on process exit"
+    "concurrency": "private persistent per-request flock; one process per request ID/output directory; automatic release on process exit",
+    "device_transfer": "all tensor-valued processor inputs moved to the exact GPU Fabric cuda_device_index; inference_mode",
+    "private_environment": "HOME/TMPDIR/XDG_CACHE_HOME redirected to per-request private scratch"
   },
   "gpu_inventory_cuda_field": {
     "name": "cuda_device_index",

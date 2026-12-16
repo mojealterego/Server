@@ -689,3 +689,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **GPU profile memory gate corrected:** a vGPU candidate must expose at least the full memory allocation of its selected profile, not only the workload's lower minimum VRAM request. Passthrough continues to use the job floor because it does not allocate a vGPU profile. Added positive/negative boundary tests.
+
+
+- **CUDA tensor placement:** the official processor returns CPU tensors independently of the encoder module device. Executor now transfers every tensor-valued input field (not arbitrary metadata) to the exact GPU Fabric-selected `cuda:N`, then runs under `torch.inference_mode()`. Added a fake-runtime regression test for `x` and `channel_positions`.
+- **Private temporary/cache directories:** HOME, TMPDIR and XDG_CACHE_HOME are redirected to the per-request private scratch directory before importing the optional runtime, preventing model/processor caches or temporary data from using shared user directories.
