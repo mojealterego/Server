@@ -634,3 +634,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Runtime version guard:** Universal Brain execution now refuses Python below 3.12, matching the official Meta project metadata. The optional package pin is kept separate from Server base requirements; PyTorch CPU/CUDA wheel selection remains explicit for the deployment target.
 - **Documentation cleanup:** README now describes both `neuro-plan` and the network-isolated `neuro-run`, the optional environment, and the 120 new tests that remain **NOT_RUN**.
+
+
+- **Blue Team subprocess environment:** executor child receives a minimal allowlist preserving only runtime necessities (CUDA_VISIBLE_DEVICES, LD_LIBRARY_PATH, local PATH/HOME/TMPDIR and locale). Tokens, cloud credentials, HTTP/SOCKS proxy variables and user-site package injection are dropped. Added a redaction regression test.
+- **Test inventory corrected:** 68 GPU Fabric + 56 Universal Brain = 124 new tests; all remain **NOT_RUN** until local runtime becomes available.

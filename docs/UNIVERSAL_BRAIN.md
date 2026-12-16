@@ -76,7 +76,7 @@ python -m unittest discover -s tests -p 'test_neuro_model.py' -v
 python -m unittest discover -s tests -p 'test_gpu_fabric.py' -v
 ```
 
-These tests verify admission, aggregate validation report matching/leakage controls, malformed inputs, symlink rejection, manifest integrity, local-only placement proposals, fake-runtime executor behavior, output privacy, resource gates, CUDA device binding and license/privacy gates using synthetic files. They do not prove compatibility with installed PyTorch, MNE/NeuroSet, physical CUDA hardware or a real checkpoint. They are not model inference or hardware measurements.
+These tests verify admission, aggregate validation report matching/leakage controls, malformed inputs, symlink rejection, manifest integrity, local-only placement proposals, fake-runtime executor behavior, output privacy, resource gates, CUDA device binding, sanitized child environment and license/privacy gates using synthetic files. They do not prove compatibility with installed PyTorch, MNE/NeuroSet, physical CUDA hardware or a real checkpoint. They are not model inference or hardware measurements.
 
 
 ## Research evidence and compute boundary

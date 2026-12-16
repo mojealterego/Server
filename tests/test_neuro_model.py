@@ -15,7 +15,8 @@ from atlas.neuro_model import (
     verify_checkpoint_bundle,
 )
 from atlas.neuro_executor import (
-    NeuroExecutionError, require_supported_python, run_local_inference,
+    NeuroExecutionError, offline_executor_environment,
+    require_supported_python, run_local_inference,
 )
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -581,6 +582,26 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             plan_with_neuro_model(
                 job, manifest, self.root, self.validation_report(), nodes, {},
             )
+
+    def test_executor_environment_drops_credentials_and_proxy_settings(self):
+        env = offline_executor_environment({
+            "PATH": "/usr/bin",
+            "HOME": "/tmp/private-home",
+            "CUDA_VISIBLE_DEVICES": "2",
+            "LD_LIBRARY_PATH": "/opt/cuda/lib",
+            "HF_TOKEN": "secret-hf-token",
+            "AWS_ACCESS_KEY_ID": "secret-aws-key",
+            "HTTPS_PROXY": "http://proxy.invalid",
+            "ALL_PROXY": "socks5://proxy.invalid",
+        })
+        self.assertEqual(env["PATH"], "/usr/bin")
+        self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "2")
+        self.assertEqual(env["HF_HUB_OFFLINE"], "1")
+        self.assertEqual(env["PYTHONNOUSERSITE"], "1")
+        self.assertNotIn("HF_TOKEN", env)
+        self.assertNotIn("AWS_ACCESS_KEY_ID", env)
+        self.assertNotIn("HTTPS_PROXY", env)
+        self.assertNotIn("ALL_PROXY", env)
 
     def test_executor_requires_python_312_before_loading_optional_runtime(self):
         with patch("atlas.neuro_executor.sys.version_info", (3, 11)):

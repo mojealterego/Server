@@ -42,6 +42,27 @@ class NeuroExecutionError(RuntimeError):
         super().__init__(code)
 
 
+def offline_executor_environment(source: dict[str, str] | None = None) -> dict[str, str]:
+    """Build a minimal environment; intentionally drop credentials and proxy variables."""
+    source = os.environ if source is None else source
+    allowed = (
+        "PATH", "LANG", "LC_ALL", "LD_LIBRARY_PATH",
+        "CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER",
+        "HOME", "TMPDIR", "TERMUX_PREFIX", "PREFIX",
+    )
+    env = {key: source[key] for key in allowed if key in source}
+    env.update({
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+        "HF_DATASETS_OFFLINE": "1",
+        "HF_HUB_DISABLE_TELEMETRY": "1",
+        "PYTHONNOUSERSITE": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "TOKENIZERS_PARALLELISM": "false",
+    })
+    return env
+
+
 def network_namespace_isolated() -> bool:
     """Return true only when this process has a net namespace distinct from PID 1."""
     try:

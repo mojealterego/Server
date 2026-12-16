@@ -2,7 +2,7 @@
 
 The current continuation adds NVIDIA RTX 6000 Ada time-sliced profiles, corrected per-physical-GPU Blackwell MIG capacity limits, NVIDIA SUMS lifecycle gates, an offline Meta FAIR Universal Brain checkpoint preflight, and a local-only ATLAS placement adapter exposed as `python -m atlas.cli neuro-plan`.
 
-**Verification boundary:** this continuation adds 66 GPU Fabric test cases and 54 Universal Brain test cases (120 total). They are committed but **NOT_RUN** in this environment. The earlier 928/928 full-suite result documented below is a historical baseline and does not include these 120 new test cases. No GitHub Actions run is substituted for local simulation. The GDP execution-node connector currently reports that its account must be linked, so local test execution and hardware qualification remain open.
+**Verification boundary:** this continuation adds 68 GPU Fabric test cases and 56 Universal Brain test cases (124 total). They are committed but **NOT_RUN** in this environment. The earlier 928/928 full-suite result documented below is a historical baseline and does not include these 124 new test cases. No GitHub Actions run is substituted for local simulation. The GDP execution-node connector reports that its account must be linked; this runtime also refuses `unshare --net` with `Operation not permitted`. Local test execution and hardware qualification remain open.
 
 Run the full local verification on the repository host:
 

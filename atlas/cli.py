@@ -11,6 +11,7 @@ import subprocess
 import sys
 from typing import Any
 from . import audit, merkle, neuro_model, planner, remote, runner
+from .neuro_executor import offline_executor_environment
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CATALOG = ROOT / 'catalog' / 'model_roles.json'
@@ -173,13 +174,7 @@ def main(argv: list[str] | None = None) -> int:
                 child_args.extend(['--gpu-inventory', str(args.gpu_inventory)])
             if args.gpu_request:
                 child_args.extend(['--gpu-request', str(args.gpu_request)])
-            env = os.environ.copy()
-            env.update({
-                'HF_HUB_OFFLINE': '1',
-                'TRANSFORMERS_OFFLINE': '1',
-                'HF_DATASETS_OFFLINE': '1',
-                'HF_HUB_DISABLE_TELEMETRY': '1',
-            })
+            env = offline_executor_environment(dict(os.environ))
             proc = subprocess.Popen(
                 [unshare, '--net', '--', *child_args],
                 cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
