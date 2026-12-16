@@ -589,6 +589,20 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         launcher.chmod(0o700)
         self.assertEqual(validate_unshare_binary(launcher), str(launcher.resolve()))
 
+    def test_namespace_launcher_rejects_missing_binary_path(self):
+        with self.assertRaises(NeuroExecutionError) as caught:
+            validate_unshare_binary(self.root / "missing-unshare")
+        self.assertEqual(caught.exception.code, "UNSAFE_NETWORK_NAMESPACE_TOOL")
+
+    def test_namespace_launcher_rejects_symlink_loop(self):
+        launcher_a = self.root / "unshare-a"
+        launcher_b = self.root / "unshare-b"
+        launcher_a.symlink_to(launcher_b)
+        launcher_b.symlink_to(launcher_a)
+        with self.assertRaises(NeuroExecutionError) as caught:
+            validate_unshare_binary(launcher_a)
+        self.assertEqual(caught.exception.code, "UNSAFE_NETWORK_NAMESPACE_TOOL")
+
     def test_namespace_launcher_rejects_group_or_world_writable_executable(self):
         launcher = self.root / "unshare"
         launcher.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")

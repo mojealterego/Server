@@ -69,7 +69,7 @@ def validate_unshare_binary(path: Path) -> str:
     try:
         resolved = Path(path).resolve(strict=True)
         fd = neuro_model._open_regular_file_nofollow(resolved)
-    except OSError as exc:
+    except (OSError, RuntimeError, neuro_model.NeuroAdmissionError) as exc:
         raise NeuroExecutionError("UNSAFE_NETWORK_NAMESPACE_TOOL") from exc
     try:
         info = os.fstat(fd)
@@ -83,7 +83,7 @@ def validate_unshare_binary(path: Path) -> str:
             "Network namespace launcher must be a non-writable, single-link executable",
         )
         return str(resolved)
-    except NeuroAdmissionError as exc:
+    except neuro_model.NeuroAdmissionError as exc:
         raise NeuroExecutionError("UNSAFE_NETWORK_NAMESPACE_TOOL") from exc
     finally:
         os.close(fd)

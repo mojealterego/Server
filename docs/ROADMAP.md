@@ -645,3 +645,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Network launcher trust gate:** `neuro-run` now validates the resolved `unshare` binary before executing it: regular file, executable, single-link, root/current-user owned, no group/world write, no setuid/setgid/sticky bits. Added three tests for private, writable and non-executable launchers.
 - **Test inventory:** 68 GPU Fabric + 60 Universal Brain = 128 new cases. All remain **NOT_RUN**; this change adds test coverage definitions, not an execution result.
+
+
+- **Launcher error handling fixed:** unsafe/missing/symlink-loop `unshare` paths now return a stable `UNSAFE_NETWORK_NAMESPACE_TOOL` code; no unbound exception symbol remains. Added two edge-case tests for missing binary and symlink loop.
