@@ -18,7 +18,7 @@ NOW = 1_800_000_000
 def inventory(*, license_state="ACTIVE", edition="vWS", seats_total=128,
               seats_used=0, observed_at=NOW, mode="vgpu_mig", profile="DC-4-96Q MIG",
               free=96, active=0, health="healthy", numa=0, mig_profile="4g.96gb+gfx",
-              model=BLACKWELL_SERVER, vram=96):
+              model=BLACKWELL_SERVER, vram=96, cuda_index=0):
     return {
         "schema": "omega.gpu.inventory.v1",
         "observed_at": observed_at,
@@ -38,6 +38,7 @@ def inventory(*, license_state="ACTIVE", edition="vWS", seats_total=128,
             "profile": profile, "vram_gb": vram, "free_vram_gb": free,
             "active_vgpus": active, "numa_node": numa, "driver_version": "580.126.09",
             "hypervisor": "kvm", "health": health, "mig_profile": mig_profile,
+            "cuda_device_index": cuda_index,
         }],
     }
 
@@ -197,6 +198,27 @@ class GPUFabricTests(unittest.TestCase):
             {name: PROFILES[name]["max_per_gpu"] for name in expected},
             expected,
         )
+
+    def test_inventory_rejects_duplicate_cuda_device_indices_on_one_node(self):
+        doc = inventory()
+        second = copy.deepcopy(doc["gpus"][0])
+        second["id"] = "gpu1"
+        doc["gpus"].append(second)
+        with self.assertRaises(GPUAdmissionError):
+            validate_inventory(doc, NOW)
+
+    def test_admission_candidate_returns_explicit_cuda_device_index(self):
+        doc = inventory()
+        doc["gpus"][0]["cuda_device_index"] = 3
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["candidate"]["cuda_device_index"], 3)
+
+    def test_inventory_rejects_boolean_cuda_device_index(self):
+        doc = inventory()
+        doc["gpus"][0]["cuda_device_index"] = True
+        with self.assertRaises(GPUAdmissionError):
+            validate_inventory(doc, NOW)
 
     def test_profile_catalog_separates_mig_and_timeslicing(self):
         self.assertEqual(PROFILES["DC-4-96Q MIG"]["mode"], "vgpu_mig")

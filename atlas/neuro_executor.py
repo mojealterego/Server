@@ -347,13 +347,26 @@ def run_local_inference(
                     torch.cuda.is_available(),
                     "CUDA requested but unavailable",
                 )
-                free_bytes, _total_bytes = torch.cuda.mem_get_info(0)
+                admitted_gpu = local_plan.get("gpu")
+                neuro_model._require(
+                    type(admitted_gpu) is dict
+                    and type(admitted_gpu.get("cuda_device_index")) is int
+                    and 0 <= admitted_gpu["cuda_device_index"] < 128,
+                    "GPU Fabric did not return a usable CUDA-visible device index",
+                )
+                cuda_index = admitted_gpu["cuda_device_index"]
+                neuro_model._require(
+                    cuda_index < torch.cuda.device_count(),
+                    "Admitted CUDA device index is not visible to this process",
+                )
+                torch.cuda.set_device(cuda_index)
+                free_bytes, _total_bytes = torch.cuda.mem_get_info(cuda_index)
                 required = job["min_vram_gb"] * 1024**3
                 neuro_model._require(
                     free_bytes >= required,
                     "Observed free CUDA memory is below the request floor",
                 )
-                compute_device = "cuda:0"
+                compute_device = f"cuda:{cuda_index}"
 
             processor = runtime.load_processor(
                 Path(checkpoint_dir), device=job["modality"]
@@ -418,6 +431,8 @@ def run_local_inference(
                 "window_duration_s": float(job["window_duration_s"]),
                 "embedding_shape": list(embeddings.shape),
                 "compute_device": compute_device,
+                "cuda_device_index": local_plan.get("gpu", {}).get("cuda_device_index")
+                    if job["accelerator"] == "cuda" else None,
                 "network_scope": "isolated_linux_network_namespace",
                 "placement_node_id": node_id,
                 "gpu_admission": local_plan.get("gpu"),
@@ -474,6 +489,8 @@ def run_local_inference(
                     "output_sha256": digest.hexdigest(),
                     "embedding_shape": list(embeddings.shape),
                     "compute_device": compute_device,
+                    "cuda_device_index": local_plan.get("gpu", {}).get("cuda_device_index")
+                        if job["accelerator"] == "cuda" else None,
                     "network_scope": "isolated_linux_network_namespace",
                     "placement_node_id": node_id,
                     "gpu": local_plan.get("gpu"),

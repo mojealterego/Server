@@ -150,7 +150,29 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             def all(self):
                 return SimpleNamespace(item=lambda: True)
 
+        class FakeCuda:
+            available = False
+            device = None
+
+            @classmethod
+            def is_available(cls):
+                return cls.available
+
+            @classmethod
+            def device_count(cls):
+                return 2
+
+            @classmethod
+            def mem_get_info(cls, index):
+                return 16 * 1024**3, 32 * 1024**3
+
+            @classmethod
+            def set_device(cls, index):
+                cls.device = index
+
         class FakeTorch:
+            cuda = FakeCuda
+
             @staticmethod
             def is_tensor(value):
                 return isinstance(value, FakeTensor)
@@ -162,11 +184,6 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             @staticmethod
             def no_grad():
                 return nullcontext()
-
-            class cuda:
-                @staticmethod
-                def is_available():
-                    return False
 
         class FakeEncoder:
             def to(self, device):
@@ -221,6 +238,52 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         }
         value.update(overrides)
         return value
+
+    def passthrough_gpu_inventory(self, cuda_index=1):
+        now = int(time.time())
+        return {
+            "schema": "omega.gpu.inventory.v1",
+            "observed_at": now,
+            "license": {
+                "edition": "none", "state": "UNKNOWN",
+                "valid_from": 0, "valid_until": now + 3600,
+                "seats_total": 0, "seats_used": 0,
+            },
+            "host_compatibility": {
+                "status": "VERIFIED", "matrix_sha256": "a" * 64,
+                "hypervisor_release": "Bare metal",
+                "vgpu_manager_release": "not-applicable",
+                "vgpu_branch": "21.1", "support_phase": "FS",
+                "support_phase_verified": True,
+                "hypervisor_support": "SUPPORTED",
+                "support_evidence_sha256": "b" * 64,
+            },
+            "gpus": [{
+                "id": "local-gpu-0", "node_id": "local-neuro",
+                "model": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+                "mode": "passthrough", "profile": None,
+                "vram_gb": 96, "free_vram_gb": 48,
+                "active_vgpus": 0, "numa_node": 0,
+                "driver_version": "580.126.09", "hypervisor": "bare_metal",
+                "health": "healthy", "mig_profile": None,
+                "cuda_device_index": cuda_index,
+            }],
+        }
+
+    def passthrough_gpu_request(self):
+        return {
+            "schema": "omega.gpu.request.v1",
+            "id": "brain-gpu-request",
+            "node_id": "local-neuro",
+            "mode": "passthrough",
+            "profile": None,
+            "min_vram_gb": 8,
+            "license_edition": "none",
+            "numa_node": None,
+            "allow_passthrough": True,
+            "requires_new_features": False,
+            "requires_new_hypervisor_support": False,
+        }
 
     def execute_fake(self, job, manifest, execution=None, *, report=None):
         with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True), \
@@ -544,6 +607,27 @@ class UniversalBrainPreflightTests(unittest.TestCase):
                     self.execution(), self.local_nodes(), {}, self.root,
                     runtime=self.fake_runtime(),
                 )
+
+    def test_cuda_executor_uses_the_gpu_fabric_selected_device_index(self):
+        job, manifest = self.job(accelerator="cuda", min_vram_gb=8)
+        recording = self.root / "sample.edf"
+        recording.write_bytes(b"synthetic private EEG recording")
+        recording.chmod(0o600)
+        runtime = self.fake_runtime()
+        runtime.torch.cuda.available = True
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True), \
+             patch("atlas.neuro_executor.available_ram_mb", return_value=16384), \
+             patch("atlas.neuro_executor.available_disk_bytes", return_value=10**10):
+            result = run_local_inference(
+                job, manifest, self.root, self.validation_report(),
+                self.execution(), self.local_nodes(), {},
+                self.root, gpu_inventory=self.passthrough_gpu_inventory(1),
+                gpu_request=self.passthrough_gpu_request(),
+                now=int(time.time()), runtime=runtime,
+            )
+        self.assertEqual(result["compute_device"], "cuda:1")
+        self.assertEqual(result["cuda_device_index"], 1)
+        self.assertEqual(runtime.torch.cuda.device, 1)
 
     def test_cuda_local_executor_requires_gpu_fabric_request(self):
         job, manifest = self.job(accelerator="cuda", min_vram_gb=8)

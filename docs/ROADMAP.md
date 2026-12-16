@@ -622,3 +622,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Disk TOCTOU reduction:** live free-space check now uses `fstatvfs` on the already-open output directory descriptor, not a second path lookup. Duplicate output detection runs before input-file probing and refuses overwrite deterministically.
 - **Environment simulation result:** the available host has `unshare`, but `unshare --net` returns `Operation not permitted`; this runner therefore cannot execute Universal Brain locally and the default fail-closed behavior is confirmed at the OS boundary.
+
+
+- **CUDA device binding:** GPU Fabric inventory now requires a unique per-node `cuda_device_index`; the selected candidate returns that index. Universal Brain uses the exact admitted `cuda:N`, verifies that device is visible, selects it explicitly and checks its free memory. It no longer assumes the admitted GPU is `cuda:0`.
+- Added GPU Fabric tests for duplicate/boolean indices and a Universal Brain test proving the runner uses the selected CUDA index. **NOT_RUN**: no local execution runtime is available.

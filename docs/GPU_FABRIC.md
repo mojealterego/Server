@@ -12,7 +12,7 @@ The catalog is restricted to the NVIDIA RTX PRO 6000 Blackwell Server Edition pr
 - Time-sliced B profiles: `DC-3B`, `DC-2B`; MIG B profiles: `DC-1-3B MIG`, `DC-1-2B MIG`.
 - Q requires vWS. B requires vPC or vWS. The code does not infer a compatible host driver/hypervisor from a GPU model; the host tuple still needs separate NVIDIA release-matrix verification.
 
-Each inventory row includes the ATLAS node_id and represents one physical GPU resource with one selected homogeneous profile; for MIG, mig_profile identifies the NVIDIA instance layout. Mixed MIG profile layouts on one physical GPU are not modelled. MIG profiles require the exact matching MIG instance profile (for example `DC-4-96Q MIG` → `4g.96gb+gfx`). Time-sliced profiles cannot carry a MIG instance profile. A passthrough request is a separate mode and does not consume a vGPU license seat.
+Each inventory row includes the ATLAS node_id, a unique per-node `cuda_device_index` matching the worker process's CUDA-visible enumeration, and represents one physical GPU resource with one selected homogeneous profile; for MIG, mig_profile identifies the NVIDIA instance layout. Mixed MIG profile layouts on one physical GPU are not modelled. MIG profiles require the exact matching MIG instance profile (for example `DC-4-96Q MIG` → `4g.96gb+gfx`). Time-sliced profiles cannot carry a MIG instance profile. A passthrough request is a separate mode and does not consume a vGPU license seat.
 
 
 ## NVIDIA RTX 6000 Ada profile family
@@ -40,7 +40,7 @@ The uploaded Hetzner documentation describes data-center locations and networkin
 
 ## Contract
 
-Input schemas are strict and reject unknown keys, duplicate IDs, stale/future inventory, unverified host compatibility, unsupported GPU models, invalid driver version strings, mismatched mode/profile pairs, mismatched MIG instance profiles, per-physical-GPU vGPU caps, invalid license ranges and malformed resource counts. Candidate order is deterministic. The inventory digest binds the proposal to the exact observed input. The output is advisory admission only, not a reservation or attestation. `plan_with_gpu()` is not yet a runtime executor and does not reserve the GPU between planning and dispatch; the dispatch layer must revalidate before claim/start.
+Input schemas are strict and reject unknown keys, duplicate IDs or CUDA-visible indices on one node, stale/future inventory, unverified host compatibility, unsupported GPU models, invalid driver version strings, mismatched mode/profile pairs, mismatched MIG instance profiles, per-physical-GPU vGPU caps, invalid license ranges and malformed resource counts. Candidate order is deterministic. The inventory digest binds the proposal to the exact observed input. The selected candidate returns the exact CUDA-visible device index so a local executor does not silently substitute `cuda:0`; the index is still an operator/agent observation, not PCIe hardware attestation. The output is advisory admission only, not a reservation or attestation. `plan_with_gpu()` is not yet a runtime executor and does not reserve the GPU between planning and dispatch; the dispatch layer must revalidate before claim/start.
 
 ## Verification
 
