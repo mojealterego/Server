@@ -642,6 +642,19 @@ class UniversalBrainPreflightTests(unittest.TestCase):
         with self.assertRaises(NeuroExecutionError):
             validate_unshare_binary(launcher)
 
+    def test_executor_environment_rejects_world_writable_path_directory(self):
+        unsafe = self.root / "public-bin"
+        unsafe.mkdir(mode=0o700)
+        unsafe.chmod(0o777)
+        with self.assertRaises(NeuroExecutionError) as caught:
+            offline_executor_environment({"PATH": str(unsafe)})
+        self.assertEqual(caught.exception.code, "UNSAFE_EXECUTION_ENVIRONMENT")
+
+    def test_executor_environment_rejects_relative_library_search_path(self):
+        with self.assertRaises(NeuroExecutionError) as caught:
+            offline_executor_environment({"LD_LIBRARY_PATH": "relative/lib"})
+        self.assertEqual(caught.exception.code, "UNSAFE_EXECUTION_ENVIRONMENT")
+
     def test_executor_environment_drops_credentials_and_proxy_settings(self):
         env = offline_executor_environment({
             "PATH": "/usr/bin",

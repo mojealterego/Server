@@ -45,15 +45,45 @@ class NeuroExecutionError(RuntimeError):
         super().__init__(code)
 
 
+def _validated_environment_path(value: str, field: str) -> str:
+    neuro_model._require(isinstance(value, str) and value, "Empty execution environment path: " + field)
+    resolved_paths = []
+    for item in value.split(os.pathsep):
+        neuro_model._require(bool(item), "Empty path component in execution environment: " + field)
+        path = Path(item)
+        neuro_model._require(path.is_absolute(), "Relative path component refused: " + field)
+        try:
+            resolved = path.resolve(strict=True)
+            directory_fd = neuro_model._open_directory_nofollow(resolved)
+        except (OSError, RuntimeError, neuro_model.NeuroAdmissionError) as exc:
+            raise NeuroExecutionError("UNSAFE_EXECUTION_ENVIRONMENT") from exc
+        try:
+            info = os.fstat(directory_fd)
+            neuro_model._require(
+                stat.S_ISDIR(info.st_mode)
+                and info.st_uid in (0, os.getuid())
+                and not info.st_mode & 0o022,
+                "Execution environment path directory is group/world writable or untrusted: " + field,
+            )
+        except neuro_model.NeuroAdmissionError as exc:
+            raise NeuroExecutionError("UNSAFE_EXECUTION_ENVIRONMENT") from exc
+        finally:
+            os.close(directory_fd)
+        resolved_paths.append(str(resolved))
+    return os.pathsep.join(resolved_paths)
+
+
 def offline_executor_environment(source: dict[str, str] | None = None) -> dict[str, str]:
-    """Build a minimal environment; intentionally drop credentials and proxy variables."""
+    """Build a minimal environment; strips credentials and validates code/library search paths."""
     source = os.environ if source is None else source
     allowed = (
-        "PATH", "LANG", "LC_ALL", "LD_LIBRARY_PATH",
-        "CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER",
+        "LANG", "LC_ALL", "CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER",
         "HOME", "TMPDIR", "TERMUX_PREFIX", "PREFIX",
     )
     env = {key: source[key] for key in allowed if key in source}
+    for key in ("PATH", "LD_LIBRARY_PATH"):
+        if key in source and source[key]:
+            env[key] = _validated_environment_path(source[key], key)
     env.update({
         "HF_HUB_OFFLINE": "1",
         "TRANSFORMERS_OFFLINE": "1",

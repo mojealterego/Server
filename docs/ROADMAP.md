@@ -669,3 +669,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **NIRx fNIRS safety boundary:** official Meta's processor accepts NIRx `.hdr`, but Server's single-file snapshot cannot guarantee all referenced companion files. The executor now has an explicit negative test and documentation that this format remains blocked until multi-file sidecar handling exists. It does not silently process incomplete recordings.
+
+
+- **Dynamic loader/search-path hardening:** `PATH` and `LD_LIBRARY_PATH` entries are now required to be absolute, existing directories owned by root/current user and not group/world writable; empty/relative components fail closed. Added negative tests for public writeable PATH and relative library paths.
+- **Test inventory:** 68 GPU Fabric + 70 Universal Brain = 138 new cases, all **NOT_RUN**.
