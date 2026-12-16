@@ -542,7 +542,11 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
             continue
         if request["numa_node"] is not None and gpu["numa_node"] != request["numa_node"]:
             continue
-        if gpu["free_vram_gb"] < request["min_vram_gb"]:
+        required_free_vram_gb = max(
+            request["min_vram_gb"],
+            profile["vram_gb"] if profile is not None else request["min_vram_gb"],
+        )
+        if gpu["free_vram_gb"] < required_free_vram_gb:
             continue
         if profile is not None:
             if gpu["profile"] != request["profile"]:

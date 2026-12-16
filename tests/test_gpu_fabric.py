@@ -233,6 +233,32 @@ class GPUFabricTests(unittest.TestCase):
         decision = admit(doc, request(), NOW)
         self.assertIsNone(decision["candidate"]["cuda_device_index"])
 
+    def test_vgpu_profile_requires_full_profile_memory_not_only_job_floor(self):
+        doc = inventory(
+            mode="vgpu_timesliced", profile="DC-96Q",
+            mig_profile=None, vram=96, free=48,
+        )
+        req = request(
+            mode="vgpu_timesliced", profile="DC-96Q",
+            min_vram=8, license_edition="vWS",
+        )
+        result = admit(doc, req, NOW)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], "NO_ELIGIBLE_GPU")
+
+    def test_passthrough_uses_operator_minimum_not_vgpu_profile_memory(self):
+        doc = inventory(
+            mode="passthrough", profile=None, mig_profile=None,
+            vram=96, free=8,
+        )
+        doc["license"]["edition"] = "none"
+        doc["license"]["state"] = "UNKNOWN"
+        req = request(
+            mode="passthrough", profile=None, min_vram=8,
+            license_edition="none", allow_passthrough=True,
+        )
+        self.assertEqual(admit(doc, req, NOW)["status"], "READY")
+
     def test_profile_catalog_separates_mig_and_timeslicing(self):
         self.assertEqual(PROFILES["DC-4-96Q MIG"]["mode"], "vgpu_mig")
         self.assertEqual(PROFILES["DC-96Q"]["mode"], "vgpu_timesliced")

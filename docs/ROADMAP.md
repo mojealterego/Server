@@ -686,3 +686,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **Same-request concurrency fence:** added a private per-request lock file acquired with non-blocking `flock`. A second process with the same request ID is refused as `REQUEST_ALREADY_RUNNING`; lock ownership is process-scoped and released automatically on process exit. Insecure pre-existing lock files fail closed. Added two concurrency/permission tests.
+
+
+- **GPU profile memory gate corrected:** a vGPU candidate must expose at least the full memory allocation of its selected profile, not only the workload's lower minimum VRAM request. Passthrough continues to use the job floor because it does not allocate a vGPU profile. Added positive/negative boundary tests.
