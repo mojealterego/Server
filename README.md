@@ -1,3 +1,26 @@
+# Kontynuacja 2026-12-16 — NVIDIA GPU Fabric + Universal Brain
+
+The current continuation adds NVIDIA RTX 6000 Ada time-sliced profiles, corrected per-physical-GPU Blackwell MIG capacity limits, NVIDIA SUMS lifecycle gates, an offline Meta FAIR Universal Brain checkpoint preflight, and a local-only ATLAS placement adapter exposed as `python -m atlas.cli neuro-plan`.
+
+**Verification boundary:** this continuation adds 63 GPU Fabric test cases and 42 Universal Brain test cases. They are committed but **NOT_RUN** in this environment. The earlier 928/928 full-suite result documented below is a historical baseline and does not include these 105 new test cases. No GitHub Actions run is substituted for local simulation. The GDP execution-node connector currently reports that its account must be linked, so local test execution and hardware qualification remain open.
+
+Run the full local verification on the repository host:
+
+```bash
+python tools/verify.py
+```
+
+The runner discovers the full test suite, compiles Python modules, checks shell syntax, and executes the repository's existing offline simulations. Focused new tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_gpu_fabric.py' -v
+python -m unittest discover -s tests -p 'test_neuro_model.py' -v
+```
+
+Universal Brain output `PRECHECK_PASS_NOT_EXECUTED` is only a local checkpoint/policy/placement preflight. There is no model executor, no inference, no GPU reservation and no clinical capability in this change.
+
+---
+
 # OMEGA-X v5.4a + STORAGE-05 development
 
 Same-host authority lock and quiesced coordinator checkpoints with verified lease/replay and completed CAS recovery; pinned three-share SMB recovery sets with verified replica failover and atomic offline publication. See [HA recovery](docs/HA_CONTROL_PLANE.md) and [storage recovery](docs/STORAGE_FAILOVER.md). 21 focused cases passed. Cross-host HA, automatic SMB failover and full-repository/physical qualification remain open.

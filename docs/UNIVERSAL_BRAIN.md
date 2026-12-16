@@ -57,6 +57,8 @@ python -m atlas.cli neuro-plan --job job.json --manifest checkpoint-manifest.jso
 
 For CUDA, add `--gpu-inventory inventory.json --gpu-request request.json --now UNIX_TIMESTAMP`; all three are required together. The GPU request is bound to the ATLAS-selected local node. This still returns an advisory plan only; it does not reserve the GPU or run the encoder.
 
+Run the complete repository verification on the target Linux host with `python tools/verify.py`. This performs unittest discovery across the repository, Python compile checks and the established deterministic simulation gates; it does not claim physical GPU/Android/VPS qualification.
+
 Run the focused offline policy tests:
 
 ```bash
