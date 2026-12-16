@@ -5,6 +5,9 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
+import signal
+import subprocess
 import sys
 from typing import Any
 from . import audit, merkle, neuro_model, planner, remote, runner
@@ -124,6 +127,14 @@ def main(argv: list[str] | None = None) -> int:
     np.add_argument('--gpu-inventory', type=Path)
     np.add_argument('--gpu-request', type=Path)
     np.add_argument('--now', type=int)
+    nr = sub.add_parser('neuro-run', help='Run one local-only Universal Brain embedding job in an isolated network namespace')
+    nr.add_argument('--job', type=Path, required=True)
+    nr.add_argument('--manifest', type=Path, required=True)
+    nr.add_argument('--checkpoint-dir', type=Path, required=True)
+    nr.add_argument('--validation-report', type=Path, required=True)
+    nr.add_argument('--execution', type=Path, required=True)
+    nr.add_argument('--output-dir', type=Path, required=True)
+    nr.add_argument('--timeout', type=int, default=1800)
     run = sub.add_parser('run-local', help='Call a verified local llama-server ID and audit output')
     run.add_argument('--prompt-file', type=Path, required=True)
     run.add_argument('--output', type=Path, required=True)
@@ -139,6 +150,55 @@ def main(argv: list[str] | None = None) -> int:
             result = doctor(args.model_dir, _read_json(args.catalog))
         elif args.command == 'plan':
             result = planner.plan(_read_json(args.tasks), _read_json(args.nodes), _read_json(args.catalog))
+        elif args.command == 'neuro-run':
+            if type(args.timeout) is not int or not 1 <= args.timeout <= 86400:
+                raise ValueError('Neuro execution timeout must be 1..86400 seconds')
+            unshare = shutil.which('unshare')
+            if not unshare:
+                raise ValueError('NETWORK_NAMESPACE_UNAVAILABLE')
+            child_args = [
+                sys.executable, '-m', 'atlas.neuro_executor',
+                '--job', str(args.job), '--manifest', str(args.manifest),
+                '--checkpoint-dir', str(args.checkpoint_dir),
+                '--validation-report', str(args.validation_report),
+                '--execution', str(args.execution), '--output-dir', str(args.output_dir),
+            ]
+            env = os.environ.copy()
+            env.update({
+                'HF_HUB_OFFLINE': '1',
+                'TRANSFORMERS_OFFLINE': '1',
+                'HF_DATASETS_OFFLINE': '1',
+                'HF_HUB_DISABLE_TELEMETRY': '1',
+            })
+            proc = subprocess.Popen(
+                [unshare, '--net', '--', *child_args],
+                cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, start_new_session=True,
+            )
+            try:
+                stdout, stderr = proc.communicate(timeout=args.timeout)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                try:
+                    proc.communicate(timeout=2)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    proc.communicate()
+                print('UNIVERSAL BRAIN EXECUTOR: EXECUTION_TIMEOUT', file=sys.stderr)
+                return 2
+            if proc.returncode != 0:
+                if stderr:
+                    print(stderr[-2000:], file=sys.stderr)
+                return 2 if proc.returncode == 2 else 1
+            print(stdout, end='')
+            return 0
         elif args.command == 'neuro-plan':
             if bool(args.gpu_inventory) != bool(args.gpu_request) or bool(args.gpu_inventory) != bool(args.now):
                 raise ValueError('GPU inventory, GPU request and --now must be supplied together')

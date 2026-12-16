@@ -13,6 +13,12 @@ from atlas.neuro_model import (
     canonical_digest, plan_with_neuro_model, validate_request,
     verify_checkpoint_bundle,
 )
+from atlas.neuro_executor import (
+    NeuroExecutionError, run_local_inference,
+)
+from types import SimpleNamespace
+from unittest.mock import patch
+from contextlib import nullcontext
 
 REVISION = "a" * 40
 
@@ -113,6 +119,98 @@ class UniversalBrainPreflightTests(unittest.TestCase):
 
     def admit(self, job, manifest, report=None):
         return admit_request(job, manifest, self.root, report or self.validation_report())
+
+    def fake_runtime(self):
+        class FakeArray:
+            ndim = 2
+            shape = (2, 3)
+            nbytes = 24
+
+        class FakeTensor:
+            def __init__(self, shape):
+                self.shape = shape
+                self.ndim = len(shape)
+
+            def mean(self, dim):
+                return FakeTensor((self.shape[0], self.shape[2]))
+
+            def detach(self):
+                return self
+
+            def float(self):
+                return self
+
+            def cpu(self):
+                return self
+
+            def numpy(self):
+                return FakeArray()
+
+        class FakeFinite:
+            def all(self):
+                return SimpleNamespace(item=lambda: True)
+
+        class FakeTorch:
+            @staticmethod
+            def is_tensor(value):
+                return isinstance(value, FakeTensor)
+
+            @staticmethod
+            def isfinite(value):
+                return FakeFinite()
+
+            @staticmethod
+            def no_grad():
+                return nullcontext()
+
+            class cuda:
+                @staticmethod
+                def is_available():
+                    return False
+
+        class FakeEncoder:
+            def to(self, device):
+                self.device = device
+                return self
+
+            def eval(self):
+                return self
+
+            def __call__(self, **inputs):
+                return FakeTensor((inputs["x"].shape[0], 4, 3))
+
+        class FakeProcessor:
+            def __call__(self, recording, *, starts, duration):
+                if not Path(recording).is_file():
+                    raise RuntimeError("recording snapshot missing")
+                return {
+                    "x": FakeTensor((len(starts), 4, 16)),
+                    "channel_positions": FakeTensor((len(starts), 4, 3)),
+                }
+
+        def savez(stream, **values):
+            stream.write(b"synthetic-npz-content")
+
+        fake_numpy = SimpleNamespace(
+            isfinite=lambda value: SimpleNamespace(all=lambda: True),
+            savez_compressed=savez,
+            asarray=lambda value: value,
+        )
+        return SimpleNamespace(
+            torch=FakeTorch(), np=fake_numpy,
+            load_encoder=lambda path, **kwargs: FakeEncoder(),
+            load_processor=lambda path, **kwargs: FakeProcessor(),
+        )
+
+    def execution(self, **overrides):
+        value = {
+            "schema": "omega.universal_brain.execution.v1",
+            "request_id": "brain-job-1",
+            "recording_path": str(self.root / "sample.edf"),
+            "window_starts_s": [0.0, 8.0],
+        }
+        value.update(overrides)
+        return value
 
     def test_valid_local_checkpoint_returns_precheck_only(self):
         job, manifest = self.job()
@@ -399,6 +497,66 @@ class UniversalBrainPreflightTests(unittest.TestCase):
             plan_with_neuro_model(
                 job, manifest, self.root, self.validation_report(), nodes, {},
             )
+
+    def test_local_executor_writes_only_private_embedding_archive(self):
+        job, manifest = self.job()
+        recording = self.root / "sample.edf"
+        recording.write_bytes(b"synthetic private EEG recording")
+        recording.chmod(0o600)
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
+            result = run_local_inference(
+                job, manifest, self.root, self.validation_report(),
+                self.execution(), self.root, runtime=self.fake_runtime(),
+            )
+        self.assertEqual(result["status"], "COMPLETED_LOCAL_ONLY")
+        self.assertEqual(result["embedding_shape"], [2, 3])
+        output = self.root / result["output_file"]
+        self.assertTrue(output.is_file())
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+        self.assertFalse(any(path.name.startswith(".neuro-") for path in self.root.iterdir()))
+
+    def test_local_executor_refuses_shared_network_namespace(self):
+        job, manifest = self.job()
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=False):
+            with self.assertRaises(NeuroExecutionError) as caught:
+                run_local_inference(
+                    job, manifest, self.root, self.validation_report(),
+                    self.execution(), self.root, runtime=self.fake_runtime(),
+                )
+        self.assertEqual(caught.exception.code, "NETWORK_NAMESPACE_NOT_ISOLATED")
+
+    def test_local_executor_refuses_recording_with_group_permissions(self):
+        job, manifest = self.job()
+        recording = self.root / "sample.edf"
+        recording.write_bytes(b"synthetic private EEG recording")
+        recording.chmod(0o640)
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
+            with self.assertRaises(NeuroAdmissionError):
+                run_local_inference(
+                    job, manifest, self.root, self.validation_report(),
+                    self.execution(), self.root, runtime=self.fake_runtime(),
+                )
+
+    def test_local_executor_refuses_unsupported_recording_format(self):
+        job, manifest = self.job()
+        execution = self.execution(recording_path=str(self.root / "sample.vhdr"))
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
+            with self.assertRaises(NeuroAdmissionError):
+                run_local_inference(
+                    job, manifest, self.root, self.validation_report(),
+                    execution, self.root, runtime=self.fake_runtime(),
+                )
+
+    def test_local_executor_refuses_duplicate_output_instead_of_overwrite(self):
+        job, manifest = self.job()
+        (self.root / "brain-job-1.embeddings.npz").write_bytes(b"existing")
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
+            with self.assertRaises(NeuroExecutionError) as caught:
+                run_local_inference(
+                    job, manifest, self.root, self.validation_report(),
+                    self.execution(), self.root, runtime=self.fake_runtime(),
+                )
+        self.assertEqual(caught.exception.code, "OUTPUT_ALREADY_EXISTS")
 
     def test_atlas_cli_exposes_universal_brain_local_plan(self):
         job, manifest = self.job()

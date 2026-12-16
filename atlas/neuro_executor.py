@@ -1,0 +1,430 @@
+"""Network-isolated, local-only Meta Universal Brain embedding runner.
+
+The caller must launch this module inside a fresh Linux network namespace.
+Only aggregate token embeddings are persisted; raw recordings are copied to a
+private scratch directory and removed after execution.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import secrets
+import stat
+import sys
+import time
+from types import SimpleNamespace
+from typing import Any
+
+from . import neuro_model
+
+MAX_RECORDING_BYTES = 4 * 1024**3
+MAX_EMBEDDING_BYTES = 256 * 1024**2
+CHUNK_BYTES = 1024 * 1024
+
+RECORDING_SUFFIXES = {
+    "eeg": (".fif", ".edf", ".bdf"),
+    "meg": (".fif", ".edf", ".bdf"),
+    "ieeg": (".fif", ".edf", ".bdf"),
+    "fmri": (".dtseries.nii",),
+    "fnirs": (".snirf", ".csv", ".txt"),
+}
+
+
+class NeuroExecutionError(RuntimeError):
+    """Stable error code for a failed or blocked local brain-model execution."""
+
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+def network_namespace_isolated() -> bool:
+    """Return true only when this process has a net namespace distinct from PID 1."""
+    try:
+        current = os.stat("/proc/self/ns/net")
+        init = os.stat("/proc/1/ns/net")
+        return (current.st_dev, current.st_ino) != (init.st_dev, init.st_ino)
+    except OSError:
+        return False
+
+
+def _check_execution(
+    job: dict[str, Any], execution: dict[str, Any]
+) -> tuple[Path, list[float]]:
+    fields = {"schema", "request_id", "recording_path", "window_starts_s"}
+    neuro_model._require(
+        type(execution) is dict and set(execution) == fields
+        and execution["schema"] == "omega.universal_brain.execution.v1"
+        and execution["request_id"] == job["id"],
+        "Invalid or mismatched Universal Brain execution request",
+    )
+    recording = Path(execution["recording_path"])
+    neuro_model._require(recording.is_absolute(), "Recording path must be absolute")
+    starts = execution["window_starts_s"]
+    neuro_model._require(
+        type(starts) is list and len(starts) == job["num_windows"],
+        "Window start count must equal the admitted window count",
+    )
+    previous = -1.0
+    normalized: list[float] = []
+    for value in starts:
+        neuro_model._require(
+            type(value) in (int, float) and not isinstance(value, bool)
+            and math.isfinite(value) and value >= 0 and value > previous,
+            "Window starts must be finite, non-negative and strictly increasing",
+        )
+        normalized.append(float(value))
+        previous = float(value)
+    suffix = next(
+        (item for item in RECORDING_SUFFIXES[job["modality"]]
+         if str(recording).lower().endswith(item)),
+        None,
+    )
+    neuro_model._require(suffix is not None, "Recording format is not supported for this modality")
+    return recording, normalized
+
+
+def _copy_recording_snapshot(
+    source_path: Path, work_fd: int, filename: str
+) -> tuple[str, int]:
+    source_fd = neuro_model._open_regular_file_nofollow(source_path)
+    destination_fd = -1
+    try:
+        before = os.fstat(source_fd)
+        neuro_model._require(
+            stat.S_ISREG(before.st_mode) and before.st_nlink == 1
+            and before.st_uid == os.getuid() and not before.st_mode & 0o077
+            and 1 <= before.st_size <= MAX_RECORDING_BYTES,
+            "Recording must be a current-user-owned private regular file within 4 GiB",
+        )
+        flags = (
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+        )
+        destination_fd = os.open(filename, flags, 0o600, dir_fd=work_fd)
+        digest = hashlib.sha256()
+        total = 0
+        while True:
+            data = os.read(source_fd, CHUNK_BYTES)
+            if not data:
+                break
+            total += len(data)
+            neuro_model._require(total <= before.st_size, "Recording grew while copying")
+            digest.update(data)
+            written = 0
+            while written < len(data):
+                count = os.write(destination_fd, data[written:])
+                neuro_model._require(count > 0, "Short write while snapshotting recording")
+                written += count
+        after = os.fstat(source_fd)
+        neuro_model._require(
+            (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+            == (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+            and total == before.st_size,
+            "Recording changed while snapshotting",
+        )
+        os.fsync(destination_fd)
+        return digest.hexdigest(), total
+    finally:
+        if destination_fd >= 0:
+            os.close(destination_fd)
+        os.close(source_fd)
+
+
+def _remove_tree_at(parent_fd: int, name: str) -> None:
+    flags = (
+        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    )
+    try:
+        child_fd = os.open(name, flags, dir_fd=parent_fd)
+    except FileNotFoundError:
+        return
+    try:
+        for entry in os.listdir(child_fd):
+            info = os.stat(entry, dir_fd=child_fd, follow_symlinks=False)
+            if stat.S_ISDIR(info.st_mode):
+                _remove_tree_at(child_fd, entry)
+            else:
+                os.unlink(entry, dir_fd=child_fd)
+    finally:
+        os.close(child_fd)
+    os.rmdir(name, dir_fd=parent_fd)
+
+
+def _load_runtime() -> SimpleNamespace:
+    os.environ.update({
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+        "HF_DATASETS_OFFLINE": "1",
+        "HF_HUB_DISABLE_TELEMETRY": "1",
+    })
+    try:
+        import numpy
+        import torch
+        from universal_brain import load_encoder, load_processor
+    except ImportError as exc:
+        raise NeuroExecutionError("UNIVERSAL_BRAIN_DEPENDENCIES_MISSING") from exc
+    return SimpleNamespace(
+        np=numpy, torch=torch,
+        load_encoder=load_encoder, load_processor=load_processor,
+    )
+
+
+def run_local_inference(
+    job: dict[str, Any],
+    manifest: dict[str, Any],
+    checkpoint_dir: str | Path,
+    validation_report: dict[str, Any],
+    execution: dict[str, Any],
+    output_dir: str | Path,
+    *,
+    runtime: Any | None = None,
+) -> dict[str, Any]:
+    """Run the official processor + encoder locally and persist mean token embeddings."""
+    if not network_namespace_isolated():
+        raise NeuroExecutionError("NETWORK_NAMESPACE_NOT_ISOLATED")
+
+    preflight = neuro_model.admit_request(
+        job, manifest, checkpoint_dir, validation_report
+    )
+    neuro_model._require(
+        preflight["status"] == "PRECHECK_PASS_NOT_EXECUTED",
+        "Universal Brain request did not pass preflight",
+    )
+    recording_path, starts = _check_execution(job, execution)
+    output_path = Path(output_dir)
+    output_fd = neuro_model._open_directory_nofollow(output_path)
+    output_stat = os.fstat(output_fd)
+    try:
+        neuro_model._require(
+            stat.S_ISDIR(output_stat.st_mode)
+            and output_stat.st_uid == os.getuid()
+            and not output_stat.st_mode & 0o077,
+            "Output directory must be current-user-owned and private (0700 or stricter)",
+        )
+        final_name = job["id"] + ".embeddings.npz"
+        try:
+            os.stat(final_name, dir_fd=output_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise NeuroExecutionError("OUTPUT_ALREADY_EXISTS")
+
+        work_name = ".neuro-" + secrets.token_hex(16)
+        os.mkdir(work_name, mode=0o700, dir_fd=output_fd)
+        work_fd = os.open(
+            work_name,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+            | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+            dir_fd=output_fd,
+        )
+        temp_name = ".embedding-" + secrets.token_hex(16) + ".part"
+        try:
+            work_stat = os.fstat(work_fd)
+            neuro_model._require(
+                stat.S_ISDIR(work_stat.st_mode)
+                and work_stat.st_uid == os.getuid()
+                and not work_stat.st_mode & 0o077,
+                "Scratch directory is not private",
+            )
+            suffix = next(
+                item for item in RECORDING_SUFFIXES[job["modality"]]
+                if str(recording_path).lower().endswith(item)
+            )
+            recording_name = "recording" + suffix
+            recording_sha256, recording_bytes = _copy_recording_snapshot(
+                recording_path, work_fd, recording_name
+            )
+            # Processor opens a private immutable snapshot, not the user path.
+            processor_path = output_path.absolute() / work_name / recording_name
+
+            if runtime is None:
+                runtime = _load_runtime()
+            torch = runtime.torch
+            np = runtime.np
+            compute_device = "cpu"
+            if job["accelerator"] == "cuda":
+                neuro_model._require(
+                    torch.cuda.is_available(),
+                    "CUDA requested but unavailable",
+                )
+                free_bytes, _total_bytes = torch.cuda.mem_get_info(0)
+                required = job["min_vram_gb"] * 1024**3
+                neuro_model._require(
+                    free_bytes >= required,
+                    "Observed free CUDA memory is below the request floor",
+                )
+                compute_device = "cuda:0"
+
+            processor = runtime.load_processor(
+                Path(checkpoint_dir), device=job["modality"]
+            )
+            encoder = runtime.load_encoder(
+                Path(checkpoint_dir), device=job["modality"], progress=False
+            )
+            encoder = encoder.to(compute_device)
+            encoder.eval()
+            inputs = processor(
+                processor_path,
+                starts=starts,
+                duration=float(job["window_duration_s"]),
+            )
+            neuro_model._require(
+                type(inputs) is dict and "x" in inputs
+                and torch.is_tensor(inputs["x"])
+                and inputs["x"].shape[0] == job["num_windows"],
+                "Official processor returned invalid input tensor shape",
+            )
+            if job["modality"] != "fmri":
+                neuro_model._require(
+                    "channel_positions" in inputs
+                    and torch.is_tensor(inputs["channel_positions"])
+                    and inputs["channel_positions"].shape[0] == job["num_windows"],
+                    "Official processor omitted the modality channel-position tensor",
+                )
+            with torch.no_grad():
+                tokens = encoder(**inputs)
+            neuro_model._require(
+                torch.is_tensor(tokens) and tokens.ndim == 3
+                and tokens.shape[0] == job["num_windows"]
+                and tokens.shape[1] > 0 and tokens.shape[2] > 0,
+                "Universal Brain encoder returned an invalid token tensor",
+            )
+            neuro_model._require(
+                bool(torch.isfinite(tokens).all().item()),
+                "Universal Brain encoder returned non-finite token values",
+            )
+            embeddings = tokens.mean(dim=1).detach().float().cpu().numpy()
+            neuro_model._require(
+                getattr(embeddings, "ndim", None) == 2
+                and embeddings.shape[0] == job["num_windows"]
+                and embeddings.shape[1] > 0
+                and bool(np.isfinite(embeddings).all())
+                and 0 < int(embeddings.nbytes) <= MAX_EMBEDDING_BYTES,
+                "Embedding output is invalid or exceeds 256 MiB",
+            )
+            metadata = {
+                "schema": "omega.universal_brain.embedding.v1",
+                "status": "COMPLETED_LOCAL_ONLY",
+                "request_id": job["id"],
+                "model_id": preflight["model_id"],
+                "model_size": job["model_size"],
+                "model_revision": job["model_revision"],
+                "modality": job["modality"],
+                "checkpoint_manifest_sha256": preflight["checkpoint_manifest_sha256"],
+                "validation_report_sha256": preflight["target_validation"]["sha256"],
+                "recording_sha256": recording_sha256,
+                "recording_bytes": recording_bytes,
+                "window_starts_s": starts,
+                "window_duration_s": float(job["window_duration_s"]),
+                "embedding_shape": list(embeddings.shape),
+                "compute_device": compute_device,
+                "network_scope": "isolated_linux_network_namespace",
+                "raw_recording_persisted": False,
+                "remote_dispatch": False,
+                "timestamp_unix": int(time.time()),
+            }
+            temp_fd = os.open(
+                temp_name,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+                0o600, dir_fd=output_fd,
+            )
+            try:
+                with os.fdopen(os.dup(temp_fd), "wb") as stream:
+                    np.savez_compressed(
+                        stream,
+                        embeddings=embeddings,
+                        metadata_json=np.asarray(
+                            json.dumps(metadata, sort_keys=True, separators=(",", ":"), allow_nan=False)
+                        ),
+                    )
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                info = os.fstat(temp_fd)
+                neuro_model._require(
+                    stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                    and info.st_uid == os.getuid() and not info.st_mode & 0o077
+                    and 1 <= info.st_size <= MAX_EMBEDDING_BYTES,
+                    "Embedding archive failed private-file or size checks",
+                )
+                digest = hashlib.sha256()
+                os.lseek(temp_fd, 0, os.SEEK_SET)
+                total = 0
+                while True:
+                    data = os.read(temp_fd, CHUNK_BYTES)
+                    if not data:
+                        break
+                    total += len(data)
+                    digest.update(data)
+                neuro_model._require(total == info.st_size, "Embedding archive changed while hashing")
+                metadata["output_sha256"] = digest.hexdigest()
+                os.link(
+                    temp_name, final_name,
+                    src_dir_fd=output_fd, dst_dir_fd=output_fd,
+                    follow_symlinks=False,
+                )
+                os.fsync(output_fd)
+                os.unlink(temp_name, dir_fd=output_fd)
+                return {
+                    "status": "COMPLETED_LOCAL_ONLY",
+                    "execution_status": "COMPLETED",
+                    "request_id": job["id"],
+                    "output_file": final_name,
+                    "output_sha256": digest.hexdigest(),
+                    "embedding_shape": list(embeddings.shape),
+                    "compute_device": compute_device,
+                    "network_scope": "isolated_linux_network_namespace",
+                    "raw_recording_persisted": False,
+                    "remote_dispatch": False,
+                }
+            finally:
+                os.close(temp_fd)
+                try:
+                    os.unlink(temp_name, dir_fd=output_fd)
+                except FileNotFoundError:
+                    pass
+        finally:
+            os.close(work_fd)
+            _remove_tree_at(output_fd, work_name)
+    finally:
+        os.close(output_fd)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--job", type=Path, required=True)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--checkpoint-dir", type=Path, required=True)
+    parser.add_argument("--validation-report", type=Path, required=True)
+    parser.add_argument("--execution", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        result = run_local_inference(
+            neuro_model._read_json(args.job),
+            neuro_model._read_json(args.manifest),
+            args.checkpoint_dir,
+            neuro_model._read_json(
+                args.validation_report,
+                max_bytes=neuro_model.MAX_VALIDATION_REPORT_BYTES,
+            ),
+            neuro_model._read_json(args.execution),
+            args.output_dir,
+        )
+        print(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False))
+        return 0
+    except (NeuroExecutionError, neuro_model.NeuroAdmissionError, OSError,
+            TypeError, ValueError, RuntimeError, KeyError) as exc:
+        code = exc.code if isinstance(exc, NeuroExecutionError) else type(exc).__name__.upper()
+        print("UNIVERSAL BRAIN EXECUTOR: " + code, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

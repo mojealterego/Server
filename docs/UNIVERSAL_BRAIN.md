@@ -37,7 +37,7 @@ The preflight validates declared metadata and the aggregate validation report; i
 
 No Universal Brain checkpoint weights are included in the uploaded source archive. The code package has broad Python 3.12+ neuroscience dependencies; this repository does not vendor them or install them automatically. The official loader may download Hugging Face weights on first use; Server deliberately does not call it from the preflight.
 
-The ATLAS adapter proposes a local-only placement using the `universal-brain` capability and matching checkpoint model ID. CUDA placement additionally requires same-node NVIDIA GPU admission through GPU Fabric. The proposal is advisory and does not reserve RAM/VRAM. The current Server dispatch contract does not include a Universal Brain executor. Therefore `PRECHECK_PASS_NOT_EXECUTED` means only that the request, aggregate validation report, local checkpoint and local placement proposal passed preflight. It is not a successful load, embedding, benchmark run, GPU inference, or clinical result. A separately implemented and tested local executor is still required.
+The ATLAS adapter proposes a local-only placement using the `universal-brain` capability and matching checkpoint model ID. CUDA placement additionally requires same-node NVIDIA GPU admission through GPU Fabric. The proposal is advisory and does not reserve RAM/VRAM. The distributed dispatch contract continues to reject `local_only`; neural data never enters the remote worker. A separate local runner is now exposed as `python -m atlas.cli neuro-run`. It starts the worker under `unshare --net`, verifies that its network namespace differs from PID 1, forces Hugging Face offline mode, snapshots a private recording, calls the official `load_processor` and `load_encoder` against the local checkpoint, and stores only mean token embeddings in a private, no-overwrite NPZ archive. If Linux network namespaces are unavailable, execution fails closed. This local runner has synthetic tests only until the model dependencies and a real checkpoint are available on a local host.
 
 The paper reports 113.1k hours from 526 public studies and 38.1k subjects; NeuralBench covers 74 distinct tasks, 132 task-device pairs and 99 public datasets. This is a research benchmark corpus, not evidence that the model is validated for every target population or device. The model card explicitly excludes clinical diagnosis, clinical monitoring, decisions about individuals, inferring traits/mental states/health, and use without validation on the target population, device and task. Server therefore requires a pinned validation record and refuses clinical monitoring, individual decisions, sensitive inference and diagnostic-output requests. This does not turn a successful preflight into clinical validation.
 
@@ -58,6 +58,16 @@ python -m atlas.cli neuro-plan --job job.json --manifest checkpoint-manifest.jso
 For CUDA, add `--gpu-inventory inventory.json --gpu-request request.json --now UNIX_TIMESTAMP`; all three are required together. The GPU request is bound to the ATLAS-selected local node. This still returns an advisory plan only; it does not reserve the GPU or run the encoder.
 
 Run the complete repository verification on the target Linux host with `python tools/verify.py`. This performs unittest discovery across the repository, Python compile checks and the established deterministic simulation gates; it does not claim physical GPU/Android/VPS qualification.
+
+Run a local embedding job in a fresh Linux network namespace:
+
+```bash
+python -m atlas.cli neuro-run --job job.json --manifest checkpoint-manifest.json --checkpoint-dir ./checkpoint --validation-report target-validation.json --execution execution.json --output-dir ./private-results --timeout 1800
+```
+
+The `execution.json` schema is `omega.universal_brain.execution.v1` and contains exactly `request_id`, an absolute `recording_path`, and an ascending `window_starts_s` list whose length equals `num_windows`. Supported single-file formats are EEG/MEG/iEEG `.fif`, `.edf`, `.bdf`; fMRI `.dtseries.nii`; fNIRS `.snirf`, `.csv`, `.txt`. The source recording must be owner-only mode 0600 (or stricter), single-link, regular and at most 4 GiB. The output directory must be owner-only mode 0700 (or stricter). Results are not uploaded or added to the CAS. The command requires Linux `unshare --net`; it does not fall back to shared-network execution.
+
+Install the official Python package in a dedicated Python 3.12+ environment before the offline run: `pip install universal-brain==0.1.1`. Install the PyTorch CPU/CUDA build appropriate to the target separately. The runtime never downloads a model; both checkpoint files must already exist and pass the pinned manifest check.
 
 Run the focused offline policy tests:
 

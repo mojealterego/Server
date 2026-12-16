@@ -603,3 +603,8 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Validation leakage checks strengthened:** target validation reports now bind dataset, split manifest and evaluation code hashes, and include pseudonymized per-unit digests for train/validation/test. Server verifies split counts, duplicate IDs and all cross-split intersections rather than trusting a single `no_unit_overlap=true` declaration. Reports are capped at 32 MiB.
 - Added regression cases for participant leakage, duplicate IDs, count/hash mismatches and invalid dataset fingerprint. This is still operator-supplied evidence, not independent proof that the dataset was represented truthfully.
+
+
+- **Local Universal Brain executor added:** new `atlas.neuro_executor` calls the official Meta `load_processor`/`load_encoder` against a verified local checkpoint, under a fresh Linux network namespace. A private, stable recording snapshot is processed; only mean token embeddings are persisted to a private no-overwrite NPZ file. HF offline mode is forced and distributed dispatch remains prohibited for `local_only` brain data.
+- **CLI:** `python -m atlas.cli neuro-run` launches the executor using argv (no shell), `unshare --net`, a bounded wall-clock timeout, and fail-closed behavior when network namespaces are unsupported.
+- Added synthetic executor tests for local output permissions, no-network gate, file permissions, supported formats and no-overwrite behavior. These are **NOT_RUN** here; no real checkpoint/model inference is claimed.
