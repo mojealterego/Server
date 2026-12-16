@@ -13,7 +13,6 @@ import math
 import os
 from pathlib import Path
 import secrets
-import shutil
 import stat
 import sys
 import time
@@ -133,9 +132,10 @@ def available_ram_mb() -> int:
     return max(0, available_kb // 1024)
 
 
-def available_disk_bytes(path: Path) -> int:
+def available_disk_bytes(directory_fd: int) -> int:
     try:
-        return shutil.disk_usage(path).free
+        info = os.fstatvfs(directory_fd)
+        return info.f_bavail * info.f_frsize
     except OSError as exc:
         raise NeuroExecutionError("LIVE_DISK_UNAVAILABLE") from exc
 
@@ -284,6 +284,13 @@ def run_local_inference(
             and not output_stat.st_mode & 0o077,
             "Output directory must be current-user-owned and private (0700 or stricter)",
         )
+        final_name = job["id"] + ".embeddings.npz"
+        try:
+            os.stat(final_name, dir_fd=output_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise NeuroExecutionError("OUTPUT_ALREADY_EXISTS")
         node = next((item for item in nodes if type(item) is dict and item.get("id") == node_id), None)
         neuro_model._require(type(node) is dict, "Selected local node disappeared from inventory")
         actual_ram_mb = available_ram_mb()
@@ -294,20 +301,13 @@ def run_local_inference(
             "Observed available RAM is below the job/headroom request or node inventory overstates RAM",
         )
         recording_bytes = _recording_size(recording_path)
-        actual_disk_bytes = available_disk_bytes(output_path)
+        actual_disk_bytes = available_disk_bytes(output_fd)
         required_disk_bytes = recording_bytes + MAX_EMBEDDING_BYTES
         neuro_model._require(
             actual_disk_bytes >= required_disk_bytes
             and node["disk_free_bytes"] <= actual_disk_bytes,
             "Observed output disk capacity is insufficient or node inventory overstates free disk",
         )
-        final_name = job["id"] + ".embeddings.npz"
-        try:
-            os.stat(final_name, dir_fd=output_fd, follow_symlinks=False)
-        except FileNotFoundError:
-            pass
-        else:
-            raise NeuroExecutionError("OUTPUT_ALREADY_EXISTS")
 
         work_name = ".neuro-" + secrets.token_hex(16)
         os.mkdir(work_name, mode=0o700, dir_fd=output_fd)

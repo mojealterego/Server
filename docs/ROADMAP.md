@@ -618,3 +618,7 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 - **Runtime resource checks:** executor now validates selected-node RAM/headroom against live `MemAvailable` and cgroup limits, and disk free space against snapshot + bounded embedding output. It refuses inventories that overstate current local RAM/disk.
 - **CUDA bypass closed:** the execution path requires the GPU Fabric inventory/request tuple and checks the live CUDA free-memory floor before loading the encoder. Added negative tests for insufficient RAM and missing GPU Fabric request.
 - **Modality timing:** fMRI/fNIRS window starts earlier than the documented 5-second stimulus offset are rejected.
+
+
+- **Disk TOCTOU reduction:** live free-space check now uses `fstatvfs` on the already-open output directory descriptor, not a second path lookup. Duplicate output detection runs before input-file probing and refuses overwrite deterministically.
+- **Environment simulation result:** the available host has `unshare`, but `unshare --net` returns `Operation not permitted`; this runner therefore cannot execute Universal Brain locally and the default fail-closed behavior is confirmed at the OS boundary.
