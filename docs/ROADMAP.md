@@ -648,3 +648,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 
 - **Launcher error handling fixed:** unsafe/missing/symlink-loop `unshare` paths now return a stable `UNSAFE_NETWORK_NAMESPACE_TOOL` code; no unbound exception symbol remains. Added two edge-case tests for missing binary and symlink loop.
+
+
+- **Test inventory corrected after launcher edge cases:** 68 GPU Fabric + 62 Universal Brain = 130 new tests. The README and registry both state that none have run in this execution environment; prior full-suite counts remain historical.
