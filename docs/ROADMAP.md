@@ -666,3 +666,6 @@ retencja/GC; podpisane capabilities, bezpieczne klucze i zasady polityk.
 
 - **Launcher parent-directory hardening:** `unshare` is now opened relative to a no-follow directory descriptor; its parent directory must be root/current-user owned and not group/world writable. Added a public-directory rejection regression case.
 - **Test inventory:** 68 GPU Fabric + 68 Universal Brain = 136 new cases. All remain **NOT_RUN**; actual `unshare --net` is denied by this host's kernel.
+
+
+- **NIRx fNIRS safety boundary:** official Meta's processor accepts NIRx `.hdr`, but Server's single-file snapshot cannot guarantee all referenced companion files. The executor now has an explicit negative test and documentation that this format remains blocked until multi-file sidecar handling exists. It does not silently process incomplete recordings.

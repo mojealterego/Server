@@ -118,13 +118,16 @@
     "raw_recording_export": false,
     "remote_dispatch": false,
     "cuda_binding": "GPU Fabric candidate cuda_device_index; verified visible then used as cuda:N",
-    "synthetic_tests": 68,
+    "synthetic_tests": 69,
     "test_status": "NOT_RUN",
     "executor_status": "IMPLEMENTED_NOT_HARDWARE_QUALIFIED",
     "subprocess_environment": "allowlist only; strips credentials, proxies and user-site package injection; offline Hub flags forced",
     "network_launcher": "resolved executable and parent directory opened without following symlinks; both root/current-user owned and not group/world writable; file regular, executable, single-link, no special permission bits",
     "required_package_version": "0.1.1",
-    "version_enforced": true
+    "version_enforced": true,
+    "unsupported_formats": {
+      "fnirs_nirx_hdr": "blocked until referenced companion files are included in a verified sidecar snapshot manifest"
+    }
   },
   "gpu_inventory_cuda_field": {
     "name": "cuda_device_index",

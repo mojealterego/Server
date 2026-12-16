@@ -784,6 +784,24 @@ class UniversalBrainPreflightTests(unittest.TestCase):
                     self.execution(), self.local_nodes(), {}, self.root, runtime=self.fake_runtime(),
                 )
 
+    def test_local_executor_refuses_nirx_hdr_until_sidecar_snapshotting_exists(self):
+        report = self.validation_report(modality="fnirs")
+        job, manifest = self.job(
+            modality="fnirs", sample_rate_hz=5, window_duration_s=16,
+            target_validation_sha256=canonical_digest(report),
+        )
+        execution = self.execution(
+            recording_path=str(self.root / "sample.hdr"),
+            window_starts_s=[5.0, 21.0],
+        )
+        with patch("atlas.neuro_executor.network_namespace_isolated", return_value=True):
+            with self.assertRaises(NeuroAdmissionError):
+                run_local_inference(
+                    job, manifest, self.root, report,
+                    execution, self.local_nodes(), {}, self.root,
+                    runtime=self.fake_runtime(),
+                )
+
     def test_local_executor_refuses_unsupported_recording_format(self):
         job, manifest = self.job()
         execution = self.execution(recording_path=str(self.root / "sample.vhdr"))
