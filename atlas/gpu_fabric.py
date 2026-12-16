@@ -403,20 +403,26 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
     _require(type(gpus) is list and 1 <= len(gpus) <= 128, "Expected 1..128 GPU records")
     ids = set()
     cuda_indices = set()
+    required_gpu_fields = {
+        "id", "node_id", "model", "mode", "profile", "vram_gb", "free_vram_gb",
+        "active_vgpus", "numa_node", "driver_version", "hypervisor",
+        "health", "mig_profile",
+    }
     for gpu in gpus:
-        _require(type(gpu) is dict and set(gpu) == {
-            "id", "node_id", "model", "mode", "profile", "vram_gb", "free_vram_gb",
-            "active_vgpus", "numa_node", "driver_version", "hypervisor",
-            "health", "mig_profile", "cuda_device_index"
-        }, "Invalid GPU record fields")
+        _require(
+            type(gpu) is dict
+            and set(gpu) in (required_gpu_fields, required_gpu_fields | {"cuda_device_index"}),
+            "Invalid GPU record fields",
+        )
         _require(_identifier(gpu["id"]) and gpu["id"] not in ids and _identifier(gpu["node_id"]), "Invalid or duplicate GPU ID/node")
         ids.add(gpu["id"])
-        _require(_integer(gpu["cuda_device_index"], 0, 127),
-                 "CUDA-visible device index must be an integer in 0..127")
-        index_key = (gpu["node_id"], gpu["cuda_device_index"])
-        _require(index_key not in cuda_indices,
-                 "Duplicate CUDA-visible device index on one ATLAS node")
-        cuda_indices.add(index_key)
+        if "cuda_device_index" in gpu:
+            _require(_integer(gpu["cuda_device_index"], 0, 127),
+                     "CUDA-visible device index must be an integer in 0..127")
+            index_key = (gpu["node_id"], gpu["cuda_device_index"])
+            _require(index_key not in cuda_indices,
+                     "Duplicate CUDA-visible device index on one ATLAS node")
+            cuda_indices.add(index_key)
         _require(gpu["model"] in SUPPORTED_GPU_MODELS, "Unsupported or unverified GPU model")
         _require(gpu["mode"] in ("passthrough", "vgpu_mig", "vgpu_timesliced"),
                  "Invalid GPU mode")
@@ -546,7 +552,7 @@ def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SE
                 continue
         candidates.append({
             "gpu_id": gpu["id"], "node_id": gpu["node_id"], "numa_node": gpu["numa_node"],
-            "cuda_device_index": gpu["cuda_device_index"],
+            "cuda_device_index": gpu.get("cuda_device_index"),
             "profile": gpu["profile"], "mode": gpu["mode"],
             "available_vram_gb": gpu["free_vram_gb"],
             "decision_basis": "OBSERVED_INVENTORY_NOT_DEVICE_ATTESTATION"

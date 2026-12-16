@@ -220,6 +220,19 @@ class GPUFabricTests(unittest.TestCase):
         with self.assertRaises(GPUAdmissionError):
             validate_inventory(doc, NOW)
 
+    def test_legacy_v1_inventory_without_cuda_index_remains_admissible(self):
+        doc = inventory()
+        del doc["gpus"][0]["cuda_device_index"]
+        result = admit(doc, request(), NOW)
+        self.assertEqual(result["status"], "READY")
+        self.assertIsNone(result["candidate"]["cuda_device_index"])
+
+    def test_legacy_v1_gpu_plan_does_not_invent_cuda_device_index(self):
+        doc = inventory()
+        del doc["gpus"][0]["cuda_device_index"]
+        decision = admit(doc, request(), NOW)
+        self.assertIsNone(decision["candidate"]["cuda_device_index"])
+
     def test_profile_catalog_separates_mig_and_timeslicing(self):
         self.assertEqual(PROFILES["DC-4-96Q MIG"]["mode"], "vgpu_mig")
         self.assertEqual(PROFILES["DC-96Q"]["mode"], "vgpu_timesliced")
