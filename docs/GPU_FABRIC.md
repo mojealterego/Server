@@ -12,7 +12,19 @@ The catalog is restricted to the NVIDIA RTX PRO 6000 Blackwell Server Edition pr
 - Time-sliced B profiles: `DC-3B`, `DC-2B`; MIG B profiles: `DC-1-3B MIG`, `DC-1-2B MIG`.
 - Q requires vWS. B requires vPC or vWS. The code does not infer a compatible host driver/hypervisor from a GPU model; the host tuple still needs separate NVIDIA release-matrix verification.
 
-Each inventory row includes the ATLAS `node_id` and represents one schedulable GPU resource; in MIG mode it represents one MIG instance, not the entire physical GPU. MIG profiles require the exact matching MIG instance profile (for example `DC-4-96Q MIG` → `4g.96gb+gfx`). Time-sliced profiles cannot carry a MIG instance profile. A passthrough request is a separate mode and does not consume a vGPU license seat.
+Each inventory row includes the ATLAS node_id and represents one physical GPU resource with one selected homogeneous profile; for MIG, mig_profile identifies the NVIDIA instance layout. Mixed MIG profile layouts on one physical GPU are not modelled. MIG profiles require the exact matching MIG instance profile (for example `DC-4-96Q MIG` → `4g.96gb+gfx`). Time-sliced profiles cannot carry a MIG instance profile. A passthrough request is a separate mode and does not consume a vGPU license seat.
+
+
+## NVIDIA RTX 6000 Ada profile family
+
+The uploaded Virtual GPU Types Reference (pp. 72–76) separately documents the NVIDIA RTX 6000 Ada Q, B and A time-sliced profile families. They are **not** Blackwell MIG profiles:
+- Q profiles (48Q down to 1Q) require vWS.
+- B profiles (3B, 2B, 1B) require vPC or vWS.
+- A profiles (48A down to 1A) require vApps.
+- The profile table stores the **mixed-profile maximum vGPU count per physical GPU** as the conservative admission cap. This avoids applying the higher homogeneous-only limit to a mixed-profile workload.
+- Ada's table is not inferred from Blackwell's MIG layout, and no Ada profile can claim a Blackwell MIG instance profile.
+
+The Blackwell MIG entries separately record NVIDIA's documented maximum vGPU count per physical GPU for each profile. The inventory contract models one physical GPU with one homogeneous selected profile family at a time; it does not yet model mixed MIG profile layouts on a single physical GPU. active_vgpus is the current count for that selected profile on that physical GPU, not the number of vGPUs inside one MIG compute instance.
 
 ## License boundary
 
@@ -28,7 +40,7 @@ The uploaded Hetzner documentation describes data-center locations and networkin
 
 ## Contract
 
-Input schemas are strict and reject unknown keys, duplicate IDs, stale/future inventory, unverified host compatibility, unsupported GPU models, invalid driver version strings, mismatched mode/profile pairs, mismatched MIG instance profiles, invalid license ranges and malformed resource counts. Candidate order is deterministic. The inventory digest binds the proposal to the exact observed input. The output is advisory admission only, not a reservation or attestation. `plan_with_gpu()` is not yet a runtime executor and does not reserve the GPU between planning and dispatch; the dispatch layer must revalidate before claim/start.
+Input schemas are strict and reject unknown keys, duplicate IDs, stale/future inventory, unverified host compatibility, unsupported GPU models, invalid driver version strings, mismatched mode/profile pairs, mismatched MIG instance profiles, per-physical-GPU vGPU caps, invalid license ranges and malformed resource counts. Candidate order is deterministic. The inventory digest binds the proposal to the exact observed input. The output is advisory admission only, not a reservation or attestation. `plan_with_gpu()` is not yet a runtime executor and does not reserve the GPU between planning and dispatch; the dispatch layer must revalidate before claim/start.
 
 ## Verification
 

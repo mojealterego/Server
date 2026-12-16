@@ -153,6 +153,51 @@ class GPUFabricTests(unittest.TestCase):
         with self.assertRaises(GPUAdmissionError):
             admit(inventory(), request(profile=["DC-4-96Q MIG"]), NOW)
 
+
+    def test_blackwell_mig_profile_caps_match_nvidia_reference(self):
+        expected = {
+            "DC-4-96Q MIG": 1, "DC-2-48Q MIG": 1, "DC-4-48Q MIG": 2,
+            "DC-4-32Q MIG": 3, "DC-1-24Q MIG": 1, "DC-2-24Q MIG": 2,
+            "DC-4-24Q MIG": 4, "DC-2-16Q MIG": 3, "DC-1-12Q MIG": 2,
+            "DC-2-12Q MIG": 4, "DC-1-8Q MIG": 3, "DC-1-6Q MIG": 4,
+            "DC-1-4Q MIG": 6, "DC-1-3Q MIG": 8, "DC-1-2Q MIG": 12,
+            "DC-1-3B MIG": 8, "DC-1-2B MIG": 12,
+        }
+        self.assertEqual(
+            {name: PROFILES[name]["max_per_gpu"] for name in expected},
+            expected,
+        )
+
+    def test_blackwell_mig_capacity_blocks_when_per_gpu_limit_reached(self):
+        doc = inventory(
+            profile="DC-4-48Q MIG", mig_profile="4g.96gb+gfx",
+            active=2, free=48, vram=96,
+        )
+        req = request(profile="DC-4-48Q MIG", min_vram=48)
+        result = admit(doc, req, NOW)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], "NO_ELIGIBLE_GPU")
+
+    def test_ada_all_q_b_a_mixed_profile_caps_match_nvidia_reference(self):
+        expected = {
+            "RTX 6000 Ada-48Q": 1, "RTX 6000 Ada-24Q": 2,
+            "RTX 6000 Ada-16Q": 2, "RTX 6000 Ada-12Q": 4,
+            "RTX 6000 Ada-8Q": 4, "RTX 6000 Ada-6Q": 8,
+            "RTX 6000 Ada-4Q": 8, "RTX 6000 Ada-3Q": 16,
+            "RTX 6000 Ada-2Q": 16, "RTX 6000 Ada-1Q": 16,
+            "RTX 6000 Ada-3B": 16, "RTX 6000 Ada-2B": 16,
+            "RTX 6000 Ada-1B": 16, "RTX 6000 Ada-48A": 1,
+            "RTX 6000 Ada-24A": 2, "RTX 6000 Ada-16A": 2,
+            "RTX 6000 Ada-12A": 4, "RTX 6000 Ada-8A": 4,
+            "RTX 6000 Ada-6A": 8, "RTX 6000 Ada-4A": 8,
+            "RTX 6000 Ada-3A": 16, "RTX 6000 Ada-2A": 16,
+            "RTX 6000 Ada-1A": 16,
+        }
+        self.assertEqual(
+            {name: PROFILES[name]["max_per_gpu"] for name in expected},
+            expected,
+        )
+
     def test_profile_catalog_separates_mig_and_timeslicing(self):
         self.assertEqual(PROFILES["DC-4-96Q MIG"]["mode"], "vgpu_mig")
         self.assertEqual(PROFILES["DC-96Q"]["mode"], "vgpu_timesliced")
