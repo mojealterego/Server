@@ -22,6 +22,7 @@ class SuperBrainCliTests(unittest.TestCase):
         self.assertEqual(set(result["storage_estimates"]),
                          {"bf16", "fp8", "int4", "biomix-4.7"})
         self.assertEqual(len(result["tensor_groups"]), 12)
+        self.assertEqual(result["input_modalities"]["top_level_group_count"], 9)
 
     def test_small_variant_does_not_claim_unsupported_biomix_split(self):
         code, result = self.run_cli([
@@ -36,6 +37,7 @@ class SuperBrainCliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(result["status"], "SIM_PASS")
         self.assertEqual(result["failed_scenarios"], [])
+        self.assertEqual(result["results"]["nine_modality_frontend_registry"], "PASS")
         self.assertEqual(result["results"]["dint_architecture_manifest"], "PASS")
         self.assertEqual(result["results"]["dint_causal_integral_attention"], "PASS")
         self.assertEqual(result["results"]["dale_sb_ultra_4096_population_rounding"], "PASS")
