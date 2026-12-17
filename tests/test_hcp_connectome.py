@@ -228,6 +228,18 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
                 document, expected_cortical_nodes=2, expected_subcortical_nodes=2
             )
 
+    def test_rejects_weighted_degree_overflow(self):
+        document = make_document(edges=[
+            {"source": 0, "target": 1, "weight": 1e308, "distance_mm": 10.0},
+            {"source": 0, "target": 2, "weight": 1e308, "distance_mm": 10.0},
+            {"source": 1, "target": 2, "weight": 1.0, "distance_mm": 10.0},
+            {"source": 2, "target": 3, "weight": 1.0, "distance_mm": 10.0},
+        ])
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(
+                document, expected_cortical_nodes=2, expected_subcortical_nodes=2
+            )
+
     def test_rejects_oversized_edge_list(self):
         document = make_document(edges=[
             {"source": 0, "target": 1, "weight": 1.0, "distance_mm": 10.0},
