@@ -600,6 +600,18 @@ class DelayAndHistoryTests(unittest.TestCase):
         history.append(2.0, [4.0])
         self.assertEqual(history.read_node(0, at_timestamp_ms=2.0, delay_ms=1.0), 2.0 + 0.0j)
 
+    def test_delay_history_rejects_node_count_above_hcp_graph_limit(self):
+        with self.assertRaises(HCPConnectomeError):
+            DelayHistoryBuffer(HCP_NODE_COUNT + 1)
+
+    def test_delay_history_rejects_frame_capacity_above_memory_limit(self):
+        with self.assertRaises(HCPConnectomeError):
+            DelayHistoryBuffer(1, maximum_frames=4097)
+
+    def test_delay_history_rejects_delay_above_physical_long_range_bound(self):
+        with self.assertRaises(HCPConnectomeError):
+            DelayHistoryBuffer(1, maximum_delay_ms=18.0001)
+
     def test_delay_history_rejects_nonmonotonic_timestamps_and_state_shape(self):
         history = DelayHistoryBuffer(2)
         history.append(0.0, [0.0, 1.0])
