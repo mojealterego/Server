@@ -9,6 +9,7 @@ from atlas.hcp_connectome import (
     GAMMA_LOCAL_DELAY_MS,
     HCPConnectomeError,
     HCP_HARMONICS,
+    HarmonicBasis,
     HCP_NODE_COUNT,
     LONG_RANGE_DELAY_MAX_MS,
     LONG_RANGE_DELAY_MIN_MS,
@@ -349,6 +350,22 @@ class NormalizedLaplacianAndHarmonicTests(unittest.TestCase):
         with self.assertRaises(HCPConnectomeError):
             build_hcp_harmonics(connectome, harmonic_count=HCP_HARMONICS)
 
+        solver_called = False
+
+        def unpinned_solver(_laplacian, _count):
+            nonlocal solver_called
+            solver_called = True
+            return [], []
+
+        with self.assertRaises(HCPConnectomeError):
+            build_hcp_harmonics(
+                connectome,
+                harmonic_count=HCP_HARMONICS,
+                solver=unpinned_solver,
+                solver_id="test-eigensolver/1.0",
+            )
+        self.assertFalse(solver_called)
+
 
 class DelayAndHistoryTests(unittest.TestCase):
     def test_physical_delay_uses_millimetres_and_m_per_second(self):
@@ -472,6 +489,21 @@ class DintSpatialBiasTests(unittest.TestCase):
         with self.assertRaises(HCPConnectomeError):
             build_dint_spatial_bias(
                 self.connectome, wrong_basis, [0, 1], coefficients,
+                heads=2, harmonics=4,
+            )
+
+    def test_spatial_bias_rejects_tampered_harmonic_basis_digest(self):
+        coefficients = zero_dint_spatial_coefficients(heads=2, harmonics=4)
+        tampered = HarmonicBasis(
+            eigenvalues=self.basis.eigenvalues,
+            eigenvectors=self.basis.eigenvectors,
+            solver_id=self.basis.solver_id,
+            basis_sha256="0" * 64,
+            solver_artifact_sha256=self.basis.solver_artifact_sha256,
+        )
+        with self.assertRaises(HCPConnectomeError):
+            build_dint_spatial_bias(
+                self.connectome, tampered, [0, 1], coefficients,
                 heads=2, harmonics=4,
             )
 
