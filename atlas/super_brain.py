@@ -325,7 +325,8 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
             "solver_artifact_digest_status": "CALLER_DECLARATION_REQUIRES_HOST_SIDE_ARTIFACT_VERIFICATION",
             "tractography_provenance_fields": [
                 "atlas_version", "cortical_extension", "cortical_extension_sha256",
-                "subcortical_extension", "tractography_pipeline",
+                "subcortical_extension", "subcortical_extension_sha256",
+                "tractography_pipeline",
                 "coordinate_space", "source_artifact_sha256"
             ],
             "axon_velocity_m_per_s": 8.0,
