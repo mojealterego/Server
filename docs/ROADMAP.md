@@ -1,3 +1,17 @@
+# Docker runtime simulation hardening checkpoint — 2026-12-17 (main)
+
+- Repository: `mojealterego/Server`; all edits are on `main`. No branches or deletions. APK remains outside this Server qualification point.
+- Source review found authentication gaps in the simulation models: FTPS data-channel setup/transfers and SFTP reads/writes could be called without a successful login/key authentication. FTPS TLS renegotiation also retained modeled authentication state. These false-positive paths are now closed.
+- FTPS now requires an authenticated TLS session plus private data-channel protection for upload/download. TLS renegotiation resets authentication and data-channel state; failed re-authentication clears the prior session. SFTP reads/writes require successful public-key authentication. Unknown SMB share reads return a controlled `ProtocolDenied`, not an uncaught `KeyError`.
+- Lifecycle fault injection now covers secret permission denial, resource-limit admission rejection, readiness timeout, bounded retries, unknown fault-mode rejection, and clearing a previously ready service before restart. Unknown service stop requests fail without creating operator-stop state.
+- FTPS negative scenarios now use independent sessions so that one failed login cannot contaminate the reason for later scenario outcomes.
+- Current source inventory: `tests/test_docker_runtime_simulation.py` has 41 test methods; `tools/docker_runtime_sim.py` plus its JSON report path describe 36 deterministic scenarios. These are counts from source inspection only, **not execution results**.
+- Verification status: **NOT_RUN** for the changed test modules and full suite. The available GDP target reports a seeded demo workspace rather than the Server checkout; direct checkout from the execution host failed DNS resolution. No test pass is claimed.
+- Docker/OCI qualification remains **OPEN/BLOCKED**. This patch changes behavioral simulation only; it does not start Docker, launch an OCI container, execute in-container protocol probes, or certify resource/cgroup behavior.
+- Next ordered gate: run the focused Docker test modules and full `python tools/verify.py` on a real, authorized local checkout; then run Compose startup, readiness, restart, mount/user/capability/resource inspection and native FTPS/SFTP/SMB probes inside actual containers on a host with delegated writable cgroup v2 and required namespace/mount permissions. Keep simulation and OCI evidence separate.
+
+---
+
 # Continuation checkpoint — 2026-12-16 (main)
 
 - Repository: `mojealterego/Server`; work remains on `main`. No branches or deletions. APK packaging remains outside this repository stage.
