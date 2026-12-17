@@ -54,6 +54,11 @@ class ArchitectureContractTests(unittest.TestCase):
         self.assertEqual(manifest["variant"]["active_slow_parameters"], 44_274_694_478)
         self.assertFalse(manifest["execution_boundary"]["weights_present"])
         self.assertEqual(len(ULTRA_TENSOR_GROUPS), 12)
+        policy = manifest["initialization_and_optimization"]
+        self.assertEqual(policy["completep_residual_scale"], "1 / layers")
+        self.assertEqual(policy["mup_learning_rate_scale"], "eta_base / width")
+        self.assertIn("Muon", policy["hidden_unsigned_2d_optimizer"])
+        self.assertEqual(policy["dale_target_growth_estimate"], 0.975)
 
     def test_rounded_tensor_group_totals_reconcile_with_exact_summary(self):
         totals = tensor_group_totals()
