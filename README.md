@@ -7,7 +7,7 @@ ATLAS exposes:
 python -m atlas.cli super-brain-spec --variant sb-ultra --storage-mode all
 python -m atlas.cli super-brain-spec --variant sb-base --storage-mode all
 python -m atlas.cli super-brain-sim
-python -m unittest -v tests.test_super_brain tests.test_super_brain_cli
+python -m unittest discover -s tests -p 'test_super_brain*.py' -v
 python tools/verify.py
 ```
 
