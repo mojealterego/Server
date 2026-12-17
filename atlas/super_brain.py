@@ -210,6 +210,7 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
             "dale_inhibitory_fraction": 0.20,
             "dale_lognormal_sigma": 0.9355,
             "dale_target_growth_estimate": 0.975,
+            "dint_lambda_init_schedule": "0.8 - 0.6 * exp(-0.3 * (layer_index - 1))",
             "hidden_unsigned_2d_optimizer": "Muon with 5 Newton-Schulz iterations; RMS scale 0.2*sqrt(n)",
             "other_parameters_optimizer": "AdamW beta1=0.9 beta2=0.95 gradient_clip=1.0",
             "signed_dale_parameters": "AdamW with sign-preserving projection",
@@ -643,6 +644,13 @@ def _tensor3(values: Sequence[Sequence[Sequence[float]]], field: str, *,
             checked_heads.append(vector)
         result.append(checked_heads)
     return result
+
+
+def dint_lambda_init_for_layer(layer_index: int) -> float:
+    """Layer-wise lambda initialization schedule reported in the DINT paper."""
+    if type(layer_index) is not int or not 1 <= layer_index <= 4096:
+        raise SuperBrainContractError("DINT layer_index must be an integer in 1..4096")
+    return 0.8 - 0.6 * math.exp(-0.3 * (layer_index - 1))
 
 
 def dint_reparameterized_lambda(
