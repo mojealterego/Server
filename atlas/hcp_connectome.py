@@ -843,6 +843,12 @@ def build_dint_spatial_bias(
         raise HCPConnectomeError("Harmonic basis node count does not match connectome")
     if harmonic_basis.harmonic_count != harmonics:
         raise HCPConnectomeError("Harmonic basis width does not match configured harmonics")
+    if connectome.node_count > MAX_REFERENCE_EIGENSOLVER_NODES:
+        if not isinstance(harmonic_basis.solver_id, str) or not harmonic_basis.solver_id.strip():
+            raise HCPConnectomeError("Production harmonic basis requires a stable solver_id")
+        if harmonic_basis.solver_artifact_sha256 is None:
+            raise HCPConnectomeError("Production harmonic basis requires solver artifact SHA-256")
+        _sha256(harmonic_basis.solver_artifact_sha256, "solver_artifact_sha256")
     basis_validation = validate_harmonic_basis(
         normalized_laplacian(connectome),
         harmonic_basis.eigenvalues,
