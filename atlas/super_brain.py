@@ -890,14 +890,14 @@ def dint_attention_layer(
     head_norm_scale: Sequence[float] | None = None,
     head_norm_bias: Sequence[float] | None = None,
     norm_epsilon: float = 1e-5,
-) -> dict[str, Any]    input_norm_scale: Sequence[float] | None = None,
+    input_norm_scale: Sequence[float] | None = None,
     input_norm_epsilon: float = 1e-6,
 ) -> dict[str, Any]:
     """Complete projected multi-head DINT attention sub-layer with residual output.
 
     W_Q/W_K map d_model -> 2*d_model and are split into differential pairs.
-    W_V/W_O map d_model -> d_model. The feed-forward block is deliberately outside
-    this attention sub-layer, matching the Transformer-layer composition in the paper.
+    W_V/W_O map d_model -> d_model. Pre-attention RMSNorm, headwise LayerNorm and
+    residual addition are included; the feed-forward block remains a separate sub-layer.
     """
     inputs = _matrix(tokens, "tokens")
     model_dimension = len(inputs[0])
