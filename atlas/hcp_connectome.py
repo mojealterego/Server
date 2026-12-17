@@ -84,6 +84,7 @@ class ConnectomeNode:
     label: str
     kind: str
     mni_mm: tuple[float, float, float]
+    source_group: str | None = None
 
 
 @dataclass(frozen=True)
@@ -324,14 +325,37 @@ def load_hcp_connectome_document(
         observed_ids.add(node_id)
         label = item.get("label")
         kind = item.get("kind")
+        source_group = item.get("source_group")
         if not isinstance(label, str) or not label.strip():
             raise HCPConnectomeError("Node label must be non-empty")
         if kind not in ("cortical", "subcortical"):
             raise HCPConnectomeError("Node kind must be cortical or subcortical")
+        if expected_cortical_nodes >= HCP_MMP1_CORTICAL_NODES:
+            expected_kind = (
+                "cortical" if node_id < expected_cortical_nodes else "subcortical"
+            )
+            if kind != expected_kind:
+                raise HCPConnectomeError(
+                    "Production node IDs must place cortical nodes before subcortical nodes"
+                )
+            if node_id < HCP_MMP1_CORTICAL_NODES:
+                expected_source_group = "HCP-MMP1.0"
+            elif node_id < expected_cortical_nodes:
+                expected_source_group = "custom_cortical_extension"
+            else:
+                expected_source_group = "subcortical_extension"
+            if source_group != expected_source_group:
+                raise HCPConnectomeError(
+                    f"Production node {node_id} must have source_group={expected_source_group}"
+                )
+        elif source_group is not None and (
+            not isinstance(source_group, str) or not source_group.strip()
+        ):
+            raise HCPConnectomeError("source_group must be a non-empty string when supplied")
         coordinate = _numeric_vector(item.get("mni_mm", ()), f"nodes[{node_id}].mni_mm", 3)
         if math.hypot(*coordinate) <= 1e-9:
             raise HCPConnectomeError("MNI coordinate cannot be the zero vector for spherical priors")
-        nodes.append(ConnectomeNode(node_id, label, kind, tuple(coordinate)))
+        nodes.append(ConnectomeNode(node_id, label, kind, tuple(coordinate), source_group))
     if observed_ids != set(range(expected_nodes)):
         raise HCPConnectomeError("Node ids must cover the complete contiguous atlas range")
     nodes.sort(key=lambda node: node.node_id)
@@ -503,6 +527,19 @@ def connectome_report(connectome: HCPConnectome) -> dict[str, Any]:
                 if connectome.cortical_node_count > HCP_MMP1_CORTICAL_NODES
                 else "FIXTURE_SUBSET_NOT_PRODUCTION_ATLAS"
             ),
+            "internal_node_id_layout": {
+                "zero_based": True,
+                "standard_hcp_mmp1": [0, HCP_MMP1_CORTICAL_NODES - 1],
+                "custom_cortical_extension": (
+                    [HCP_MMP1_CORTICAL_NODES, SUPER_BRAIN_PDF_CORTICAL_NODES - 1]
+                    if connectome.cortical_node_count > HCP_MMP1_CORTICAL_NODES
+                    else None
+                ),
+                "subcortical_extension": [
+                    connectome.cortical_node_count, connectome.node_count - 1
+                ],
+                "roi_tensor_index_uses_node_id": True,
+            },
         },
         "topology": {
             "undirected_edges": len(connectome.edges),
