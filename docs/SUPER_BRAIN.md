@@ -137,13 +137,13 @@ z_{dCaAP}=\gamma_{dCaAP}\odot
 y=(z_{AA}+z_{dCaAP})W_{soma,Dale}
 \]
 
-The implementation checks all tensor dimensions, finite values, positive gains and the output projection's strict 80/20 column signs plus zero row-sum balance. It accepts explicit projection matrices; it does not learn or create them.
+The implementation checks all tensor dimensions, finite values, positive gains and the output projection's strict 80/20 column signs plus zero row-sum balance. When the width is not divisible by five (4096 in SB-Ultra), the excitatory count is rounded to the nearest integer (3277 E / 819 I), with the resulting ratio error bounded by half a column. It accepts explicit projection matrices; it does not learn or create them.
 
 The L5 BAC coincidence signal is returned as a distinct batch/token gate. When the apical prediction is active, the effective basal threshold is halved as stated in the PDF. This is a threshold-event reference, not a membrane-current, calcium-channel or action-potential train simulator. L2/3 dendritic output and the L5 BAC event path are kept separate rather than conflated into one scalar.
 
 ### Verification scope
 
-The committed unit suite now contains 62 test methods plus 4 CLI integration methods. It covers the causal prefix-integral definition, row-sum normalization, future-token perturbation isolation, lambda reparameterization, projection shapes, batch/token dimensions, strict Dale signs/row balance, L2/3 calcium response and BAC coincidence cases. These tests are **NOT_RUN against the GitHub checkout** in this session; the GDP connector exposes only a seeded demo workspace and the execution host cannot resolve GitHub for a checkout. Source method counts are not execution evidence.
+The committed unit suite now contains 63 test methods plus 4 CLI integration methods. It covers the causal prefix-integral definition, row-sum normalization, future-token perturbation isolation, lambda reparameterization, projection shapes, batch/token dimensions, strict Dale signs/row balance, L2/3 calcium response and BAC coincidence cases. These tests are **NOT_RUN against the GitHub checkout** in this session; the GDP connector exposes only a seeded demo workspace and the execution host cannot resolve GitHub for a checkout. Source method counts are not execution evidence.
 
 The CPU implementation is a reference path, not a performance-vectorized tensor backend. It is intended for small fixtures and contract verification. GPU kernels, model training and full SB-Ultra throughput remain unimplemented.
 
