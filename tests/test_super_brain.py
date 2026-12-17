@@ -91,8 +91,17 @@ class ArchitectureContractTests(unittest.TestCase):
         self.assertEqual(dint["server_bias_layout"]["legendre_degrees"], [1, 4])
         self.assertIn("UNDERSPECIFIED", dint["source_packing_status"])
         hcp = manifest["hcp_connectome"]
+        self.assertEqual(hcp["standard_hcp_mmp1_cortical_nodes"], 360)
+        self.assertEqual(hcp["pdf_declared_cortical_nodes"], 407)
+        self.assertEqual(hcp["required_custom_cortical_extension_nodes"], 47)
+        self.assertEqual(hcp["subcortical_nodes"], 47)
         self.assertEqual(hcp["total_nodes"], 454)
+        self.assertEqual(
+            hcp["count_reconciliation"],
+            "360_STANDARD_HCP_MMP1 + 47_CUSTOM_CORTICAL_EXTENSION + 47_SUBCORTICAL",
+        )
         self.assertEqual(hcp["harmonic_count"], 256)
+        self.assertIn("cortical_extension_sha256", hcp["tractography_provenance_fields"])
         self.assertIn("PINNED_SYMMETRIC_EIGENSOLVER_REQUIRED", hcp["production_solver"])
         self.assertIn("solver_artifact_sha256_claim", hcp["production_solver_requirements"])
         self.assertIn("HOST_SIDE_ARTIFACT_VERIFICATION", hcp["solver_artifact_digest_status"])
