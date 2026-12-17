@@ -64,6 +64,8 @@ def make_document(
         "provenance": {
             "atlas_id": "HCP-MMP1.0",
             "atlas_version": "1.0",
+            "cortical_extension": "Super-Brain-custom-cortical-extension-fixture",
+            "cortical_extension_sha256": hashlib.sha256(b"cortical-extension-fixture").hexdigest(),
             "subcortical_extension": "HCP-subcortical-47-v1",
             "tractography_pipeline": "local-probabilistic-tractography-v1",
             "coordinate_space": "MNI152NLin6Asym",
@@ -98,6 +100,64 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
         self.assertEqual(report["delays"]["long_range_edges"], 2)
         self.assertEqual(report["delays"]["gamma_local_delay_ms"], GAMMA_LOCAL_DELAY_MS)
         self.assertFalse(report["provenance"]["source_artifact_hash_verified"])
+
+    def test_standard_hcp_mmp1_core_is_360_cortical_plus_47_subcortical(self):
+        node_count = 360 + 47
+        node_kinds = ["cortical"] * 360 + ["subcortical"] * 47
+        edges = [
+            {"source": index, "target": index + 1,
+             "weight": 1.0, "distance_mm": 10.0}
+            for index in range(node_count - 1)
+        ]
+        document = make_document(
+            node_count=node_count,
+            cortical_count=360,
+            node_kinds=node_kinds,
+            edges=edges,
+        )
+        document["provenance"].pop("cortical_extension")
+        document["provenance"].pop("cortical_extension_sha256")
+        connectome = load_hcp_connectome_document(
+            document, expected_cortical_nodes=360, expected_subcortical_nodes=47
+        )
+        self.assertEqual(connectome.node_count, 407)
+        self.assertEqual(connectome.cortical_node_count, 360)
+        self.assertEqual(connectome.subcortical_node_count, 47)
+        report = connectome_report(connectome)
+        self.assertEqual(report["atlas"]["profile"], "HCP-MMP1.0-360")
+
+    def test_pdf_407_cortical_profile_requires_custom_extension_and_sha256(self):
+        node_count = 407 + 47
+        node_kinds = ["cortical"] * 407 + ["subcortical"] * 47
+        edges = [
+            {"source": index, "target": index + 1,
+             "weight": 1.0, "distance_mm": 10.0}
+            for index in range(node_count - 1)
+        ]
+        document = make_document(
+            node_count=node_count,
+            cortical_count=407,
+            node_kinds=node_kinds,
+            edges=edges,
+        )
+        document["provenance"].pop("cortical_extension")
+        document["provenance"].pop("cortical_extension_sha256")
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(document)
+
+        document["provenance"]["cortical_extension"] = "Super-Brain-Cortex-47-v1"
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(document)
+        document["provenance"]["cortical_extension_sha256"] = hashlib.sha256(
+            b"Super-Brain-Cortex-47-v1"
+        ).hexdigest()
+        connectome = load_hcp_connectome_document(document)
+        self.assertEqual(connectome.node_count, 454)
+        self.assertEqual(connectome.cortical_node_count, 407)
+        self.assertEqual(connectome.provenance.cortical_extension, "Super-Brain-Cortex-47-v1")
+        report = connectome_report(connectome)
+        self.assertEqual(report["atlas"]["cortical_extension_nodes"], 47)
+        self.assertFalse(report["provenance"]["cortical_extension_hash_verified"])
 
     def test_payload_sha256_is_verified_when_declared(self):
         document = make_document()
