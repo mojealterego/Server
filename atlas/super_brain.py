@@ -1606,7 +1606,7 @@ def run_reference_simulations() -> dict[str, Any]:
         results["sn_ne_topk_routing"] = "PASS"
         evidence["router"] = {"selected_indices": [item["expert_index"] for item in route],
                               "selected_groups": [item["group"] for item in route]}
-    except (SuperBrainContractError, ArithmeticError, OverflowError) as exc:
+    except (ValueError, ArithmeticError, OverflowError) as exc:
         results["simulation_error"] = "FAIL"
         evidence["error"] = str(exc)
 
