@@ -964,12 +964,17 @@ class DelayHistoryBuffer:
         maximum_delay_ms: float = LONG_RANGE_DELAY_MAX_MS,
         maximum_frames: int = 4096,
     ) -> None:
-        if type(node_count) is not int or node_count <= 0:
-            raise HCPConnectomeError("node_count must be positive")
-        if type(maximum_frames) is not int or maximum_frames < 2:
-            raise HCPConnectomeError("maximum_frames must be at least 2")
+        if type(node_count) is not int or not 1 <= node_count <= HCP_NODE_COUNT:
+            raise HCPConnectomeError(f"node_count must be within 1..{HCP_NODE_COUNT}")
+        if type(maximum_frames) is not int or not 2 <= maximum_frames <= 4096:
+            raise HCPConnectomeError("maximum_frames must be within 2..4096")
+        delay_limit = _positive(maximum_delay_ms, "maximum_delay_ms")
+        if delay_limit > LONG_RANGE_DELAY_MAX_MS:
+            raise HCPConnectomeError(
+                f"maximum_delay_ms cannot exceed the physical contract {LONG_RANGE_DELAY_MAX_MS}"
+            )
         self.node_count = node_count
-        self.maximum_delay_ms = _positive(maximum_delay_ms, "maximum_delay_ms")
+        self.maximum_delay_ms = delay_limit
         self.maximum_frames = maximum_frames
         self._timestamps: list[float] = []
         self._states: list[tuple[complex, ...]] = []
