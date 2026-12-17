@@ -64,14 +64,16 @@ The module `atlas/super_brain.py` encodes the following source parameters:
 
 Implemented reference operations:
 
-1. `dcaap_response`: smooth (operatorname{sech}^2) response with softplus-constrained rheobase and width. A four-point truth-table check demonstrates a noiseless XOR-shaped response for one explicit calibration. It does not recreate a trained dendritic population.
-2. `route_topk`: deterministic top-k selection from already-computed expert logits, with NE-controlled softmax temperature and stable tie-breaking. The learned modality, MNI anatomy and triad projections are not trained or instantiated here.
-3. `initialize_dale_matrix`: seeded log-normal E/I matrix, exact per-row sign balance and global normalization against a real-vector power-iteration growth estimate. The estimator is explicitly **not** an exact eigendecomposition.
-4. `mamba3_step`: one complex-state trapezoidal update with bounded time step and finite-value checks.
-5. `kuramoto_hopf_step`: one Hopf/Kuramoto oscillator Euler step. Delayed neighbor states are supplied by the caller; a full delay-history network is not allocated.
-6. `delta_memory_update`: rank-one Gated DeltaNet/Titans update; the key norm is bounded to preserve the stated contraction precondition.
-7. `fisher_weighted_update`, `selective_shy`, `rem_recombine` and `run_sleep_consolidation`: reference Fisher stiffness, SHY policy, seeded vector recombination and fast-memory reset. They do not train or consolidate a real checkpoint.
-8. `spectral_guard_matrix`: scales a small matrix using the same explicitly approximate growth estimator; it is not a hardware-scale spectral certificate.
+1. `dcaap_response`: smooth (operatorname{sech}^2) response with softplus-constrained rheobase and width. A four-point truth-table check demonstrates a noiseless XOR-shaped response for one explicit calibration.
+2. `dendritic_compartment_reference`: scalar post-projection implementation of (z_{AA}=operatorname{SiLU}(h_{basal})(1+gamma_{AA}sigma(h_{apical}))) plus the dCaAP calcium gate. The projection matrices and trained dendritic population are not instantiated.
+3. `bac_coincidence_gate`: explicit reference for the source's L5 BAC coincidence rule, reducing the basal threshold by 50% when an apical prediction is active. It is not a biophysical spiking-neuron simulator.
+4. `route_topk`: deterministic top-k selection from already-computed expert logits, with NE-controlled softmax temperature and stable tie-breaking. The learned modality, MNI anatomy and triad projections are not trained or instantiated here.
+5. `initialize_dale_matrix`: seeded log-normal E/I matrix, exact per-row sign balance and global normalization against a real-vector power-iteration growth estimate. The estimator is explicitly **not** an exact eigendecomposition.
+6. `mamba3_step`: one complex-state trapezoidal update with bounded time step and finite-value checks.
+7. `kuramoto_hopf_step`: one Hopf/Kuramoto oscillator Euler step. Delayed neighbor states are supplied by the caller; a full delay-history network is not allocated.
+8. `delta_memory_update`: rank-one Gated DeltaNet/Titans update; the key norm is bounded to preserve the stated contraction precondition.
+9. `fisher_weighted_update`, `selective_shy`, `rem_recombine` and `run_sleep_consolidation`: reference Fisher stiffness, SHY policy, seeded vector recombination and fast-memory reset. They do not train or consolidate a real checkpoint.
+10. `spectral_guard_matrix`: scales a small matrix using the same explicitly approximate growth estimator; it is not a hardware-scale spectral certificate.
 
 The neuromodulator scalar mappings are bounded reference control mappings. They are not empirically fitted biological transfer functions and are not medical or physiological measurements.
 
@@ -116,7 +118,7 @@ The commands emit JSON. `super-brain-spec` is a metadata/specification operation
 ## 8. Next implementation gates
 
 1. Resolve the modality count and freeze canonical input schemas and tensor shapes.
-2. Add real unit-tested DINT attention and the complete dendritic/BAC block against the source equations.
+2. Implement the complete vectorized dendritic/BAC circuit and unit-tested DINT attention against finalized source equations; the committed scalar dCaAP/BAC adapters are reference primitives only.
 3. Implement HCP connectome loading with provenance, normalization, topology and delay-history validation.
 4. Add exact spectral verification (independent eigensolver) and reproduce the source's six numerical experiments using checked-in deterministic fixtures.
 5. Specify and test a tensor-parallel/expert-parallel runtime contract, quantization format and multi-GPU scheduling. Existing GPU Fabric single-device admission is not enough for SB-Ultra.
