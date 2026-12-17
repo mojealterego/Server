@@ -1353,6 +1353,12 @@ def run_reference_simulations() -> dict[str, Any]:
             raise SuperBrainContractError("SB-Ultra must have 12 tensor groups")
         results["ultra_tensor_inventory_reconciliation"] = "PASS"
         evidence["tensor_group_totals"] = totals
+        modality_contract = ultra["input_modalities"]
+        if modality_contract["top_level_group_count"] != 9:
+            raise SuperBrainContractError("nine-group Super-Brain input contract failed")
+        if modality_contract["canonical_tensor_shapes_status"] != "OPEN_SOURCE_DOES_NOT_DEFINE_ALL_STREAM_SHAPES":
+            raise SuperBrainContractError("Super-Brain tensor-shape uncertainty was hidden")
+        results["nine_modality_frontend_registry"] = "PASS"
         dint_contract = ultra["dint_attention"]
         if not (
             dint_contract["causal"]
