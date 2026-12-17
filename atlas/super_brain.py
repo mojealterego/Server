@@ -867,6 +867,15 @@ def _head_layer_norm(values: Sequence[float], *, epsilon: float = 1e-5,
             for index, value in enumerate(vector)]
 
 
+def _rms_norm(values: Sequence[float], *, epsilon: float = 1e-6,
+              scale: Sequence[float] | None = None) -> list[float]:
+    vector = _vector(values, "rms_norm_values")
+    eps = _positive(epsilon, "rms_norm_epsilon")
+    gamma = [1.0] * len(vector) if scale is None else _vector(scale, "rms_norm_scale", len(vector))
+    rms = math.sqrt(sum(value * value for value in vector) / len(vector) + eps)
+    return [value / rms * gamma[index] for index, value in enumerate(vector)]
+
+
 def dint_attention_layer(
     tokens: Sequence[Sequence[float]],
     w_q: Sequence[Sequence[float]],
@@ -881,6 +890,8 @@ def dint_attention_layer(
     head_norm_scale: Sequence[float] | None = None,
     head_norm_bias: Sequence[float] | None = None,
     norm_epsilon: float = 1e-5,
+) -> dict[str, Any]    input_norm_scale: Sequence[float] | None = None,
+    input_norm_epsilon: float = 1e-6,
 ) -> dict[str, Any]:
     """Complete projected multi-head DINT attention sub-layer with residual output.
 
@@ -894,9 +905,13 @@ def dint_attention_layer(
         raise SuperBrainContractError("token embedding dimensions are inconsistent")
     if type(heads) is not int or heads <= 0 or model_dimension % heads:
         raise SuperBrainContractError("model dimension must be divisible by heads")
-    q_projection = _linear_project(inputs, w_q, "w_q")
-    k_projection = _linear_project(inputs, w_k, "w_k")
-    v_projection = _linear_project(inputs, w_v, "w_v")
+    normalized_inputs = [
+        _rms_norm(row, epsilon=input_norm_epsilon, scale=input_norm_scale)
+        for row in inputs
+    ]
+    q_projection = _linear_project(normalized_inputs, w_q, "w_q")
+    k_projection = _linear_project(normalized_inputs, w_k, "w_k")
+    v_projection = _linear_project(normalized_inputs, w_v, "w_v")
     o_weight = _matrix(w_o, "w_o", rows=model_dimension, columns=model_dimension)
     if len(q_projection[0]) != 2 * model_dimension:
         raise SuperBrainContractError("W_Q must project d_model to 2*d_model")
