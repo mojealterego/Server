@@ -7,8 +7,10 @@ from atlas.super_brain import (
     VARIANTS,
     ULTRA_TENSOR_GROUPS,
     architecture_manifest,
+    bac_coincidence_gate,
     completep_residual,
     dcaap_response,
+    dendritic_compartment_reference,
     delta_memory_update,
     estimate_weight_storage_bytes,
     fast_plasticity_gate,
@@ -121,6 +123,30 @@ class DendriteAndRouterTests(unittest.TestCase):
     def test_dcaap_rejects_negative_gain(self):
         with self.assertRaises(SuperBrainContractError):
             dcaap_response(1, 0, 0, 0, gain=-1)
+
+    def test_full_l23_dendritic_reference_combines_basal_apical_and_calcium_terms(self):
+        result = dendritic_compartment_reference(
+            1.0, 0.0, math.log(math.expm1(1.0)), math.log(math.expm1(0.24))
+        )
+        self.assertAlmostEqual(result["dcaap_calcium_gate"], 1.0, places=12)
+        self.assertGreater(result["apical_amplified_basal"], result["basal_silu"])
+        self.assertGreater(result["combined_compartment_output"], result["dcaap_calcium_gate"])
+
+    def test_dendritic_reference_rejects_negative_gains(self):
+        with self.assertRaises(SuperBrainContractError):
+            dendritic_compartment_reference(1.0, 0.0, 0.0, 0.0, gamma_dcaap=-1.0)
+
+    def test_bac_apical_coincidence_halves_basal_threshold(self):
+        without_apical = bac_coincidence_gate(0.6, 0.0, 1.0)
+        with_apical = bac_coincidence_gate(0.6, 0.1, 1.0)
+        self.assertFalse(without_apical["burst"])
+        self.assertTrue(with_apical["burst"])
+        self.assertEqual(with_apical["effective_basal_threshold"], 0.5)
+        self.assertEqual(with_apical["threshold_reduction_fraction"], 0.5)
+
+    def test_bac_requires_positive_base_threshold(self):
+        with self.assertRaises(SuperBrainContractError):
+            bac_coincidence_gate(1.0, 1.0, 0.0)
 
     def test_router_selects_top_k_and_normalizes_weights(self):
         selected = route_topk([float(i) for i in range(60)], tonic_ne=0.5)
