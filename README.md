@@ -1,8 +1,29 @@
+# Docker runtime simulation hardening — 2026-12-17
+
+The Docker simulation was hardened after a source review found false-positive session behavior: FTPS data operations and SFTP file operations were not consistently gated by authentication, and TLS renegotiation did not invalidate prior FTPS session state. The simulator now requires authenticated sessions, clears FTPS authentication/data-channel state after TLS renegotiation, and returns a controlled protocol denial for unknown SMB shares.
+
+The lifecycle model now includes fail-closed fault classes for secret-permission denial and resource-limit admission, bounded readiness timeouts/restarts, removal from the ready set before restart, operator-stop fencing, and rejection of unknown fault modes. FTPS negative scenarios use independent sessions to avoid state contamination.
+
+**Source inventory only:** 36 deterministic simulation scenarios and 41 methods in `tests/test_docker_runtime_simulation.py`. These counts are not execution evidence. Tests for this change are **NOT_RUN** in the current hosted session: the available GDP target is a demo workspace, and the execution host could not resolve GitHub for a checkout. No test result is inferred from source inspection.
+
+**Acceptance boundary:** Docker/OCI remains **OPEN/BLOCKED**. No container was started and no in-container FTPS/SFTP/SMB protocol probe was performed. SIM_PASS, when executed locally, remains simulation evidence only.
+
+Run on the actual repository checkout:
+
+```bash
+python -m unittest -v tests.test_docker_runtime_simulation
+python -m unittest -v tests.test_docker_artifacts
+python tools/docker_runtime_sim.py --json
+python tools/verify.py
+```
+
+---
+
 # Kontynuacja 2026-12-16 — NVIDIA GPU Fabric + Universal Brain
 
 The current continuation adds NVIDIA RTX 6000 Ada time-sliced profiles, corrected per-physical-GPU Blackwell MIG capacity limits, NVIDIA SUMS lifecycle gates, a Meta FAIR Universal Brain preflight and local network-isolated embedding executor, and the ATLAS commands `neuro-plan` and `neuro-run`.
 
-**Verification boundary:** this continuation adds 70 GPU Fabric test cases and 78 Universal Brain test cases (148 total). They are committed but **NOT_RUN** in this environment. The earlier 928/928 full-suite result documented below is a historical baseline and does not include these 137 new test cases. No GitHub Actions run is substituted for local simulation. The GDP execution-node connector reports that its account must be linked; this runtime also refuses `unshare --net` with `Operation not permitted`. Local test execution and hardware qualification remain open.
+**Verification boundary:** this continuation adds 70 GPU Fabric test cases and 78 Universal Brain test cases (148 total). They are committed but **NOT_RUN** in this environment. The earlier 928/928 full-suite result documented below is a historical baseline and does not include these 148 new test cases. No GitHub Actions run is substituted for local simulation. The GDP execution-node connector reports that its account must be linked; this runtime also refuses `unshare --net` with `Operation not permitted`. Local test execution and hardware qualification remain open.
 
 Run the full local verification on the repository host:
 
