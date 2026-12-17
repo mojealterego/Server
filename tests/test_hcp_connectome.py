@@ -145,6 +145,14 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
             node_kinds=node_kinds,
             edges=edges,
         )
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(
+                document, expected_cortical_nodes=406, expected_subcortical_nodes=47
+            )
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(
+                document, expected_cortical_nodes=407, expected_subcortical_nodes=46
+            )
         document["provenance"].pop("cortical_extension")
         document["provenance"].pop("cortical_extension_sha256")
         with self.assertRaises(HCPConnectomeError):
