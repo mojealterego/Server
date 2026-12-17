@@ -507,8 +507,11 @@ class CompletePAndSuiteTests(unittest.TestCase):
     def test_reference_simulation_suite_has_no_failed_scenarios(self):
         result = run_reference_simulations()
         self.assertEqual(result["status"], "SIM_PASS", result["evidence"])
-        self.assertGreaterEqual(result["executed_scenarios"], 9)
+        self.assertGreaterEqual(result["executed_scenarios"], 13)
         self.assertEqual(result["failed_scenarios"], [])
+        self.assertEqual(result["results"]["dint_causal_integral_attention"], "PASS")
+        self.assertEqual(result["results"]["l23_vectorized_dendritic_block"], "PASS")
+        self.assertEqual(result["results"]["l5_bac_batch_coincidence_gate"], "PASS")
 
 
 if __name__ == "__main__":
