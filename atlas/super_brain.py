@@ -675,6 +675,19 @@ def run_reference_simulations() -> dict[str, Any]:
         results["dcaap_xor_reference"] = "PASS"
         evidence["xor_outputs"] = outputs
 
+        dendritic = dendritic_compartment_reference(1.0, 0.0, threshold_raw, width_raw)
+        if dendritic["dcaap_calcium_gate"] < 0.99 or not math.isfinite(
+            dendritic["combined_compartment_output"]
+        ):
+            raise SuperBrainContractError("basal-apical dendritic compartment reference failed")
+        results["l23_basal_apical_compartment"] = "PASS"
+
+        bac_without_context = bac_coincidence_gate(0.6, 0.0, 1.0)
+        bac_with_context = bac_coincidence_gate(0.6, 0.1, 1.0)
+        if bac_without_context["burst"] or not bac_with_context["burst"]:
+            raise SuperBrainContractError("L5 BAC coincidence threshold reference failed")
+        results["l5_bac_coincidence_gate"] = "PASS"
+
         dale = initialize_dale_matrix(size=60)
         if not dale["dale_signs_valid"] or dale["max_absolute_row_sum"] > 1e-9:
             raise SuperBrainContractError("Dale matrix sign or row-balance failed")
