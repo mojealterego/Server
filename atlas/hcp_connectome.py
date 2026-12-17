@@ -947,6 +947,9 @@ def build_dint_spatial_bias(
         "symmetry": "symmetric_before_dint_causal_mask",
         "connectome_payload_sha256": connectome.payload_sha256,
         "harmonic_basis_sha256": harmonic_basis.basis_sha256,
+        "harmonic_solver_id": harmonic_basis.solver_id,
+        "solver_artifact_sha256": harmonic_basis.solver_artifact_sha256,
+        "solver_artifact_hash_verified": False,
         "scope": "SPATIAL_PRIOR_ADAPTER_ONLY_NOT_TRAINED_OR_BIOLOGICALLY_CALIBRATED",
     }
 
