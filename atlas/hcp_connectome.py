@@ -23,9 +23,14 @@ HARMONIC_SCHEMA = "omega.hcp_harmonics.v1"
 SPATIAL_BIAS_SCHEMA = "omega.dint_spatial_bias.v1"
 SPATIAL_BIAS_LAYOUT = "omega.super_brain.dint_bias_layout.v1"
 
-HCP_CORTICAL_NODES = 407
+HCP_MMP1_CORTICAL_NODES = 360
+SUPER_BRAIN_PDF_CORTICAL_NODES = 407
+SUPER_BRAIN_CORTICAL_EXTENSION_NODES = (
+    SUPER_BRAIN_PDF_CORTICAL_NODES - HCP_MMP1_CORTICAL_NODES
+)
 HCP_SUBCORTICAL_NODES = 47
-HCP_NODE_COUNT = HCP_CORTICAL_NODES + HCP_SUBCORTICAL_NODES
+HCP_MMP1_PLUS_SUBCORTICAL_NODE_COUNT = HCP_MMP1_CORTICAL_NODES + HCP_SUBCORTICAL_NODES
+HCP_NODE_COUNT = SUPER_BRAIN_PDF_CORTICAL_NODES + HCP_SUBCORTICAL_NODES
 HCP_HARMONICS = 256
 DINT_HEADS = 64
 LEGENDRE_LMAX = 4
@@ -93,6 +98,8 @@ class ConnectomeEdge:
 class ConnectomeProvenance:
     atlas_id: str
     atlas_version: str
+    cortical_extension: str | None
+    cortical_extension_sha256: str | None
     subcortical_extension: str
     tractography_pipeline: str
     coordinate_space: str
@@ -207,7 +214,7 @@ def _numeric_matrix(values: Sequence[Sequence[Any]], field: str, *,
 def load_hcp_connectome_document(
     payload: Mapping[str, Any],
     *,
-    expected_cortical_nodes: int = HCP_CORTICAL_NODES,
+    expected_cortical_nodes: int = SUPER_BRAIN_PDF_CORTICAL_NODES,
     expected_subcortical_nodes: int = HCP_SUBCORTICAL_NODES,
     max_edges: int = MAX_CONNECTOME_EDGES,
 ) -> HCPConnectome:
@@ -243,9 +250,28 @@ def load_hcp_connectome_document(
     if not provenance_payload["coordinate_space"].upper().startswith("MNI"):
         raise HCPConnectomeError("coordinate_space must be an MNI coordinate space")
 
+    cortical_extension = provenance_payload.get("cortical_extension")
+    cortical_extension_sha256 = provenance_payload.get("cortical_extension_sha256")
+    if expected_cortical_nodes > HCP_MMP1_CORTICAL_NODES:
+        if not isinstance(cortical_extension, str) or not cortical_extension.strip():
+            raise HCPConnectomeError(
+                "A custom cortical_extension is required above the 360-region HCP-MMP1.0 core"
+            )
+        cortical_extension_sha256 = _sha256(
+            cortical_extension_sha256, "cortical_extension_sha256"
+        )
+    elif cortical_extension_sha256 is not None:
+        cortical_extension_sha256 = _sha256(
+            cortical_extension_sha256, "cortical_extension_sha256"
+        )
+    elif cortical_extension is not None and not isinstance(cortical_extension, str):
+        raise HCPConnectomeError("cortical_extension must be a non-empty string when supplied")
+
     provenance = ConnectomeProvenance(
         atlas_id=provenance_payload["atlas_id"],
         atlas_version=provenance_payload["atlas_version"],
+        cortical_extension=cortical_extension,
+        cortical_extension_sha256=cortical_extension_sha256,
         subcortical_extension=provenance_payload["subcortical_extension"],
         tractography_pipeline=provenance_payload["tractography_pipeline"],
         coordinate_space=provenance_payload["coordinate_space"],
@@ -433,8 +459,21 @@ def connectome_report(connectome: HCPConnectome) -> dict[str, Any]:
             "id": connectome.provenance.atlas_id,
             "version": connectome.provenance.atlas_version,
             "nodes": connectome.node_count,
-            "cortical_nodes": connectome.cortical_node_count,
+            "standard_hcp_mmp1_cortical_nodes": HCP_MMP1_CORTICAL_NODES,
+            "cortical_nodes_in_connectome": connectome.cortical_node_count,
+            "cortical_extension_nodes": max(
+                0, connectome.cortical_node_count - HCP_MMP1_CORTICAL_NODES
+            ),
             "subcortical_nodes": connectome.subcortical_node_count,
+            "profile": (
+                "HCP-MMP1.0-360"
+                if connectome.cortical_node_count == HCP_MMP1_CORTICAL_NODES
+                else "HCP-MMP1.0-360+CUSTOM-CORTICAL-EXTENSION"
+            ),
+            "pdf_declared_cortical_nodes": SUPER_BRAIN_PDF_CORTICAL_NODES,
+            "pdf_cortical_count_reconciliation": (
+                "CUSTOM_47_CORTICAL_EXTENSION_REQUIRED"
+            ),
         },
         "topology": {
             "undirected_edges": len(connectome.edges),
@@ -457,6 +496,9 @@ def connectome_report(connectome: HCPConnectome) -> dict[str, Any]:
             "tractography_pipeline": connectome.provenance.tractography_pipeline,
             "coordinate_space": connectome.provenance.coordinate_space,
             "source_artifact_sha256": connectome.provenance.source_artifact_sha256,
+            "cortical_extension": connectome.provenance.cortical_extension,
+            "cortical_extension_sha256": connectome.provenance.cortical_extension_sha256,
+            "cortical_extension_hash_verified": False,
             "payload_sha256": connectome.payload_sha256,
             "source_artifact_hash_verified": False,
         },
