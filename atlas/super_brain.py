@@ -106,7 +106,11 @@ ULTRA_TENSOR_GROUPS: tuple[TensorGroup, ...] = (
 
 ULTRA_CONSTANTS = {
     "heads": 64, "state_dimension": 256, "expert_dimension": 6144,
-    "atlas_cortical_regions": 407, "atlas_subcortical_structures": 47,
+    "standard_hcp_mmp1_cortical_regions": 360,
+    "pdf_declared_cortical_regions": 407,
+    "custom_cortical_extension_regions": 47,
+    "subcortical_structures": 47,
+    "total_connectome_nodes": 454,
     "connectome_harmonics": 256, "oscillators": 256, "memory_dimension": 2048,
     "memory_heads": 32, "neuromodulation_rank": 16,
     "dale_excitatory_fraction": 0.80, "dale_inhibitory_fraction": 0.20,
