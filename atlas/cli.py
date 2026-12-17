@@ -9,7 +9,7 @@ import signal
 import subprocess
 import sys
 from typing import Any
-from . import audit, merkle, neuro_model, planner, remote, runner
+from . import audit, merkle, neuro_model, planner, remote, runner, super_brain
 from .neuro_executor import NeuroExecutionError, find_unshare_binary, offline_executor_environment
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -144,6 +144,13 @@ def main(argv: list[str] | None = None) -> int:
     nr.add_argument('--gpu-request', type=Path)
     nr.add_argument('--output-dir', type=Path, required=True)
     nr.add_argument('--timeout', type=int, default=1800)
+    sb = sub.add_parser('super-brain-spec', help='Print the research-only Super-Brain architecture contract')
+    sb.add_argument('--variant', choices=tuple(super_brain.VARIANTS), default='sb-ultra')
+    sb.add_argument('--storage-mode', choices=('all', 'bf16', 'fp8', 'int4', 'biomix-4.7'), default='all')
+    sb.add_argument('--fast-precision-bits', type=int, default=16)
+    sb.add_argument('--output', type=Path)
+    sbs = sub.add_parser('super-brain-sim', help='Run deterministic CPU reference simulations for Super-Brain operators')
+    sbs.add_argument('--output', type=Path)
     run = sub.add_parser('run-local', help='Call a verified local llama-server ID and audit output')
     run.add_argument('--prompt-file', type=Path, required=True)
     run.add_argument('--output', type=Path, required=True)
@@ -220,6 +227,20 @@ def main(argv: list[str] | None = None) -> int:
                 gpu_request=neuro_model._read_json(args.gpu_request) if args.gpu_request else None,
                 now=args.now,
             )
+        elif args.command == 'super-brain-spec':
+            result = super_brain.architecture_manifest(args.variant)
+            modes = ('bf16', 'fp8', 'int4', 'biomix-4.7') if args.storage_mode == 'all' else (args.storage_mode,)
+            result['storage_estimates'] = {
+                mode: super_brain.estimate_weight_storage_bytes(
+                    args.variant, mode=mode, fast_precision_bits=args.fast_precision_bits
+                ) for mode in modes
+            }
+            if args.output:
+                _write_json(args.output, result)
+        elif args.command == 'super-brain-sim':
+            result = super_brain.run_reference_simulations()
+            if args.output:
+                _write_json(args.output, result)
         elif args.command == 'manifest':
             result = merkle.make_manifest(args.source, chunk_size=args.chunk_mib * 1024 * 1024)
             _write_json(args.output, result)
@@ -254,6 +275,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2))
         if args.command == 'neuro-plan':
             return 0 if result.get('status') == 'PRECHECK_PASS_NOT_EXECUTED' else 2
+        if args.command == 'super-brain-sim':
+            return 0 if result.get('status') == 'SIM_PASS' else 1
         return 0
     except (ValueError, OSError, TypeError, json.JSONDecodeError, RecursionError, NeuroExecutionError) as exc:
         print(f'ATLAS ERROR: {exc}', file=sys.stderr)
