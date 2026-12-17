@@ -254,7 +254,7 @@ python -m unittest discover -s tests -p 'test_hcp_connectome*.py' -v
 python tools/verify.py
 ```
 
-The aggregate source inventory is 99 unit-test methods plus 6 CLI integration methods (105 total): 65+4 Super-Brain/DINT and 34+2 HCP. They are committed, but **NOT_RUN against the GitHub checkout** in this session because the available execution target is only a seeded demo workspace and the execution host cannot resolve GitHub for a real clone. Do not treat source counts as test results; the earlier scratch-prototype result predates the final committed source.
+Historical pre-HCP checkpoint inventory (superseded by section 6): 99 unit-test methods plus 6 CLI integration methods (105 total): 65+4 Super-Brain/DINT and 34+2 HCP. They are committed, but **NOT_RUN against the GitHub checkout** in this session because the available execution target is only a seeded demo workspace and the execution host cannot resolve GitHub for a real clone. Do not treat source counts as test results; the earlier scratch-prototype result predates the final committed source.
 
 The commands emit JSON. `super-brain-spec` is a metadata/specification operation. `super-brain-sim` returns `SIM_PASS` only for the small reference operator suite. Neither command reserves compute or loads model weights.
 
