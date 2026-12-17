@@ -110,7 +110,7 @@ O[i,:]=\sum_j A_{DINT}[i,j]V[j,:]
 Both differential maps and the integral softmax are causally masked. Since each constituent row distribution sums to one, the final row sum is
 ((1-\lambda)+\lambda=1). This row-sum invariant does **not** prove every attention entry is non-negative.
 
-`dint_reparameterized_lambda` implements the paper's parameterization
+`dint_lambda_init_for_layer` adds the paper's layer schedule `0.8 - 0.6 * exp(-0.3 * (layer_index - 1))`. `dint_reparameterized_lambda` implements the paper's parameterization
 (\lambda=\exp(\lambda_{q1}\cdot\lambda_{k1})-
 \exp(\lambda_{q2}\cdot\lambda_{k2})+\lambda_{init}), with (lambda_{init}\in(0,1)) and numerical exponent bounds.
 
@@ -143,7 +143,7 @@ The L5 BAC coincidence signal is returned as a distinct batch/token gate. When t
 
 ### Verification scope
 
-The committed unit suite now contains 61 test methods plus 4 CLI integration methods. It covers the causal prefix-integral definition, row-sum normalization, future-token perturbation isolation, lambda reparameterization, projection shapes, batch/token dimensions, strict Dale signs/row balance, L2/3 calcium response and BAC coincidence cases. These tests are **NOT_RUN against the GitHub checkout** in this session; the GDP connector exposes only a seeded demo workspace and the execution host cannot resolve GitHub for a checkout. Source method counts are not execution evidence.
+The committed unit suite now contains 62 test methods plus 4 CLI integration methods. It covers the causal prefix-integral definition, row-sum normalization, future-token perturbation isolation, lambda reparameterization, projection shapes, batch/token dimensions, strict Dale signs/row balance, L2/3 calcium response and BAC coincidence cases. These tests are **NOT_RUN against the GitHub checkout** in this session; the GDP connector exposes only a seeded demo workspace and the execution host cannot resolve GitHub for a checkout. Source method counts are not execution evidence.
 
 The CPU implementation is a reference path, not a performance-vectorized tensor backend. It is intended for small fixtures and contract verification. GPU kernels, model training and full SB-Ultra throughput remain unimplemented.
 
