@@ -157,7 +157,7 @@ The PDF specifies (K_s=407) cortical HCP-MMP1.0 regions plus 47 subcortical stru
 
 The input schema requires atlas identity/version, subcortical extension, tractography pipeline, MNI coordinate space and a source-artifact SHA-256 claim. Nodes have contiguous IDs, explicit cortical/subcortical type and finite MNI-mm coordinates. Undirected edges are stored once with (source<target), finite positive streamline weight and finite positive physical length in millimetres. Self-loops, duplicate undirected edges, isolated nodes, non-finite degree sums and oversized edge lists are rejected. Connected-component count is reported rather than silently altered.
 
-The loader calculates a canonical SHA-256 for the JSON payload and validates it when `payload_sha256` is supplied. The supplied `source_artifact_sha256` is only a provenance claim at this stage: the original tractography file is not in this repository, so the report explicitly returns `source_artifact_hash_verified=false`. A later ingestion job must verify that hash against the actual immutable source file before treating the connectome as trusted data.
+The loader caps the graph at 454 nodes and 102,831 unique undirected edges (the complete simple-graph maximum); ATLAS reads HCP JSON through a 64 MiB file-size limit. The loader calculates a canonical SHA-256 for the JSON payload and validates it when `payload_sha256` is supplied. The supplied `source_artifact_sha256` is only a provenance claim at this stage: the original tractography file is not in this repository, so the report explicitly returns `source_artifact_hash_verified=false`. A later ingestion job must verify that hash against the actual immutable source file before treating the connectome as trusted data.
 
 ### Normalized Laplacian and harmonic basis
 
@@ -209,7 +209,7 @@ The command checks the 407/47 node contract, provenance fields, edge schema, phy
 
 ### Verification boundary
 
-The current source inventory is **34 HCP unit-test methods plus 2 HCP CLI integration methods**, alongside 65 Super-Brain unit methods and 4 Super-Brain CLI integration methods: **99 unit methods + 6 CLI integration methods = 105 total**. The HCP tests cover ingestion and rejection paths, graph components, overflow, normalized Laplacian, small-fixture eigenpairs, orthogonality/residual failures, physical delay calculation, bounded history interpolation and the Server-v1 bias layout.
+The current source inventory is **35 HCP unit-test methods plus 2 HCP CLI integration methods**, alongside 65 Super-Brain unit methods and 4 Super-Brain CLI integration methods: **100 unit methods + 6 CLI integration methods = 106 total**. The HCP tests cover ingestion and rejection paths, graph components, overflow, normalized Laplacian, small-fixture eigenpairs, orthogonality/residual failures, physical delay calculation, bounded history interpolation and the Server-v1 bias layout.
 
 All these tests are committed but **NOT_RUN against the GitHub checkout** in this session. The available GDP execution node reports only a seeded demo workspace and the execution host cannot resolve GitHub for a real checkout. Source method counts are inventory, not execution evidence. The included reference-simulation gate exercises only a tiny 4-node fixture; it is not a substitute for the real 454-node connectome or a production eigensolver.
 
