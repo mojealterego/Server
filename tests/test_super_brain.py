@@ -10,8 +10,12 @@ from atlas.super_brain import (
     bac_coincidence_gate,
     completep_residual,
     dcaap_response,
+    dendritic_bac_block,
     dendritic_compartment_reference,
     delta_memory_update,
+    dint_attention_core,
+    dint_attention_layer,
+    dint_reparameterized_lambda,
     estimate_weight_storage_bytes,
     fast_plasticity_gate,
     fisher_weighted_update,
@@ -171,6 +175,221 @@ class DendriteAndRouterTests(unittest.TestCase):
         cold = route_topk(logits, tonic_ne=-1.0)
         warm = route_topk(logits, tonic_ne=1.0)
         self.assertGreater(cold[0]["weight"], warm[0]["weight"])
+
+
+class DintAttentionTests(unittest.TestCase):
+    def setUp(self):
+        self.q1 = [[[0.0, 0.0]], [[0.0, 0.0]], [[0.0, 0.0]]]
+        self.q2 = [[[0.0, 0.0]], [[0.0, 0.0]], [[0.0, 0.0]]]
+        self.k1 = [[[0.0, 0.0]], [[0.0, 0.0]], [[0.0, 0.0]]]
+        self.k2 = [[[0.0, 0.0]], [[0.0, 0.0]], [[0.0, 0.0]]]
+        self.values = [[[1.0, 0.0]], [[0.0, 1.0]], [[2.0, 2.0]]]
+
+    def test_dint_final_attention_rows_sum_to_one_under_unified_lambda_gamma(self):
+        result = dint_attention_core(
+            self.q1, self.q2, self.k1, self.k2, self.values, lambda_value=0.8
+        )
+        self.assertEqual(result["lambda"], result["gamma"])
+        for head in result["final_attention"]:
+            for row in head:
+                self.assertAlmostEqual(sum(row), 1.0, places=12)
+
+    def test_dint_attention_is_causal_for_all_maps(self):
+        result = dint_attention_core(
+            self.q1, self.q2, self.k1, self.k2, self.values, lambda_value=0.8
+        )
+        for field in ("signal_attention", "differential_attention",
+                      "integral_attention", "final_attention"):
+            for head in result[field]:
+                for query_index, row in enumerate(head):
+                    self.assertTrue(all(value == 0.0 for value in row[query_index + 1:]))
+
+    def test_dint_future_values_do_not_change_past_outputs(self):
+        baseline = dint_attention_core(
+            self.q1, self.q2, self.k1, self.k2, self.values, lambda_value=0.8
+        )
+        changed_values = [list(map(list, token)) for token in self.values]
+        changed_values[2][0] = [1000.0, -1000.0]
+        changed = dint_attention_core(
+            self.q1, self.q2, self.k1, self.k2, changed_values, lambda_value=0.8
+        )
+        self.assertEqual(baseline["output"][0], changed["output"][0])
+        self.assertEqual(baseline["output"][1], changed["output"][1])
+
+    def test_dint_integral_map_uses_prefix_average(self):
+        result = dint_attention_core(
+            self.q1, self.q2, self.k1, self.k2, self.values, lambda_value=0.5
+        )
+        row = result["integral_attention"][0][1]
+        expected_first = math.exp(0.75) / (math.exp(0.75) + math.exp(0.25))
+        expected_second = 1.0 - expected_first
+        self.assertAlmostEqual(row[0], expected_first, places=12)
+        self.assertAlmostEqual(row[1], expected_second, places=12)
+        self.assertEqual(row[2], 0.0)
+
+    def test_dint_lambda_reparameterization_matches_equation(self):
+        value = dint_reparameterized_lambda(
+            [0.0, 0.0], [1.0, 1.0], [0.0, 0.0], [1.0, 1.0],
+            lambda_init=0.8,
+        )
+        self.assertEqual(value, 0.8)
+
+    def test_dint_lambda_reparameterization_rejects_bad_shapes_and_overflow(self):
+        with self.assertRaises(SuperBrainContractError):
+            dint_reparameterized_lambda([0.0], [1.0], [0.0, 1.0], [1.0], lambda_init=0.8)
+        with self.assertRaises(SuperBrainContractError):
+            dint_reparameterized_lambda([41.0], [1.0], [0.0], [1.0], lambda_init=0.8)
+        with self.assertRaises(SuperBrainContractError):
+            dint_reparameterized_lambda([0.0], [1.0], [0.0], [1.0], lambda_init=1.0)
+
+    def test_dint_attention_bias_is_applied_and_shape_checked(self):
+        no_bias = dint_attention_core(
+            self.q1, self.q2, self.k1, self.k2, self.values, lambda_value=0.8
+        )
+        signal_bias = [[[0.0, 0.0, 0.0],
+                        [3.0, 0.0, 0.0],
+                        [0.0, 0.0, 0.0]]]
+        with_bias = dint_attention_core(
+            self.q1, self.q2, self.k1, self.k2, self.values,
+            lambda_value=0.8, signal_bias=signal_bias,
+        )
+        self.assertNotEqual(
+            no_bias["signal_attention"][0][1],
+            with_bias["signal_attention"][0][1],
+        )
+        with self.assertRaises(SuperBrainContractError):
+            dint_attention_core(
+                self.q1, self.q2, self.k1, self.k2, self.values,
+                lambda_value=0.8, signal_bias=[[[0.0]]],
+            )
+
+    def test_dint_multihead_projected_layer_returns_residual_shape(self):
+        model_dimension = 4
+        zeros_qk = [[0.0] * (2 * model_dimension) for _ in range(model_dimension)]
+        identity = [[1.0 if row == column else 0.0 for column in range(model_dimension)]
+                    for row in range(model_dimension)]
+        result = dint_attention_layer(
+            [[1.0, 2.0, 3.0, 4.0], [4.0, 3.0, 2.0, 1.0]],
+            zeros_qk, zeros_qk, identity, identity,
+            heads=2, lambda_value=0.8,
+        )
+        self.assertEqual(result["scope"], "DINT_MULTIHEAD_ATTENTION_RESIDUAL_NO_FFN")
+        self.assertEqual(len(result["output"]), 2)
+        self.assertEqual(len(result["output"][0]), model_dimension)
+        self.assertTrue(result["row_normalized"])
+
+    def test_dint_multihead_layer_rejects_bad_projection_shapes(self):
+        model_dimension = 4
+        identity = [[1.0 if row == column else 0.0 for column in range(model_dimension)]
+                    for row in range(model_dimension)]
+        with self.assertRaises(SuperBrainContractError):
+            dint_attention_layer(
+                [[1.0, 2.0, 3.0, 4.0]],
+                identity, identity, identity, identity,
+                heads=2, lambda_value=0.8,
+            )
+
+    def test_dint_rejects_inconsistent_tensor_heads_and_dimensions(self):
+        with self.assertRaises(SuperBrainContractError):
+            dint_attention_core(
+                self.q1, self.q2, self.k1, self.k2,
+                [[[1.0, 2.0]], [[1.0]], [[1.0, 2.0]]],
+                lambda_value=0.8,
+            )
+
+
+class VectorizedDendriticBlockTests(unittest.TestCase):
+    def setUp(self):
+        self.basal = [
+            [[1.0, 0.0], [0.2, 0.8]],
+            [[1.0, 1.0], [0.5, -0.5]],
+        ]
+        self.apical = [
+            [[0.0, 1.0], [0.4, 0.6]],
+            [[0.5, 0.5], [1.0, 0.0]],
+        ]
+        self.projection = [[1.0, 0.0, 1.0, 0.0],
+                           [0.0, 1.0, 0.0, 1.0]]
+        self.soma = [[1.0, 1.0, 1.0, 1.0, -4.0] for _ in range(4)]
+
+    def run_block(self, **overrides):
+        arguments = {
+            "basal_inputs": self.basal,
+            "apical_contexts": self.apical,
+            "w_basal": self.projection,
+            "w_apical": self.projection,
+            "w_soma_dale": self.soma,
+            "threshold_raw": [0.0, 0.0, 0.0, 0.0],
+            "width_raw": [0.0, 0.0, 0.0, 0.0],
+            "bac_basal_signal": [[0.6, 0.6], [0.6, 0.4]],
+            "bac_apical_prediction": [[0.0, 0.1], [0.0, 0.1]],
+            "bac_base_threshold": 1.0,
+        }
+        arguments.update(overrides)
+        return dendritic_bac_block(**arguments)
+
+    def test_vectorized_dendritic_block_preserves_batch_token_and_channel_shapes(self):
+        result = self.run_block()
+        self.assertEqual(result["shape"], {
+            "batch": 2, "tokens": 2, "input_dimension": 2,
+            "expert_dimension": 4, "output_dimension": 5,
+        })
+        self.assertEqual(len(result["soma_output"]), 2)
+        self.assertEqual(len(result["soma_output"][0]), 2)
+        self.assertEqual(len(result["soma_output"][0][0]), 5)
+
+    def test_vectorized_dendritic_block_runs_all_three_pdf_equations(self):
+        result = self.run_block()
+        self.assertTrue(all(math.isfinite(value)
+                            for sample in result["soma_output"]
+                            for token in sample for value in token))
+        self.assertTrue(all(len(token) == 4 for sample in result["dendritic_hidden"]
+                            for token in sample))
+        self.assertTrue(any(value > 0.0 for sample in result["dcaap_gates"]
+                            for token in sample for value in token))
+
+    def test_vectorized_dendritic_block_validates_dale_output_projection(self):
+        result = self.run_block()
+        self.assertTrue(result["dale_validation"]["valid"])
+        self.assertEqual(result["dale_validation"]["excitatory_columns"], 4)
+        self.assertEqual(result["dale_validation"]["inhibitory_columns"], 1)
+        self.assertEqual(result["dale_validation"]["max_absolute_row_sum"], 0.0)
+
+    def test_vectorized_bac_path_reduces_threshold_only_for_apical_coincidence(self):
+        result = self.run_block()
+        self.assertEqual(result["bac"]["effective_threshold"], [[1.0, 0.5], [1.0, 0.5]])
+        self.assertEqual(result["bac"]["burst"], [[False, True], [False, False]])
+
+    def test_vectorized_dendritic_block_allows_l23_without_l5_bac_path(self):
+        result = self.run_block(
+            bac_basal_signal=None, bac_apical_prediction=None, bac_base_threshold=None
+        )
+        self.assertIsNone(result["bac"])
+        self.assertEqual(result["shape"]["batch"], 2)
+
+    def test_vectorized_dendritic_block_requires_all_bac_inputs_together(self):
+        with self.assertRaises(SuperBrainContractError):
+            self.run_block(bac_apical_prediction=None)
+
+    def test_vectorized_dendritic_block_rejects_bad_projection_signs(self):
+        invalid_soma = [row[:-1] + [4.0] for row in self.soma]
+        with self.assertRaises(SuperBrainContractError):
+            self.run_block(w_soma_dale=invalid_soma)
+
+    def test_vectorized_dendritic_block_rejects_non_balanced_dale_projection(self):
+        invalid_soma = [row[:-1] + [-3.0] for row in self.soma]
+        with self.assertRaises(SuperBrainContractError):
+            self.run_block(w_soma_dale=invalid_soma)
+
+    def test_vectorized_dendritic_block_rejects_batch_and_weight_shape_errors(self):
+        with self.assertRaises(SuperBrainContractError):
+            self.run_block(apical_contexts=self.apical[:1])
+        with self.assertRaises(SuperBrainContractError):
+            self.run_block(w_basal=[[1.0, 0.0]])
+
+    def test_vectorized_dendritic_block_rejects_wrong_bac_token_count(self):
+        with self.assertRaises(SuperBrainContractError):
+            self.run_block(bac_basal_signal=[[0.2], [0.3]])
 
 
 class DaleMatrixTests(unittest.TestCase):
