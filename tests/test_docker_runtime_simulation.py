@@ -56,6 +56,29 @@ class DockerRuntimeSimulationTests(unittest.TestCase):
         with self.assertRaises(ProtocolDenied):
             service.protect_data(False)
 
+    def test_ftps_rejects_data_channel_and_transfer_before_login(self):
+        service = FtpsSimulator(self.contract, "fixture-secret")
+        service.auth_tls("TLSv1.2")
+        with self.assertRaises(ProtocolDenied):
+            service.protect_data(True)
+        with self.assertRaises(ProtocolDenied):
+            service.upload("unauthenticated.bin", b"blocked", self.contract.passive_ports[0])
+        with self.assertRaises(ProtocolDenied):
+            service.download("unauthenticated.bin", self.contract.passive_ports[0])
+
+    def test_ftps_tls_renegotiation_invalidates_authenticated_data_session(self):
+        service = FtpsSimulator(self.contract, "fixture-secret")
+        service.auth_tls("TLSv1.2")
+        service.login("fixture-secret")
+        service.protect_data(True)
+        service.auth_tls("TLSv1.3")
+        with self.assertRaises(ProtocolDenied):
+            service.upload("stale-session.bin", b"blocked", self.contract.passive_ports[0])
+        service.login("fixture-secret")
+        service.protect_data(True)
+        service.upload("fresh-session.bin", b"allowed", self.contract.passive_ports[0])
+        self.assertEqual(service.download("fresh-session.bin", self.contract.passive_ports[0]), b"allowed")
+
     def test_ftps_passive_ports_are_bounded(self):
         service = FtpsSimulator(self.contract, "fixture-secret")
         service.auth_tls("TLSv1.2")
@@ -89,6 +112,13 @@ class DockerRuntimeSimulationTests(unittest.TestCase):
         service.authenticate(public_key="ssh-ed25519 AAAA-OMEGA")
         service.write("/files/sample.bin", b"sftp-data")
         self.assertEqual(service.read("sample.bin"), b"sftp-data")
+
+    def test_sftp_rejects_read_and_write_before_authentication(self):
+        service = SftpSimulator(self.contract, "ssh-ed25519 AAAA-OMEGA")
+        with self.assertRaises(ProtocolDenied):
+            service.write("unauthenticated.bin", b"blocked")
+        with self.assertRaises(ProtocolDenied):
+            service.read("existing-or-missing.bin")
 
     def test_sftp_rejects_wrong_public_key(self):
         with self.assertRaises(ProtocolDenied):
@@ -132,6 +162,10 @@ class DockerRuntimeSimulationTests(unittest.TestCase):
         with self.assertRaises(ProtocolDenied):
             SmbSimulator(self.contract).connect("omega-compat", "omega-compat", "NT1", signed=True, encrypted=False)
 
+    def test_smb_rejects_unknown_share_read_without_leaking_key_error(self):
+        with self.assertRaises(ProtocolDenied):
+            SmbSimulator(self.contract).read("unknown-share", "secret.bin")
+
     def test_smb_rejects_wrong_account(self):
         with self.assertRaises(ProtocolDenied):
             SmbSimulator(self.contract).connect("omega-secure", "omega-compat", "SMB3_11", signed=True, encrypted=True)
@@ -173,11 +207,49 @@ class DockerRuntimeSimulationTests(unittest.TestCase):
         result = runtime.start("media-worker", "crash_always")
         self.assertEqual((result.status, result.attempts), ("FAIL", runtime.MAX_ATTEMPTS))
 
+    def test_lifecycle_readiness_timeout_exhausts_retry_budget(self):
+        runtime = RuntimeLifecycleSimulator(self.contract)
+        result = runtime.start("sftp", "readiness_timeout")
+        self.assertEqual((result.status, result.attempts), ("FAIL", runtime.MAX_ATTEMPTS))
+        self.assertNotIn("sftp", runtime.started)
+        self.assertEqual(runtime.events.count("SFTP_READINESS_TIMEOUT"), runtime.MAX_ATTEMPTS)
+
+    def test_lifecycle_resource_limit_violation_fails_closed(self):
+        runtime = RuntimeLifecycleSimulator(self.contract)
+        result = runtime.start("media-worker", "resource_limit_exceeded")
+        self.assertEqual((result.status, result.attempts), ("FAIL", 1))
+        self.assertNotIn("media-worker", runtime.started)
+
+    def test_lifecycle_secret_permission_failure_fails_closed(self):
+        runtime = RuntimeLifecycleSimulator(self.contract)
+        result = runtime.start("ftps", "secret_permission_denied")
+        self.assertEqual((result.status, result.attempts), ("FAIL", 1))
+        self.assertNotIn("ftps", runtime.started)
+
+    def test_lifecycle_unknown_fault_mode_fails_closed(self):
+        runtime = RuntimeLifecycleSimulator(self.contract)
+        result = runtime.start("ftps", "misspelled_fault")
+        self.assertEqual((result.status, result.attempts), ("FAIL", 0))
+        self.assertNotIn("ftps", runtime.started)
+
+    def test_failed_restart_removes_service_from_ready_set(self):
+        runtime = RuntimeLifecycleSimulator(self.contract)
+        self.assertEqual(runtime.start("smb").status, "PASS")
+        failed = runtime.start("smb", "readiness_timeout")
+        self.assertEqual(failed.status, "FAIL")
+        self.assertNotIn("smb", runtime.started)
+
     def test_operator_stop_is_not_restarted(self):
         runtime = RuntimeLifecycleSimulator(self.contract)
         runtime.start("smb")
         runtime.stop("smb")
         self.assertEqual(runtime.start("smb").status, "STOPPED")
+
+    def test_operator_stop_rejects_unknown_service_without_creating_state(self):
+        runtime = RuntimeLifecycleSimulator(self.contract)
+        result = runtime.stop("unknown-service")
+        self.assertEqual(result.status, "FAIL")
+        self.assertNotIn("unknown-service", runtime.stopped_by_operator)
 
     def test_machine_qualification_reports_all_simulations_pass(self):
         report = run_qualification(ROOT)
