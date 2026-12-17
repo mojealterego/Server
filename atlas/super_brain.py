@@ -356,6 +356,8 @@ def dcaap_response(basal: float, apical: float, threshold_raw: float, width_raw:
                    *, gain: float = 1.0) -> float:
     """Rheobase-peaked smooth dCaAP reference response (PDF p. 15)."""
     total = _finite(basal, "basal") + _finite(apical, "apical")
+    if not math.isfinite(total):
+        raise SuperBrainContractError("dCaAP combined basal/apical signal overflowed")
     threshold = softplus(threshold_raw)
     width = softplus(width_raw) + 0.15
     output_gain = _finite(gain, "gain")
@@ -588,9 +590,12 @@ def dendritic_bac_block(
             ]
             z_calcium = []
             for unit in range(expert_dimension):
-                normalized = (
-                    h_basal[unit] + h_apical[unit] - thresholds[unit]
-                ) / widths[unit]
+                combined = h_basal[unit] + h_apical[unit] - thresholds[unit]
+                if not math.isfinite(combined):
+                    raise SuperBrainContractError("dendritic basal/apical sum overflowed")
+                normalized = combined / widths[unit]
+                if not math.isfinite(normalized):
+                    raise SuperBrainContractError("dendritic dCaAP normalization overflowed")
                 if abs(normalized) > 20.0:
                     response = 0.0
                 else:
@@ -743,7 +748,7 @@ def dint_reparameterized_lambda(
         raise SuperBrainContractError("lambda_init must be in (0,1)")
     dot1 = sum(a * b for a, b in zip(q1, k1))
     dot2 = sum(a * b for a, b in zip(q2, k2))
-    if abs(dot1) > 40.0 or abs(dot2) > 40.0:
+    if abs(dot1) > 6.0 or abs(dot2) > 6.0:
         raise SuperBrainContractError("DINT lambda exponent exceeds numerical safety bound")
     value = math.exp(dot1) - math.exp(dot2) + initial
     if not math.isfinite(value):
@@ -891,10 +896,13 @@ def dint_attention_core(
             integral_maps[head_index][query_index] = integral
             final_maps[head_index][query_index] = final_attention
             for channel in range(value_dimension):
-                outputs[query_index][head_index][channel] = sum(
+                result_value = sum(
                     weight * head_v[key_index][channel]
                     for key_index, weight in enumerate(final_attention)
                 )
+                if not math.isfinite(result_value):
+                    raise SuperBrainContractError("DINT weighted value output became nonfinite")
+                outputs[query_index][head_index][channel] = result_value
 
     return {
         "output": outputs,
