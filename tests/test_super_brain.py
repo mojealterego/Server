@@ -64,6 +64,12 @@ class ArchitectureContractTests(unittest.TestCase):
         self.assertEqual(policy["mup_learning_rate_scale"], "eta_base / width")
         self.assertIn("Muon", policy["hidden_unsigned_2d_optimizer"])
         self.assertEqual(policy["dale_target_growth_estimate"], 0.975)
+        dint = manifest["dint_attention"]
+        self.assertTrue(dint["causal"])
+        self.assertTrue(dint["prefix_integral"])
+        self.assertTrue(dint["gamma_equals_lambda"])
+        self.assertEqual(dint["heads"], 64)
+        self.assertIn("UNSPECIFIED", dint["legendre_hcp_bias_generation"])
 
     def test_rounded_tensor_group_totals_reconcile_with_exact_summary(self):
         totals = tensor_group_totals()
