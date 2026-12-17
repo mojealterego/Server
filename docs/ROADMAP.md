@@ -1,3 +1,18 @@
+# Super-Brain architecture integration checkpoint — 2026-12-17 (main)
+
+- Source reviewed: 24-page PDF `Architektura wag, topologia synaptyczna i weryfikacja numeryczna systemu Super-Brain jako rozszerzenia AETHER-Neuro`. Its four variants, expert populations, SB-Ultra 12-group tensor inventory, precision split, neuromodulation, dendritic response, Dale E/I, Mamba-3, Kuramoto–Hopf, fast memory and NREM/REM policies were translated into a separate ATLAS research module.
+- Added `atlas/super_brain.py`: immutable variant/spec manifest; rounded per-group vs exact summary counts; explicit theoretical storage arithmetic; small deterministic reference operators for DA/NE/ACh/5-HT, dCaAP, SN top-k, Dale signed initialization, Mamba-3 trapezoidal state step, one Kuramoto–Hopf step, Gated DeltaNet/Titans, Fisher weighting, SHY/REM, and CompleteP/μP.
+- Added ATLAS commands: `super-brain-spec` emits JSON architecture and storage metadata; `super-brain-sim` executes the small CPU reference scenario suite. SB-Ultra BioMix-4.7 storage mode is not exposed for the other variants.
+- Added `tests/test_super_brain.py` (37 methods) and `tests/test_super_brain_cli.py` (4 integration methods). Source counts are inventory only. Both committed test modules are **NOT_RUN against the GitHub checkout** in this session. A prior scratch prototype passed 34 checks before the final source was condensed; that historical scratch result does not qualify the committed implementation.
+- Existing `atlas/neuro_model.py` and `atlas/neuro_executor.py` remain unchanged. They implement the licensed Meta FAIR Universal Brain admission/executor path; Super-Brain is a distinct architecture specification and must not be presented as a trained Universal Brain checkpoint.
+- Full-model implementation remains **OPEN**: no 0.628B–240.236B weights, optimizer/training pipeline, complete DINT block, full dendritic BAC circuit, complete HCP graph and delay-history runtime, tensor/expert-parallel scheduler, multi-GPU inference or actual Super-Brain checkpoint. GPU Fabric single-device admission is not a distributed 240B model runtime.
+- Source epistemic boundary: PDF's six numerical tests and reported PASS values are author-reported results; no executable source/raw fixtures were supplied. This integration does not claim to reproduce those six experiments. Dale's local spectral guard currently uses a deterministic real-vector power-iteration growth estimate, **not an exact eigensolver**.
+- Source discrepancies remain explicit: PDF p. 9 reports 123.1 GiB for full INT4; 4 bits × 240,235,764,426 slow parameters plus separately counted fast weights yields approximately 111.87 GiB. No additional storage term explaining the difference is specified. Also, the text calls the input stream nine-modal but can be read as listing ten streams when peripheral biosignals are counted separately; freeze tensor shapes only after resolving this.
+- Next ordered implementation gates: (1) resolve modality count and canonical tensor shapes; (2) implement/test DINT and full dendritic BAC block; (3) load/provenance-check HCP connectome, normalize topology and model delay history; (4) reproduce all six source experiments with deterministic fixtures and an independent spectral solver; (5) define tensor/expert parallel layout, quantization kernel and multi-GPU scheduler; (6) only with licensed hash-pinned weights and sufficient hardware, implement and benchmark full training/inference.
+- No branches or deletions. APK remains outside this Server stage.
+
+---
+
 # Docker runtime simulation hardening checkpoint — 2026-12-17 (main)
 
 - Repository: `mojealterego/Server`; all edits are on `main`. No branches or deletions. APK remains outside this Server qualification point.
