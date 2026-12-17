@@ -36,11 +36,21 @@ from atlas.super_brain import (
     tensor_group_totals,
     validate_dale_projection,
     validate_delay_partition,
+    validate_modality_registry,
     validate_variant,
 )
 
 
 class ArchitectureContractTests(unittest.TestCase):
+    def test_nine_frontend_modality_groups_preserve_composite_members(self):
+        registry = validate_modality_registry()
+        self.assertEqual(registry["top_level_group_count"], 9)
+        groups = {item["key"]: item["members"] for item in registry["groups"]}
+        self.assertEqual(groups["fnirs_scr"], ("fnirs", "virtual_short_channel_scr"))
+        self.assertEqual(groups["structural_mri_dti"], ("smri", "dti"))
+        self.assertEqual(registry["canonical_tensor_shapes_status"],
+                         "OPEN_SOURCE_DOES_NOT_DEFINE_ALL_STREAM_SHAPES")
+
     def test_all_four_variant_contracts_are_valid(self):
         self.assertEqual(set(VARIANTS), {"sb-base", "sb-large", "sb-frontier", "sb-ultra"})
         for variant in VARIANTS.values():
@@ -60,6 +70,10 @@ class ArchitectureContractTests(unittest.TestCase):
         self.assertEqual(manifest["variant"]["active_slow_parameters"], 44_274_694_478)
         self.assertFalse(manifest["execution_boundary"]["weights_present"])
         self.assertEqual(len(ULTRA_TENSOR_GROUPS), 12)
+        modality_contract = manifest["input_modalities"]
+        self.assertEqual(modality_contract["top_level_group_count"], 9)
+        self.assertEqual(modality_contract["canonical_tensor_shapes_status"],
+                         "OPEN_SOURCE_DOES_NOT_DEFINE_ALL_STREAM_SHAPES")
         policy = manifest["initialization_and_optimization"]
         self.assertEqual(policy["completep_residual_scale"], "1 / layers")
         self.assertEqual(policy["mup_learning_rate_scale"], "eta_base / width")
