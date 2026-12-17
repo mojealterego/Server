@@ -366,6 +366,354 @@ def _softmax(values: Sequence[float]) -> list[float]:
     return [value / total for value in exponents]
 
 
+
+
+def _matrix(values: Sequence[Sequence[float]], field: str, *,
+            rows: int | None = None, columns: int | None = None) -> list[list[float]]:
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence) or not values:
+        raise SuperBrainContractError(f"{field} must be a non-empty matrix")
+    result = [_vector(row, field, columns) for row in values]
+    if rows is not None and len(result) != rows:
+        raise SuperBrainContractError(f"{field} must have exactly {rows} rows")
+    width = len(result[0])
+    if width == 0 or any(len(row) != width for row in result):
+        raise SuperBrainContractError(f"{field} must be rectangular and non-empty")
+    return result
+
+
+def _tensor3(values: Sequence[Sequence[Sequence[float]]], field: str, *,
+             sequence_length: int | None = None,
+             heads: int | None = None,
+             dimension: int | None = None) -> list[list[list[float]]]:
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence) or not values:
+        raise SuperBrainContractError(f"{field} must be a non-empty rank-3 tensor")
+    if sequence_length is not None and len(values) != sequence_length:
+        raise SuperBrainContractError(f"{field} sequence length mismatch")
+    result: list[list[list[float]]] = []
+    observed_heads = heads
+    observed_dimension = dimension
+    for token in values:
+        if isinstance(token, (str, bytes)) or not isinstance(token, Sequence) or not token:
+            raise SuperBrainContractError(f"{field} token must contain at least one head")
+        if observed_heads is None:
+            observed_heads = len(token)
+        if len(token) != observed_heads:
+            raise SuperBrainContractError(f"{field} has inconsistent head count")
+        checked_heads = []
+        for head in token:
+            vector = _vector(head, field, observed_dimension)
+            if observed_dimension is None:
+                observed_dimension = len(vector)
+            if not vector:
+                raise SuperBrainContractError(f"{field} head dimension cannot be empty")
+            checked_heads.append(vector)
+        result.append(checked_heads)
+    return result
+
+
+def dint_reparameterized_lambda(
+    lambda_q1: Sequence[float],
+    lambda_k1: Sequence[float],
+    lambda_q2: Sequence[float],
+    lambda_k2: Sequence[float],
+    *,
+    lambda_init: float,
+) -> float:
+    """DINT/DIFF scalar parameterization from Cang et al., EMNLP 2025, Eq. 3."""
+    q1 = _vector(lambda_q1, "lambda_q1")
+    k1 = _vector(lambda_k1, "lambda_k1", len(q1))
+    q2 = _vector(lambda_q2, "lambda_q2", len(q1))
+    k2 = _vector(lambda_k2, "lambda_k2", len(q1))
+    initial = _finite(lambda_init, "lambda_init")
+    if not 0.0 < initial < 1.0:
+        raise SuperBrainContractError("lambda_init must be in (0,1)")
+    dot1 = sum(a * b for a, b in zip(q1, k1))
+    dot2 = sum(a * b for a, b in zip(q2, k2))
+    if abs(dot1) > 40.0 or abs(dot2) > 40.0:
+        raise SuperBrainContractError("DINT lambda exponent exceeds numerical safety bound")
+    value = math.exp(dot1) - math.exp(dot2) + initial
+    if not math.isfinite(value):
+        raise SuperBrainContractError("DINT lambda became nonfinite")
+    return value
+
+
+def _causal_softmax(logits: Sequence[float], query_index: int) -> list[float]:
+    if query_index < 0 or query_index >= len(logits):
+        raise SuperBrainContractError("causal query index is outside the sequence")
+    visible = _softmax(logits[:query_index + 1])
+    return visible + [0.0] * (len(logits) - query_index - 1)
+
+
+def _attention_logits(query: Sequence[float], keys: Sequence[Sequence[float]],
+                      head_bias: Sequence[Sequence[float]] | None,
+                      query_index: int, scale: float) -> list[float]:
+    logits = []
+    for key_index, key in enumerate(keys):
+        if key_index > query_index:
+            logits.append(0.0)
+            continue
+        score = sum(q * k for q, k in zip(query, key)) * scale
+        if head_bias is not None:
+            score += head_bias[query_index][key_index]
+        if not math.isfinite(score):
+            raise SuperBrainContractError("DINT attention logit became nonfinite")
+        logits.append(score)
+    return logits
+
+
+def dint_attention_core(
+    q1: Sequence[Sequence[Sequence[float]]],
+    q2: Sequence[Sequence[Sequence[float]]],
+    k1: Sequence[Sequence[Sequence[float]]],
+    k2: Sequence[Sequence[Sequence[float]]],
+    values: Sequence[Sequence[Sequence[float]]],
+    *,
+    lambda_value: float,
+    signal_bias: Sequence[Sequence[Sequence[float]]] | None = None,
+    differential_bias: Sequence[Sequence[Sequence[float]]] | None = None,
+) -> dict[str, Any]:
+    """Causal multi-head DINT core with prefix-integral importance.
+
+    Inputs are already projected rank-3 tensors [sequence, heads, head_dim].
+    For each query i, G[i,j] is the mean of signal-attention A1[m,j] for
+    m <= i. Both differential and integral paths are causally masked. The unified
+    parameter choice gamma=lambda makes each final attention row sum to one.
+    """
+    query1 = _tensor3(q1, "q1")
+    sequence = len(query1)
+    head_count = len(query1[0])
+    head_dimension = len(query1[0][0])
+    query2 = _tensor3(q2, "q2", sequence_length=sequence,
+                      heads=head_count, dimension=head_dimension)
+    key1 = _tensor3(k1, "k1", sequence_length=sequence,
+                    heads=head_count, dimension=head_dimension)
+    key2 = _tensor3(k2, "k2", sequence_length=sequence,
+                    heads=head_count, dimension=head_dimension)
+    projected_values = _tensor3(values, "values", sequence_length=sequence,
+                                heads=head_count)
+    value_dimension = len(projected_values[0][0])
+    for name, tensor in (("q2", query2), ("k1", key1), ("k2", key2)):
+        if len(tensor[0][0]) != head_dimension:
+            raise SuperBrainContractError(f"{name} head dimension mismatch")
+    lam = _finite(lambda_value, "lambda_value")
+    if abs(lam) > 1_000.0:
+        raise SuperBrainContractError("DINT lambda magnitude exceeds numerical safety bound")
+
+    def validate_bias(bias: Sequence[Sequence[Sequence[float]]] | None,
+                      field: str) -> list[list[list[float]]] | None:
+        if bias is None:
+            return None
+        if isinstance(bias, (str, bytes)) or not isinstance(bias, Sequence) or len(bias) != head_count:
+            raise SuperBrainContractError(f"{field} must have one matrix per head")
+        output = []
+        for head_index, matrix in enumerate(bias):
+            output.append(_matrix(
+                matrix, f"{field}[{head_index}]",
+                rows=sequence, columns=sequence,
+            ))
+        return output
+
+    signal_biases = validate_bias(signal_bias, "signal_bias")
+    differential_biases = validate_bias(differential_bias, "differential_bias")
+    scale = 1.0 / math.sqrt(head_dimension)
+    outputs = [[[0.0] * value_dimension for _ in range(head_count)]
+               for _ in range(sequence)]
+    signal_maps = [[[0.0] * sequence for _ in range(sequence)]
+                   for _ in range(head_count)]
+    differential_maps = [[[0.0] * sequence for _ in range(sequence)]
+                         for _ in range(head_count)]
+    integral_maps = [[[0.0] * sequence for _ in range(sequence)]
+                     for _ in range(head_count)]
+    final_maps = [[[0.0] * sequence for _ in range(sequence)]
+                  for _ in range(head_count)]
+
+    for head_index in range(head_count):
+        head_q1 = [query1[t][head_index] for t in range(sequence)]
+        head_q2 = [query2[t][head_index] for t in range(sequence)]
+        head_k1 = [key1[t][head_index] for t in range(sequence)]
+        head_k2 = [key2[t][head_index] for t in range(sequence)]
+        head_v = [projected_values[t][head_index] for t in range(sequence)]
+        signal_bias = signal_biases[head_index] if signal_biases is not None else None
+        differential_bias = (
+            differential_biases[head_index] if differential_biases is not None else None
+        )
+
+        for query_index in range(sequence):
+            logits1 = _attention_logits(
+                head_q1[query_index], head_k1,
+                signal_bias, query_index, scale,
+            )
+            logits2 = _attention_logits(
+                head_q2[query_index], head_k2,
+                differential_bias, query_index, scale,
+            )
+            a1 = _causal_softmax(logits1, query_index)
+            a2 = _causal_softmax(logits2, query_index)
+            for key_index in range(sequence):
+                signal_maps[head_index][query_index][key_index] = a1[key_index]
+                differential_maps[head_index][query_index][key_index] = a2[key_index]
+
+        for query_index in range(sequence):
+            prefix_count = query_index + 1
+            global_importance = [
+                sum(signal_maps[head_index][row][key_index]
+                    for row in range(prefix_count)) / prefix_count
+                for key_index in range(sequence)
+            ]
+            integral = _causal_softmax(global_importance, query_index)
+            differential = differential_maps[head_index][query_index]
+            final_attention = [
+                differential_value * -lam + signal_value + lam * integral_value
+                for signal_value, differential_value, integral_value
+                in zip(
+                    signal_maps[head_index][query_index],
+                    differential,
+                    integral,
+                )
+            ]
+            row_sum = sum(final_attention)
+            if not math.isfinite(row_sum) or abs(row_sum - 1.0) > 1e-9:
+                raise SuperBrainContractError("DINT unified attention row failed normalization")
+            integral_maps[head_index][query_index] = integral
+            final_maps[head_index][query_index] = final_attention
+            for channel in range(value_dimension):
+                outputs[query_index][head_index][channel] = sum(
+                    weight * head_v[key_index][channel]
+                    for key_index, weight in enumerate(final_attention)
+                )
+
+    return {
+        "output": outputs,
+        "signal_attention": signal_maps,
+        "differential_attention": differential_maps,
+        "integral_attention": integral_maps,
+        "final_attention": final_maps,
+        "lambda": lam,
+        "gamma": lam,
+        "causal": True,
+        "row_normalized": True,
+        "scope": "DINT_CAUSAL_REFERENCE_CORE_NO_TRAINED_PROJECTIONS",
+    }
+
+
+def _linear_project(tokens: Sequence[Sequence[float]],
+                    weight: Sequence[Sequence[float]],
+                    field: str) -> list[list[float]]:
+    inputs = _matrix(tokens, field + "_input")
+    matrix = _matrix(weight, field + "_weight", rows=len(inputs[0]))
+    output_dimension = len(matrix[0])
+    if any(len(row) != len(inputs[0]) for row in inputs):
+        raise SuperBrainContractError(f"{field} input dimensions are inconsistent")
+    return [[sum(row[index] * matrix[index][column]
+                 for index in range(len(row)))
+             for column in range(output_dimension)] for row in inputs]
+
+
+def _split_heads(projected: Sequence[Sequence[float]], heads: int) -> list[list[list[float]]]:
+    rows = _matrix(projected, "projected")
+    width = len(rows[0])
+    if type(heads) is not int or heads <= 0 or width % heads:
+        raise SuperBrainContractError("projected width must be divisible by head count")
+    dimension = width // heads
+    return [[row[index * dimension:(index + 1) * dimension] for index in range(heads)]
+            for row in rows]
+
+
+def _head_layer_norm(values: Sequence[float], *, epsilon: float = 1e-5,
+                     scale: Sequence[float] | None = None,
+                     bias: Sequence[float] | None = None) -> list[float]:
+    vector = _vector(values, "head_norm_values")
+    eps = _positive(epsilon, "head_norm_epsilon")
+    gamma = [1.0] * len(vector) if scale is None else _vector(scale, "head_norm_scale", len(vector))
+    beta = [0.0] * len(vector) if bias is None else _vector(bias, "head_norm_bias", len(vector))
+    mean = sum(vector) / len(vector)
+    variance = sum((value - mean) ** 2 for value in vector) / len(vector)
+    inverse = 1.0 / math.sqrt(variance + eps)
+    return [(value - mean) * inverse * gamma[index] + beta[index]
+            for index, value in enumerate(vector)]
+
+
+def dint_attention_layer(
+    tokens: Sequence[Sequence[float]],
+    w_q: Sequence[Sequence[float]],
+    w_k: Sequence[Sequence[float]],
+    w_v: Sequence[Sequence[float]],
+    w_o: Sequence[Sequence[float]],
+    *,
+    heads: int,
+    lambda_value: float,
+    signal_bias: Sequence[Sequence[Sequence[float]]] | None = None,
+    differential_bias: Sequence[Sequence[Sequence[float]]] | None = None,
+    head_norm_scale: Sequence[float] | None = None,
+    head_norm_bias: Sequence[float] | None = None,
+    norm_epsilon: float = 1e-5,
+) -> dict[str, Any]:
+    """Complete projected multi-head DINT attention sub-layer with residual output.
+
+    W_Q/W_K map d_model -> 2*d_model and are split into differential pairs.
+    W_V/W_O map d_model -> d_model. The feed-forward block is deliberately outside
+    this attention sub-layer, matching the Transformer-layer composition in the paper.
+    """
+    inputs = _matrix(tokens, "tokens")
+    model_dimension = len(inputs[0])
+    if any(len(row) != model_dimension for row in inputs):
+        raise SuperBrainContractError("token embedding dimensions are inconsistent")
+    if type(heads) is not int or heads <= 0 or model_dimension % heads:
+        raise SuperBrainContractError("model dimension must be divisible by heads")
+    q_projection = _linear_project(inputs, w_q, "w_q")
+    k_projection = _linear_project(inputs, w_k, "w_k")
+    v_projection = _linear_project(inputs, w_v, "w_v")
+    o_weight = _matrix(w_o, "w_o", rows=model_dimension, columns=model_dimension)
+    if len(q_projection[0]) != 2 * model_dimension:
+        raise SuperBrainContractError("W_Q must project d_model to 2*d_model")
+    if len(k_projection[0]) != 2 * model_dimension:
+        raise SuperBrainContractError("W_K must project d_model to 2*d_model")
+    if len(v_projection[0]) != model_dimension:
+        raise SuperBrainContractError("W_V must project d_model to d_model")
+    q1_flat = [row[:model_dimension] for row in q_projection]
+    q2_flat = [row[model_dimension:] for row in q_projection]
+    k1_flat = [row[:model_dimension] for row in k_projection]
+    k2_flat = [row[model_dimension:] for row in k_projection]
+    q1_heads, q2_heads = _split_heads(q1_flat, heads), _split_heads(q2_flat, heads)
+    k1_heads, k2_heads = _split_heads(k1_flat, heads), _split_heads(k2_flat, heads)
+    v_heads = _split_heads(v_projection, heads)
+    core = dint_attention_core(
+        q1_heads, q2_heads, k1_heads, k2_heads, v_heads,
+        lambda_value=lambda_value,
+        signal_bias=signal_bias,
+        differential_bias=differential_bias,
+    )
+    sequence = len(inputs)
+    head_dimension = model_dimension // heads
+    merged: list[list[float]] = []
+    for token_index in range(sequence):
+        row = []
+        for head_index in range(heads):
+            row.extend(_head_layer_norm(
+                core["output"][token_index][head_index],
+                epsilon=norm_epsilon,
+                scale=head_norm_scale,
+                bias=head_norm_bias,
+            ))
+        merged.append(row)
+    projected_output = _linear_project(merged, o_weight, "w_o")
+    residual = [[inputs[row][column] + projected_output[row][column]
+                 for column in range(model_dimension)]
+                for row in range(sequence)]
+    return {
+        "output": residual,
+        "attention_output": projected_output,
+        "head_outputs": core["output"],
+        "final_attention": core["final_attention"],
+        "signal_attention": core["signal_attention"],
+        "integral_attention": core["integral_attention"],
+        "lambda": core["lambda"],
+        "gamma": core["gamma"],
+        "causal": True,
+        "row_normalized": True,
+        "scope": "DINT_MULTIHEAD_ATTENTION_RESIDUAL_NO_FFN",
+    }
+
 def route_topk(logits: Sequence[float], variant_name: str = "sb-ultra", *,
                tonic_ne: float = 0.0, base_temperature: float = 1.0,
                ne_gain: float = 0.25) -> list[dict[str, Any]]:
