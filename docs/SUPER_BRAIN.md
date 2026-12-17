@@ -110,7 +110,7 @@ O[i,:]=\sum_j A_{DINT}[i,j]V[j,:]
 Both differential maps and the integral softmax are causally masked. Since each constituent row distribution sums to one, the final row sum is
 ((1-\lambda)+\lambda=1). This row-sum invariant does **not** prove every attention entry is non-negative.
 
-`dint_lambda_init_for_layer` adds the paper's layer schedule `0.8 - 0.6 * exp(-0.3 * (layer_index - 1))`. `dint_reparameterized_lambda` implements the paper's parameterization
+The Super-Brain PDF's fixed DINT default `lambda_init=0.8` is retained. `dint_lambda_init_for_layer` separately exposes the published DINT paper's optional depth schedule `0.8 - 0.6 * exp(-0.3 * (layer_index - 1))`. `dint_reparameterized_lambda` implements the paper's parameterization
 (\lambda=\exp(\lambda_{q1}\cdot\lambda_{k1})-
 \exp(\lambda_{q2}\cdot\lambda_{k2})+\lambda_{init}), with (lambda_{init}\in(0,1)) and numerical exponent bounds.
 
