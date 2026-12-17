@@ -61,6 +61,7 @@ The module `atlas/super_brain.py` encodes the following source parameters:
 - Fast memory: gated DeltaNet/Titans rank-one update; 3,145,728 dynamic parameters at SB-Ultra.
 - Sleep consolidation: five NREM→REM cycles; selective SHY attenuates the weakest 80% by 18% in aggregate, protects the strongest 20% from SHY, and resets fast memory after the fifth cycle.
 - CompleteP residual scaling: (h^{l+1}=h^l+f^l(h^l)/L); μP per-parameter learning-rate scaling is exposed as (eta=eta_{base}/d).
+- The machine-readable architecture manifest also records the source's Muon/AdamW split: Muon (five Newton–Schulz iterations) for unsigned hidden 2D matrices; AdamW (β1=0.9, β2=0.95, gradient clip 1.0) for vectors, Dale-signed matrices, oscillator and SSM spectral parameters. This is policy metadata, not an implemented optimizer or training loop.
 
 Implemented reference operations:
 
