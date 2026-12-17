@@ -96,6 +96,23 @@ class ArchitectureContractTests(unittest.TestCase):
         self.assertEqual(hcp["required_custom_cortical_extension_nodes"], 47)
         self.assertEqual(hcp["subcortical_nodes"], 47)
         self.assertEqual(hcp["total_nodes"], 454)
+        self.assertTrue(hcp["node_source_group_required_for_production"])
+        self.assertEqual(
+            hcp["source_group_values"],
+            ["HCP-MMP1.0", "custom_cortical_extension", "subcortical_extension"],
+        )
+        self.assertEqual(
+            hcp["internal_node_id_layout"]["standard_profile"]["standard_hcp_mmp1"],
+            [0, 359],
+        )
+        self.assertEqual(
+            hcp["internal_node_id_layout"]["pdf_extended_profile"]["custom_cortical_extension"],
+            [360, 406],
+        )
+        self.assertEqual(
+            hcp["internal_node_id_layout"]["pdf_extended_profile"]["subcortical_extension"],
+            [407, 453],
+        )
         self.assertEqual(
             hcp["count_reconciliation"],
             "360_STANDARD_HCP_MMP1 + 47_CUSTOM_CORTICAL_EXTENSION + 47_SUBCORTICAL",
