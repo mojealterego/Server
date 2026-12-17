@@ -150,9 +150,12 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
         with self.assertRaises(HCPConnectomeError):
             load_hcp_connectome_document(document)
 
-        document["provenance"]["cortical_extension"] = "Super-Brain-Cortex-47-v1"
+        document["provenance"]["cortical_extension_sha256"] = hashlib.sha256(
+            b"Super-Brain-Cortex-47-v1"
+        ).hexdigest()
         with self.assertRaises(HCPConnectomeError):
             load_hcp_connectome_document(document)
+        document["provenance"]["cortical_extension"] = "Super-Brain-Cortex-47-v1"
         document["provenance"]["cortical_extension_sha256"] = hashlib.sha256(
             b"Super-Brain-Cortex-47-v1"
         ).hexdigest()
