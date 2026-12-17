@@ -364,6 +364,14 @@ class NormalizedLaplacianAndHarmonicTests(unittest.TestCase):
                 solver=unpinned_solver,
                 solver_id="test-eigensolver/1.0",
             )
+        with self.assertRaises(HCPConnectomeError):
+            build_hcp_harmonics(
+                connectome,
+                harmonic_count=HCP_HARMONICS,
+                solver=unpinned_solver,
+                solver_id="test-eigensolver/1.0",
+                solver_artifact_sha256="not-a-sha256",
+            )
         self.assertFalse(solver_called)
 
 
