@@ -355,6 +355,240 @@ def bac_coincidence_gate(
     }
 
 
+
+
+def _broadcast_parameter(value: float | Sequence[float], size: int,
+                         field: str, *, non_negative: bool = False) -> list[float]:
+    if type(value) in (int, float):
+        result = [_finite(value, field)] * size
+    else:
+        result = _vector(value, field, size)
+    if non_negative and any(item < 0.0 for item in result):
+        raise SuperBrainContractError(f"{field} values must be non-negative")
+    return result
+
+
+def _batch_sequence_vectors(values: Sequence[Sequence[Sequence[float]]],
+                            field: str) -> list[list[list[float]]]:
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence) or not values:
+        raise SuperBrainContractError(f"{field} must be a non-empty [batch, token, channel] tensor")
+    result = []
+    observed_tokens = None
+    observed_channels = None
+    for batch_index, sample in enumerate(values):
+        checked = _matrix(sample, f"{field}[{batch_index}]")
+        if observed_tokens is None:
+            observed_tokens = len(checked)
+            observed_channels = len(checked[0])
+        if len(checked) != observed_tokens or any(len(row) != observed_channels for row in checked):
+            raise SuperBrainContractError(f"{field} batch items must have identical token/channel dimensions")
+        result.append(checked)
+    return result
+
+
+def _batch_scalar_grid(values: Sequence[Sequence[float]], field: str,
+                       batch: int, tokens: int) -> list[list[float]]:
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence) or len(values) != batch:
+        raise SuperBrainContractError(f"{field} batch dimension mismatch")
+    result = [_vector(row, f"{field}[{index}]", tokens)
+              for index, row in enumerate(values)]
+    return result
+
+
+def validate_dale_projection(
+    matrix: Sequence[Sequence[float]],
+    *,
+    excitatory_fraction: float = 0.80,
+    row_sum_tolerance: float = 1e-8,
+) -> dict[str, Any]:
+    """Validate signed output columns and Rajan-Abbott row-balance contract."""
+    rows = _matrix(matrix, "dale_projection")
+    fraction = _finite(excitatory_fraction, "excitatory_fraction")
+    tolerance = _positive(row_sum_tolerance, "row_sum_tolerance")
+    columns = len(rows[0])
+    if not 0.5 < fraction < 1.0 or columns % 5 != 0 or abs(fraction - 0.8) > 1e-12:
+        raise SuperBrainContractError("current Dale projection contract requires 80/20 columns and width divisible by 5")
+    excitatory = int(columns * fraction)
+    if excitatory <= 0 or excitatory >= columns:
+        raise SuperBrainContractError("Dale projection must contain excitatory and inhibitory columns")
+    excitatory_valid = all(rows[row][column] > 0.0
+                           for row in range(len(rows))
+                           for column in range(excitatory))
+    inhibitory_valid = all(rows[row][column] < 0.0
+                           for row in range(len(rows))
+                           for column in range(excitatory, columns))
+    row_sums = [sum(row) for row in rows]
+    max_row_sum = max(abs(value) for value in row_sums)
+    if not excitatory_valid or not inhibitory_valid:
+        raise SuperBrainContractError("Dale projection sign invariant failed")
+    if max_row_sum > tolerance:
+        raise SuperBrainContractError("Dale projection row-balance invariant failed")
+    return {
+        "valid": True,
+        "excitatory_columns": excitatory,
+        "inhibitory_columns": columns - excitatory,
+        "max_absolute_row_sum": max_row_sum,
+        "row_sum_tolerance": tolerance,
+    }
+
+
+def dendritic_bac_block(
+    basal_inputs: Sequence[Sequence[Sequence[float]]],
+    apical_contexts: Sequence[Sequence[Sequence[float]]],
+    w_basal: Sequence[Sequence[float]],
+    w_apical: Sequence[Sequence[float]],
+    w_soma_dale: Sequence[Sequence[float]],
+    *,
+    threshold_raw: float | Sequence[float],
+    width_raw: float | Sequence[float],
+    gamma_amplification: float | Sequence[float] = 1.0,
+    gamma_dcaap: float | Sequence[float] = 1.0,
+    bac_basal_signal: Sequence[Sequence[float]] | None = None,
+    bac_apical_prediction: Sequence[Sequence[float]] | None = None,
+    bac_base_threshold: float | None = None,
+) -> dict[str, Any]:
+    """Vectorized batch/token L2/3 dendritic computation with a separate L5 BAC gate.
+
+    Implements the PDF p. 15 equations:
+      h_basal = x W_basal; h_apical = x_ctx W_apical
+      z_AA = SiLU(h_basal) * (1 + gamma_AA * sigmoid(h_apical))
+      z_dCaAP = gamma_dCaAP * sech²((h_basal+h_apical-theta)/w)
+      y = (z_AA + z_dCaAP) W_soma,Dale
+
+    The L5 BAC signal is a separate coincidence path because the PDF describes it
+    as a basal/apical prediction event, not as the same L2/3 scalar dCaAP operator.
+    All projection matrices are supplied by the caller; this function does not train
+    them. Dale output columns are checked for strict 80/20 signs and zero row sums.
+    """
+    basal = _batch_sequence_vectors(basal_inputs, "basal_inputs")
+    apical = _batch_sequence_vectors(apical_contexts, "apical_contexts")
+    batch = len(basal)
+    tokens = len(basal[0])
+    input_dimension = len(basal[0][0])
+    if len(apical) != batch or len(apical[0]) != tokens:
+        raise SuperBrainContractError("basal and apical batch/token dimensions must match")
+    if any(len(row) != input_dimension for sample in basal for row in sample):
+        raise SuperBrainContractError("basal input channel dimensions are inconsistent")
+    if any(len(row) != input_dimension for sample in apical for row in sample):
+        raise SuperBrainContractError("apical input channel dimensions must match basal inputs")
+
+    basal_weight = _matrix(w_basal, "w_basal", rows=input_dimension)
+    apical_weight = _matrix(w_apical, "w_apical", rows=input_dimension)
+    expert_dimension = len(basal_weight[0])
+    if len(apical_weight[0]) != expert_dimension:
+        raise SuperBrainContractError("basal and apical projections must share expert dimension")
+    soma_weight = _matrix(w_soma_dale, "w_soma_dale", rows=expert_dimension)
+    dale_report = validate_dale_projection(soma_weight)
+    output_dimension = len(soma_weight[0])
+
+    theta = _broadcast_parameter(threshold_raw, expert_dimension, "threshold_raw")
+    widths_raw = _broadcast_parameter(width_raw, expert_dimension, "width_raw")
+    gamma_aa = _broadcast_parameter(gamma_amplification, expert_dimension,
+                                    "gamma_amplification", non_negative=True)
+    gamma_ca = _broadcast_parameter(gamma_dcaap, expert_dimension,
+                                    "gamma_dcaap", non_negative=True)
+    thresholds = [softplus(value) for value in theta]
+    widths = [softplus(value) + 0.15 for value in widths_raw]
+
+    basal_hidden: list[list[list[float]]] = []
+    apical_hidden: list[list[list[float]]] = []
+    dendritic_hidden: list[list[list[float]]] = []
+    calcium_gates: list[list[list[float]]] = []
+    output: list[list[list[float]]] = []
+    for batch_index in range(batch):
+        batch_basal, batch_apical = [], []
+        batch_dendritic, batch_calcium, batch_output = [], [], []
+        for token_index in range(tokens):
+            h_basal = [
+                sum(basal[batch_index][token_index][channel] * basal_weight[channel][unit]
+                    for channel in range(input_dimension))
+                for unit in range(expert_dimension)
+            ]
+            h_apical = [
+                sum(apical[batch_index][token_index][channel] * apical_weight[channel][unit]
+                    for channel in range(input_dimension))
+                for unit in range(expert_dimension)
+            ]
+            z_aa = [
+                value * _sigmoid(value) * (1.0 + gamma_aa[unit] * _sigmoid(h_apical[unit]))
+                for unit, value in enumerate(h_basal)
+            ]
+            z_calcium = []
+            for unit in range(expert_dimension):
+                normalized = (
+                    h_basal[unit] + h_apical[unit] - thresholds[unit]
+                ) / widths[unit]
+                if abs(normalized) > 20.0:
+                    response = 0.0
+                else:
+                    cosine = math.cosh(normalized)
+                    response = 1.0 / (cosine * cosine)
+                z_calcium.append(gamma_ca[unit] * response)
+            z_total = [left + right for left, right in zip(z_aa, z_calcium)]
+            y = [
+                sum(z_total[unit] * soma_weight[unit][column]
+                    for unit in range(expert_dimension))
+                for column in range(output_dimension)
+            ]
+            if any(not math.isfinite(value) for value in y):
+                raise SuperBrainContractError("dendritic soma output became nonfinite")
+            batch_basal.append(h_basal)
+            batch_apical.append(h_apical)
+            batch_dendritic.append(z_total)
+            batch_calcium.append(z_calcium)
+            batch_output.append(y)
+        basal_hidden.append(batch_basal)
+        apical_hidden.append(batch_apical)
+        dendritic_hidden.append(batch_dendritic)
+        calcium_gates.append(batch_calcium)
+        output.append(batch_output)
+
+    bac_result = None
+    provided_bac = (bac_basal_signal is not None, bac_apical_prediction is not None,
+                    bac_base_threshold is not None)
+    if any(provided_bac) and not all(provided_bac):
+        raise SuperBrainContractError("BAC basal signal, apical prediction and threshold must be supplied together")
+    if all(provided_bac):
+        bac_basal = _batch_scalar_grid(bac_basal_signal, "bac_basal_signal", batch, tokens)
+        bac_apical = _batch_scalar_grid(
+            bac_apical_prediction, "bac_apical_prediction", batch, tokens
+        )
+        base_threshold = _positive(bac_base_threshold, "bac_base_threshold")
+        effective, active, bursts = [], [], []
+        for batch_index in range(batch):
+            threshold_row, active_row, burst_row = [], [], []
+            for token_index in range(tokens):
+                apical_active = bac_apical[batch_index][token_index] > 0.0
+                threshold_value = base_threshold * (0.5 if apical_active else 1.0)
+                threshold_row.append(threshold_value)
+                active_row.append(apical_active)
+                burst_row.append(bac_basal[batch_index][token_index] >= threshold_value)
+            effective.append(threshold_row)
+            active.append(active_row)
+            bursts.append(burst_row)
+        bac_result = {
+            "effective_threshold": effective,
+            "apical_active": active,
+            "burst": bursts,
+            "scope": "L5_BAC_COINCIDENCE_REFERENCE_NOT_SPIKE_TRAIN",
+        }
+
+    return {
+        "basal_hidden": basal_hidden,
+        "apical_hidden": apical_hidden,
+        "dendritic_hidden": dendritic_hidden,
+        "dcaap_gates": calcium_gates,
+        "soma_output": output,
+        "dale_validation": dale_report,
+        "bac": bac_result,
+        "shape": {
+            "batch": batch, "tokens": tokens, "input_dimension": input_dimension,
+            "expert_dimension": expert_dimension, "output_dimension": output_dimension,
+        },
+        "scope": "VECTOR_BATCH_TOKEN_DENDRITIC_REFERENCE_WITH_OPTIONAL_L5_BAC",
+    }
+
+
 def _softmax(values: Sequence[float]) -> list[float]:
     if not values:
         raise SuperBrainContractError("softmax input cannot be empty")
