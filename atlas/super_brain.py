@@ -1298,6 +1298,48 @@ def run_reference_simulations() -> dict[str, Any]:
             raise SuperBrainContractError("L5 BAC coincidence threshold reference failed")
         results["l5_bac_coincidence_gate"] = "PASS"
 
+        q = [[[0.0, 0.0]], [[0.0, 0.0]], [[0.0, 0.0]]]
+        v = [[[1.0, 0.0]], [[0.0, 1.0]], [[2.0, 2.0]]]
+        dint = dint_attention_core(q, q, q, q, v, lambda_value=0.8)
+        if any(abs(sum(row) - 1.0) > 1e-9
+               for head in dint["final_attention"] for row in head):
+            raise SuperBrainContractError("DINT final attention row normalization failed")
+        if any(value != 0.0 for head in dint["final_attention"]
+               for query_index, row in enumerate(head)
+               for value in row[query_index + 1:]):
+            raise SuperBrainContractError("DINT causal mask leaked future tokens")
+        altered_values = [[[1.0, 0.0]], [[0.0, 1.0]], [[1000.0, -1000.0]]]
+        altered = dint_attention_core(q, q, q, q, altered_values, lambda_value=0.8)
+        if dint["output"][0] != altered["output"][0] or dint["output"][1] != altered["output"][1]:
+            raise SuperBrainContractError("DINT future-token perturbation changed past outputs")
+        results["dint_causal_integral_attention"] = "PASS"
+
+        vector_dendrite = dendritic_bac_block(
+            [[[1.0, 0.0], [0.2, 0.8]]],
+            [[[0.0, 1.0], [0.4, 0.6]]],
+            [[1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]],
+            [[1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]],
+            [[1.0, 1.0, 1.0, 1.0, -4.0] for _ in range(4)],
+            threshold_raw=0.0, width_raw=0.0,
+            bac_basal_signal=[[0.6, 0.6]],
+            bac_apical_prediction=[[0.0, 0.1]],
+            bac_base_threshold=1.0,
+        )
+        if vector_dendrite["shape"] != {
+            "batch": 1, "tokens": 2, "input_dimension": 2,
+            "expert_dimension": 4, "output_dimension": 5,
+        }:
+            raise SuperBrainContractError("vectorized dendritic shape contract failed")
+        if vector_dendrite["bac"]["burst"] != [[False, True]]:
+            raise SuperBrainContractError("vectorized BAC coincidence contract failed")
+        results["l23_vectorized_dendritic_block"] = "PASS"
+        results["l5_bac_batch_coincidence_gate"] = "PASS"
+        evidence["dint"] = {
+            "heads": 1, "sequence_length": 3, "lambda_gamma": 0.8,
+            "all_rows_sum_to_one": True, "causal_future_perturbation": "NO_CHANGE_TO_PAST",
+        }
+        evidence["vectorized_dendrite_shape"] = vector_dendrite["shape"]
+
         dale = initialize_dale_matrix(size=60)
         if not dale["dale_signs_valid"] or dale["max_absolute_row_sum"] > 1e-9:
             raise SuperBrainContractError("Dale matrix sign or row-balance failed")
