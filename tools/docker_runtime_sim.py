@@ -178,6 +178,7 @@ class FtpsSimulator:
         self.contract = contract
         self._password = password
         self.tls: str | None = None
+        self.authenticated = False
         self.data_private = False
         self.files: dict[str, bytes] = {}
         self.events: list[str] = []
@@ -185,17 +186,24 @@ class FtpsSimulator:
     def auth_tls(self, version: str) -> None:
         if not self.contract.ftps_tls_required or version not in self.contract.ftps_tls_versions:
             raise ProtocolDenied("TLS version rejected")
+        # A new TLS negotiation invalidates the previous authenticated/data-channel state.
         self.tls = version
+        self.authenticated = False
+        self.data_private = False
         self.events.append("AUTH_TLS_ACCEPTED")
 
     def login(self, password: str, *, cleartext: bool = False) -> None:
+        # A failed re-authentication must not leave a previously authenticated session usable.
+        self.authenticated = False
+        self.data_private = False
         if cleartext or self.tls is None or password != self._password:
             raise ProtocolDenied("FTPS login rejected")
+        self.authenticated = True
         self.events.append("LOGIN_ACCEPTED")
 
     def protect_data(self, private: bool) -> None:
-        if self.tls is None or not private:
-            raise ProtocolDenied("FTPS data channel must be private")
+        if self.tls is None or not self.authenticated or not private:
+            raise ProtocolDenied("FTPS data channel requires an authenticated TLS session and private protection")
         self.data_private = True
         self.events.append("DATA_PROTECTION_PRIVATE")
 
@@ -208,15 +216,15 @@ class FtpsSimulator:
 
     def upload(self, path: str, payload: bytes, passive_port: int) -> None:
         low, high = self.contract.passive_ports
-        if not self.data_private or not low <= passive_port <= high:
-            raise ProtocolDenied("passive data channel rejected")
+        if not self.authenticated or not self.data_private or not low <= passive_port <= high:
+            raise ProtocolDenied("authenticated protected passive data channel required")
         self.files[self.safe_path(path)] = bytes(payload)
         self.events.append("UPLOAD_COMPLETED")
 
     def download(self, path: str, passive_port: int) -> bytes:
         low, high = self.contract.passive_ports
-        if not self.data_private or not low <= passive_port <= high:
-            raise ProtocolDenied("passive data channel rejected")
+        if not self.authenticated or not self.data_private or not low <= passive_port <= high:
+            raise ProtocolDenied("authenticated protected passive data channel required")
         safe = self.safe_path(path)
         if safe not in self.files:
             raise ProtocolDenied("file not found")
@@ -228,13 +236,20 @@ class SftpSimulator:
     def __init__(self, contract: RuntimeContract, key: str):
         self.contract = contract
         self._key = key
+        self.authenticated = False
         self.files: dict[str, bytes] = {}
         self.events: list[str] = []
 
     def authenticate(self, *, public_key: str | None = None, password: str | None = None) -> None:
+        self.authenticated = False
         if not self.contract.sftp_publickey_only or password is not None or public_key != self._key:
             raise ProtocolDenied("SFTP authentication rejected")
+        self.authenticated = True
         self.events.append("PUBLIC_KEY_AUTHENTICATED")
+
+    def _require_authentication(self) -> None:
+        if not self.authenticated:
+            raise ProtocolDenied("SFTP session is not authenticated")
 
     @staticmethod
     def jail_path(path: str) -> str:
@@ -248,10 +263,12 @@ class SftpSimulator:
         return "/".join(parts)
 
     def write(self, path: str, payload: bytes) -> None:
+        self._require_authentication()
         self.files[self.jail_path(path)] = bytes(payload)
         self.events.append("WRITE_COMPLETED")
 
     def read(self, path: str) -> bytes:
+        self._require_authentication()
         safe = self.jail_path(path)
         if safe not in self.files:
             raise ProtocolDenied("file not found")
@@ -283,7 +300,7 @@ class SmbSimulator:
         self.events.append("SESSION_ACCEPTED_" + share)
 
     def write(self, share: str, path: str, payload: bytes) -> None:
-        if share not in self.sessions or share == "omega-models":
+        if share not in self.ACL or share not in self.sessions or share == "omega-models":
             raise ProtocolDenied("SMB share is not writable")
         if not path or path.startswith("/") or ".." in PurePosixPath(path).parts:
             raise ProtocolDenied("invalid SMB path")
@@ -291,7 +308,7 @@ class SmbSimulator:
         self.events.append("WRITE_COMPLETED_" + share)
 
     def read(self, share: str, path: str) -> bytes:
-        if share not in self.sessions or path not in self.files[share]:
+        if share not in self.ACL or share not in self.sessions or path not in self.files[share]:
             raise ProtocolDenied("SMB read rejected")
         self.events.append("READ_COMPLETED_" + share)
         return self.files[share][path]
@@ -308,9 +325,15 @@ class ServiceResult:
 class RuntimeLifecycleSimulator:
     SERVICES = ("ftps", "sftp", "smb", "media-worker")
     MAX_ATTEMPTS = 3
+    FATAL_FAULTS = frozenset({
+        "missing_secret", "secret_permission_denied", "missing_volume",
+        "port_conflict", "resource_limit_exceeded",
+    })
+    RETRY_FAULTS = frozenset({"crash_always", "unhealthy", "readiness_timeout"})
 
     def __init__(self, contract: RuntimeContract):
         self.contract = contract
+        # A service is in started only after its modeled readiness check succeeds.
         self.started: set[str] = set()
         self.stopped_by_operator: set[str] = set()
         self.events: list[str] = []
@@ -320,25 +343,39 @@ class RuntimeLifecycleSimulator:
             return ServiceResult(service, "FAIL", 0, "unknown service")
         if service in self.stopped_by_operator:
             return ServiceResult(service, "STOPPED", 0, "operator stop respected")
-        if fault in ("missing_secret", "missing_volume", "port_conflict"):
+
+        self.started.discard(service)
+        supported_faults = self.FATAL_FAULTS | self.RETRY_FAULTS | {"none", "crash_once"}
+        if fault not in supported_faults:
+            self.events.append(service.upper() + "_START_REFUSED")
+            return ServiceResult(service, "FAIL", 0, "unknown fault mode")
+
+        if fault in self.FATAL_FAULTS:
             self.events.append(service.upper() + "_START_REFUSED")
             return ServiceResult(service, "FAIL", 1, fault)
+
         for attempt in range(1, self.MAX_ATTEMPTS + 1):
             if fault == "crash_once" and attempt == 1:
+                self.events.append(service.upper() + "_CRASH")
                 self.events.append(service.upper() + "_RESTART")
                 continue
-            if fault in ("crash_always", "unhealthy"):
+            if fault in self.RETRY_FAULTS:
+                self.events.append(service.upper() + "_READINESS_TIMEOUT" if fault == "readiness_timeout"
+                                   else service.upper() + "_UNHEALTHY")
                 self.events.append(service.upper() + "_RESTART")
                 continue
             self.started.add(service)
-            self.events.append(service.upper() + "_HEALTHY")
-            return ServiceResult(service, "PASS", attempt, "healthy")
+            self.events.append(service.upper() + "_READY")
+            return ServiceResult(service, "PASS", attempt, "readiness check passed")
+
         self.events.append(service.upper() + "_DEGRADED")
-        return ServiceResult(service, "FAIL", self.MAX_ATTEMPTS, "restart budget exhausted")
+        return ServiceResult(service, "FAIL", self.MAX_ATTEMPTS, "readiness/restart budget exhausted")
 
     def stop(self, service: str) -> ServiceResult:
-        self.stopped_by_operator.add(service)
+        if service not in self.SERVICES or service not in self.contract.services:
+            return ServiceResult(service, "FAIL", 0, "unknown service")
         self.started.discard(service)
+        self.stopped_by_operator.add(service)
         self.events.append(service.upper() + "_OPERATOR_STOP")
         return ServiceResult(service, "STOPPED", 1, "operator stop; no restart")
 
