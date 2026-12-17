@@ -553,6 +553,7 @@ class CompletePAndSuiteTests(unittest.TestCase):
         self.assertEqual(result["status"], "SIM_PASS", result["evidence"])
         self.assertGreaterEqual(result["executed_scenarios"], 13)
         self.assertEqual(result["failed_scenarios"], [])
+        self.assertEqual(result["results"]["nine_modality_frontend_registry"], "PASS")
         self.assertEqual(result["results"]["dint_architecture_manifest"], "PASS")
         self.assertEqual(result["results"]["dint_causal_integral_attention"], "PASS")
         self.assertEqual(result["results"]["dale_sb_ultra_4096_population_rounding"], "PASS")
