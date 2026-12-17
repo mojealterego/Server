@@ -119,6 +119,7 @@ class ArchitectureContractTests(unittest.TestCase):
         )
         self.assertEqual(hcp["harmonic_count"], 256)
         self.assertIn("cortical_extension_sha256", hcp["tractography_provenance_fields"])
+        self.assertIn("subcortical_extension_sha256", hcp["tractography_provenance_fields"])
         self.assertIn("PINNED_SYMMETRIC_EIGENSOLVER_REQUIRED", hcp["production_solver"])
         self.assertIn("solver_artifact_sha256_claim", hcp["production_solver_requirements"])
         self.assertIn("HOST_SIDE_ARTIFACT_VERIFICATION", hcp["solver_artifact_digest_status"])
