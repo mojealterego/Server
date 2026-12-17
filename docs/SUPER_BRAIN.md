@@ -209,7 +209,7 @@ The command defaults to the PDF's 407-cortical + 47-subcortical profile, which r
 
 ### Verification boundary
 
-The current source inventory is **37 HCP unit-test methods plus 2 HCP CLI integration methods**, alongside 65 Super-Brain unit methods and 4 Super-Brain CLI integration methods: **102 unit methods + 6 CLI integration methods = 108 total**. The HCP tests cover ingestion and rejection paths, graph components, overflow, normalized Laplacian, small-fixture eigenpairs, orthogonality/residual failures, physical delay calculation, bounded history interpolation and the Server-v1 bias layout.
+The current source inventory is **38 HCP unit-test methods plus 2 HCP CLI integration methods**, alongside 65 Super-Brain unit methods and 4 Super-Brain CLI integration methods: **103 unit methods + 6 CLI integration methods = 109 total**. The HCP tests cover ingestion and rejection paths, graph components, overflow, normalized Laplacian, small-fixture eigenpairs, orthogonality/residual failures, physical delay calculation, bounded history interpolation and the Server-v1 bias layout.
 
 All these tests are committed but **NOT_RUN against the GitHub checkout** in this session. The available GDP execution node reports only a seeded demo workspace and the execution host cannot resolve GitHub for a real checkout. Source method counts are inventory, not execution evidence. The included reference-simulation gate exercises only a tiny 4-node fixture; it is not a substitute for the real 454-node connectome or a production eigensolver.
 
