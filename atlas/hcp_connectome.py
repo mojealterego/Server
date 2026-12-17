@@ -158,8 +158,9 @@ class NormalizedLaplacian:
         values = _numeric_vector(vector, "laplacian vector", self.node_count)
         result = list(values)
         for edge in self.connectome.edges:
-            scale = edge.weight / math.sqrt(
-                self.connectome.degrees[edge.source] * self.connectome.degrees[edge.target]
+            scale = edge.weight / (
+                math.sqrt(self.connectome.degrees[edge.source])
+                * math.sqrt(self.connectome.degrees[edge.target])
             )
             result[edge.source] -= scale * values[edge.target]
             result[edge.target] -= scale * values[edge.source]
@@ -171,8 +172,9 @@ class NormalizedLaplacian:
         for node in range(size):
             result[node][node] = 1.0
         for edge in self.connectome.edges:
-            scale = edge.weight / math.sqrt(
-                self.connectome.degrees[edge.source] * self.connectome.degrees[edge.target]
+            scale = edge.weight / (
+                math.sqrt(self.connectome.degrees[edge.source])
+                * math.sqrt(self.connectome.degrees[edge.target])
             )
             result[edge.source][edge.target] -= scale
             result[edge.target][edge.source] -= scale
@@ -277,7 +279,7 @@ def load_hcp_connectome_document(
         if kind not in ("cortical", "subcortical"):
             raise HCPConnectomeError("Node kind must be cortical or subcortical")
         coordinate = _numeric_vector(item.get("mni_mm", ()), f"nodes[{node_id}].mni_mm", 3)
-        if math.sqrt(sum(value * value for value in coordinate)) <= 1e-9:
+        if math.hypot(*coordinate) <= 1e-9:
             raise HCPConnectomeError("MNI coordinate cannot be the zero vector for spherical priors")
         nodes.append(ConnectomeNode(node_id, label, kind, tuple(coordinate)))
     if observed_ids != set(range(expected_nodes)):
@@ -320,6 +322,8 @@ def load_hcp_connectome_document(
         degrees[source] += weight
         degrees[target] += weight
 
+    if any(not math.isfinite(degree) for degree in degrees):
+        raise HCPConnectomeError("Connectome weighted degree overflowed")
     isolated = [index for index, degree in enumerate(degrees) if degree <= 0.0]
     if isolated:
         raise HCPConnectomeError(
@@ -730,7 +734,7 @@ def build_dint_spatial_bias(
     coordinates = [connectome.nodes[node_id].mni_mm for node_id in ids]
     unit_coordinates = []
     for coordinate in coordinates:
-        norm = math.sqrt(sum(value * value for value in coordinate))
+        norm = math.hypot(*coordinate)
         if norm <= 1e-9:
             raise HCPConnectomeError("MNI coordinates cannot be normalized")
         unit_coordinates.append(tuple(value / norm for value in coordinate))
