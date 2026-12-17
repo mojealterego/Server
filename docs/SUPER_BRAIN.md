@@ -182,7 +182,7 @@ Run the deterministic reference simulations and committed tests:
 
 ```bash
 python -m atlas.cli super-brain-sim
-python -m unittest -v tests.test_super_brain tests.test_super_brain_cli
+python -m unittest discover -s tests -p 'test_super_brain*.py' -v
 python tools/verify.py
 ```
 
