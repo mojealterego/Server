@@ -181,7 +181,7 @@ For deterministic fixtures up to 64 nodes, the module includes a standard-librar
 
 The PDF defines axonal conduction as (	au_{jk}=d_{jk}/v_{ax}), with (v_{ax}=8,m/s). Since (d) is in millimetres, the numerical value (d_{mm}/v_{m/s}) is the delay in milliseconds. The source separates long-range white-matter links (>90,mm), which must fall in (2)–(18,ms), from the local gamma-pool delay of (2,ms).
 
-`delay_records` validates every long-range edge against that physical window. `DelayHistoryBuffer` holds a bounded timestamped complex state vector and performs linear interpolation at (t-	au). It rejects non-monotonic timestamps, non-finite states, history underflow/overflow and delays beyond the retained bound. The buffer is deterministic and local; it does not yet allocate or run the full 256-oscillator, 12-block Kuramoto–Hopf system.
+`delay_records` validates every long-range edge against that physical window. `DelayHistoryBuffer` holds a bounded timestamped complex state vector and performs linear interpolation at The buffer is capped at 454 nodes, 4096 frames and 18 ms. (t-	au). It rejects non-monotonic timestamps, non-finite states, history underflow/overflow and delays beyond the retained bound. The buffer is deterministic and local; it does not yet allocate or run the full 256-oscillator, 12-block Kuramoto–Hopf system.
 
 ### DINT spatial-bias adapter: explicit Server-v1 convention
 
@@ -209,7 +209,7 @@ The command defaults to the PDF's 407-cortical + 47-subcortical profile, which r
 
 ### Verification boundary
 
-The current source inventory is **38 HCP unit-test methods plus 2 HCP CLI integration methods**, alongside 65 Super-Brain unit methods and 4 Super-Brain CLI integration methods: **103 unit methods + 6 CLI integration methods = 109 total**. The HCP tests cover ingestion and rejection paths, graph components, overflow, normalized Laplacian, small-fixture eigenpairs, orthogonality/residual failures, physical delay calculation, bounded history interpolation and the Server-v1 bias layout.
+The current source inventory is **41 HCP unit-test methods plus 2 HCP CLI integration methods**, alongside 65 Super-Brain unit methods and 4 Super-Brain CLI integration methods: **106 unit methods + 6 CLI integration methods = 112 total**. The HCP tests cover ingestion and rejection paths, graph components, overflow, normalized Laplacian, small-fixture eigenpairs, orthogonality/residual failures, physical delay calculation, bounded history interpolation and the Server-v1 bias layout.
 
 All these tests are committed but **NOT_RUN against the GitHub checkout** in this session. The available GDP execution node reports only a seeded demo workspace and the execution host cannot resolve GitHub for a real checkout. Source method counts are inventory, not execution evidence. The included reference-simulation gate exercises only a tiny 4-node fixture; it is not a substitute for the real 454-node connectome or a production eigensolver.
 
