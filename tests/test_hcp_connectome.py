@@ -520,6 +520,23 @@ class NormalizedLaplacianAndHarmonicTests(unittest.TestCase):
             )
         self.assertFalse(solver_called)
 
+        forged_basis = HarmonicBasis(
+            eigenvalues=tuple(0.0 for _ in range(HCP_HARMONICS)),
+            eigenvectors=tuple(
+                tuple(1.0 if row == column else 0.0 for column in range(HCP_HARMONICS))
+                for row in range(node_count)
+            ),
+            solver_id="",
+            basis_sha256="0" * 64,
+        )
+        with self.assertRaises(HCPConnectomeError):
+            build_dint_spatial_bias(
+                connectome,
+                forged_basis,
+                [0],
+                zero_dint_spatial_coefficients(),
+            )
+
 
 class DelayAndHistoryTests(unittest.TestCase):
     def test_physical_delay_uses_millimetres_and_m_per_second(self):
