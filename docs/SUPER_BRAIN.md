@@ -107,12 +107,15 @@ python -m atlas.cli super-brain-spec --variant sb-ultra --storage-mode all
 python -m atlas.cli super-brain-spec --variant sb-base --storage-mode bf16
 ```
 
-Run the deterministic reference simulations:
+Run the deterministic reference simulations and committed tests:
 
 ```bash
 python -m atlas.cli super-brain-sim
-python -m unittest -v tests.test_super_brain
+python -m unittest -v tests.test_super_brain tests.test_super_brain_cli
+python tools/verify.py
 ```
+
+The current source inventory is 41 unit-test methods and 4 CLI integration methods. They are committed, but **NOT_RUN against the GitHub checkout** in this session because the available execution target is only a seeded demo workspace and the execution host cannot resolve GitHub for a real clone. Do not treat source counts as test results. The earlier scratch-prototype result predates the final committed source and is not carried forward as a PASS.
 
 The commands emit JSON. `super-brain-spec` is a metadata/specification operation. `super-brain-sim` returns `SIM_PASS` only for the small reference operator suite. Neither command reserves compute or loads model weights.
 
