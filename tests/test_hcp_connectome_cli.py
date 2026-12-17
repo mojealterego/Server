@@ -23,10 +23,10 @@ def make_connectome_document():
             "source_artifact_sha256": hashlib.sha256(b"test-artifact").hexdigest(),
         },
         "nodes": [
-            {"id": 0, "label": "C0", "kind": "cortical", "mni_mm": [10.0, 0.0, 0.0]},
-            {"id": 1, "label": "C1", "kind": "cortical", "mni_mm": [0.0, 10.0, 0.0]},
-            {"id": 2, "label": "S0", "kind": "subcortical", "mni_mm": [0.0, 0.0, 10.0]},
-            {"id": 3, "label": "S1", "kind": "subcortical", "mni_mm": [-10.0, 0.0, 0.0]},
+            {"id": 0, "label": "C0", "kind": "cortical", "source_group": "HCP-MMP1.0", "mni_mm": [10.0, 0.0, 0.0]},
+            {"id": 1, "label": "C1", "kind": "cortical", "source_group": "HCP-MMP1.0", "mni_mm": [0.0, 10.0, 0.0]},
+            {"id": 2, "label": "S0", "kind": "subcortical", "source_group": "subcortical_extension", "mni_mm": [0.0, 0.0, 10.0]},
+            {"id": 3, "label": "S1", "kind": "subcortical", "source_group": "subcortical_extension", "mni_mm": [-10.0, 0.0, 0.0]},
         ],
         "edges": [
             {"source": 0, "target": 1, "weight": 1.0, "distance_mm": 100.0},
