@@ -257,15 +257,25 @@ def load_hcp_connectome_document(
             raise HCPConnectomeError(
                 "A custom cortical_extension is required above the 360-region HCP-MMP1.0 core"
             )
+        if cortical_extension_sha256 is None:
+            raise HCPConnectomeError(
+                "A custom cortical_extension_sha256 is required for the cortical extension"
+            )
+        cortical_extension_sha256 = _sha256(
+            cortical_extension_sha256, "cortical_extension_sha256"
+        )
+    elif cortical_extension is not None:
+        if not isinstance(cortical_extension, str) or not cortical_extension.strip():
+            raise HCPConnectomeError("cortical_extension must be a non-empty string when supplied")
+        if cortical_extension_sha256 is None:
+            raise HCPConnectomeError(
+                "cortical_extension_sha256 is required whenever cortical_extension is supplied"
+            )
         cortical_extension_sha256 = _sha256(
             cortical_extension_sha256, "cortical_extension_sha256"
         )
     elif cortical_extension_sha256 is not None:
-        cortical_extension_sha256 = _sha256(
-            cortical_extension_sha256, "cortical_extension_sha256"
-        )
-    elif cortical_extension is not None and not isinstance(cortical_extension, str):
-        raise HCPConnectomeError("cortical_extension must be a non-empty string when supplied")
+        raise HCPConnectomeError("cortical_extension_sha256 cannot be supplied without cortical_extension")
 
     provenance = ConnectomeProvenance(
         atlas_id=provenance_payload["atlas_id"],
@@ -469,6 +479,8 @@ def connectome_report(connectome: HCPConnectome) -> dict[str, Any]:
                 "HCP-MMP1.0-360"
                 if connectome.cortical_node_count == HCP_MMP1_CORTICAL_NODES
                 else "HCP-MMP1.0-360+CUSTOM-CORTICAL-EXTENSION"
+                if connectome.cortical_node_count > HCP_MMP1_CORTICAL_NODES
+                else "FIXTURE_SUBSET_NOT_PRODUCTION_ATLAS"
             ),
             "pdf_declared_cortical_nodes": SUPER_BRAIN_PDF_CORTICAL_NODES,
             "pdf_cortical_count_reconciliation": (
