@@ -1,6 +1,6 @@
 # Super-Brain integration — 2026-12-17
 
-Added a separate research-only Super-Brain architecture contract beside the existing Meta FAIR Universal Brain adapter. The new `atlas.super_brain` module records the four model variants, the SB-Ultra 12-group tensor inventory, the 3:1 SSM:DINT schedule, the Rich-Club and routed expert topology, precision/storage assumptions and source constants. It provides CPU reference operators for DA/NE/ACh/5-HT gates, dCaAP, SN top-k routing, Dale E/I initialization, a Mamba-3 trapezoidal state step, a single delayed Kuramoto–Hopf step, DeltaNet/Titans rank-one memory, Fisher weighting, SHY/REM policy and CompleteP/μP scaling.
+Added a separate research-only Super-Brain architecture contract beside the existing Meta FAIR Universal Brain adapter. The new `atlas.super_brain` module records the four model variants, the SB-Ultra 12-group tensor inventory, the 3:1 SSM:DINT schedule, the Rich-Club and routed expert topology, precision/storage assumptions and source constants. It provides CPU reference operators for DA/NE/ACh/5-HT gates, the scalar L2/3 basal-apical dCaAP compartment and L5 BAC coincidence threshold, SN top-k routing, Dale E/I initialization, a Mamba-3 trapezoidal state step, a single delayed Kuramoto–Hopf step, DeltaNet/Titans rank-one memory, Fisher weighting, SHY/REM policy and CompleteP/μP scaling.
 
 ATLAS exposes:
 ```bash
@@ -11,7 +11,7 @@ python -m unittest -v tests.test_super_brain tests.test_super_brain_cli
 python tools/verify.py
 ```
 
-**Verification boundary:** source inventory is 37 unit-test methods plus 4 CLI integration tests. They are committed, but the new GitHub checkout was not executable in this hosted session: GDP exposed only a seeded demo workspace and the execution host could not resolve GitHub for a real clone. These tests are therefore **NOT_RUN against the repository checkout**. A separate earlier scratch prototype passed 34 checks before the final source was condensed and committed; that result is not claimed for the current committed files.
+**Verification boundary:** source inventory is 41 unit-test methods plus 4 CLI integration tests. They are committed, but the new GitHub checkout was not executable in this hosted session: GDP exposed only a seeded demo workspace and the execution host could not resolve GitHub for a real clone. These tests are therefore **NOT_RUN against the repository checkout**. A separate earlier scratch prototype passed 34 checks before the final source was condensed and committed; that result is not claimed for the current committed files.
 
 **Architecture status:** `ARCHITECTURE_CONTRACT_ONLY` plus small CPU reference operators. No full-size weights, training loop, complete DINT block, full BAC dendritic stack, HCP graph/delay-history runtime, tensor/expert parallel scheduler, multi-GPU inference or actual checkpoint are supplied by this change. PDF-reported numerical results remain source claims until reproduced from deterministic fixtures and independent verification. The nine-vs-ten input modality wording remains unresolved.
 
