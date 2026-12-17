@@ -143,7 +143,7 @@ The L5 BAC coincidence signal is returned as a distinct batch/token gate. When t
 
 ### Verification scope
 
-The committed unit suite now contains 65 test methods plus 4 CLI integration methods. It covers the causal prefix-integral definition, row-sum normalization, future-token perturbation isolation, lambda reparameterization, projection shapes, batch/token dimensions, strict Dale signs/row balance, L2/3 calcium response and BAC coincidence cases. These tests are **NOT_RUN against the GitHub checkout** in this session; the GDP connector exposes only a seeded demo workspace and the execution host cannot resolve GitHub for a checkout. Source method counts are not execution evidence.
+The Super-Brain/DINT suite contains 65 unit-test methods plus 4 CLI integration methods. It covers the causal prefix-integral definition, row-sum normalization, future-token perturbation isolation, lambda reparameterization, projection shapes, batch/token dimensions, strict Dale signs/row balance, L2/3 calcium response and BAC coincidence cases. These tests are **NOT_RUN against the GitHub checkout** in this session; the GDP connector exposes only a seeded demo workspace and the execution host cannot resolve GitHub for a checkout. Source method counts are not execution evidence.
 
 The CPU implementation is a reference path, not a performance-vectorized tensor backend. It is intended for small fixtures and contract verification. GPU kernels, model training and full SB-Ultra throughput remain unimplemented.
 
@@ -248,18 +248,20 @@ Run the deterministic reference simulations and committed tests:
 
 ```bash
 python -m atlas.cli super-brain-sim
+python -m atlas.cli hcp-preflight --connectome /path/to/hcp-connectome.json --output /path/to/hcp-report.json
 python -m unittest discover -s tests -p 'test_super_brain*.py' -v
+python -m unittest discover -s tests -p 'test_hcp_connectome*.py' -v
 python tools/verify.py
 ```
 
-The current source inventory is 41 unit-test methods and 4 CLI integration methods. They are committed, but **NOT_RUN against the GitHub checkout** in this session because the available execution target is only a seeded demo workspace and the execution host cannot resolve GitHub for a real clone. Do not treat source counts as test results. The earlier scratch-prototype result predates the final committed source and is not carried forward as a PASS.
+The aggregate source inventory is 98 unit-test methods plus 6 CLI integration methods (104 total): 65+4 Super-Brain/DINT and 33+2 HCP. They are committed, but **NOT_RUN against the GitHub checkout** in this session because the available execution target is only a seeded demo workspace and the execution host cannot resolve GitHub for a real clone. Do not treat source counts as test results; the earlier scratch-prototype result predates the final committed source.
 
 The commands emit JSON. `super-brain-spec` is a metadata/specification operation. `super-brain-sim` returns `SIM_PASS` only for the small reference operator suite. Neither command reserves compute or loads model weights.
 
 ## 10. Next implementation gates
 
 1. Freeze canonical raw tensor schemas, channel layouts and per-device sampling contracts for the nine registered logical modality groups.
-2. Complete DINT integration by specifying/generating Legendre/HCP positional biases and then benchmark the projected multi-head attention implementation; its published causal DINT equations and row-normalization are now implemented as a CPU reference. Extend the vectorized dendritic/BAC reference to learned parameter modules and differentiable training integration.
+2. Calibrate and train the Server-v1 Legendre/HCP coefficient interface against the real connectome, freeze the source-to-Server 260-column mapping if source evidence becomes available, and benchmark the projected multi-head DINT implementation. Extend the dendritic/BAC and DINT references into learned parameter modules and differentiable training integration.
 3. Ingest the real hash-pinned 454-node HCP-MMP1.0 plus subcortical tractography artifact; run a pinned production symmetric eigensolver for 256 harmonics and pass orthogonality/residual gates. The local schema, graph operator, delay history and Server-v1 DINT spatial-bias adapter are implemented.
 4. Add exact spectral verification (independent eigensolver) and reproduce the source's six numerical experiments using checked-in deterministic fixtures.
 5. Specify and test a tensor-parallel/expert-parallel runtime contract, quantization format and multi-GPU scheduling. Existing GPU Fabric single-device admission is not enough for SB-Ultra.
