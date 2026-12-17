@@ -292,6 +292,14 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
             "normalized_laplacian": "L = I - D^(-1/2) W D^(-1/2)",
             "harmonic_invariants": ["U.T @ U = I", "L @ U = U @ diag(eigenvalues)"],
             "production_solver": "PINNED_SYMMETRIC_EIGENSOLVER_REQUIRED_VIA_SOLVER_PORT",
+            "production_solver_requirements": [
+                "stable_solver_id",
+                "solver_artifact_sha256_claim",
+                "256_validated_eigenpairs_for_454_nodes",
+                "U.T @ U = I",
+                "L @ U = U @ diag(eigenvalues)",
+            ],
+            "solver_artifact_digest_status": "CALLER_DECLARATION_REQUIRES_HOST_SIDE_ARTIFACT_VERIFICATION",
             "tractography_provenance_fields": [
                 "atlas_version", "subcortical_extension", "tractography_pipeline",
                 "coordinate_space", "source_artifact_sha256"
