@@ -229,7 +229,12 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.command == 'super-brain-spec':
             result = super_brain.architecture_manifest(args.variant)
-            modes = ('bf16', 'fp8', 'int4', 'biomix-4.7') if args.storage_mode == 'all' else (args.storage_mode,)
+            modes = (
+                ('bf16', 'fp8', 'int4', 'biomix-4.7')
+                if args.storage_mode == 'all' and args.variant == 'sb-ultra'
+                else ('bf16', 'fp8', 'int4') if args.storage_mode == 'all'
+                else (args.storage_mode,)
+            )
             result['storage_estimates'] = {
                 mode: super_brain.estimate_weight_storage_bytes(
                     args.variant, mode=mode, fast_precision_bits=args.fast_precision_bits
