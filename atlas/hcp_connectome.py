@@ -102,6 +102,7 @@ class ConnectomeProvenance:
     cortical_extension: str | None
     cortical_extension_sha256: str | None
     subcortical_extension: str
+    subcortical_extension_sha256: str | None
     tractography_pipeline: str
     coordinate_space: str
     source_artifact_sha256: str
@@ -262,6 +263,20 @@ def load_hcp_connectome_document(
     if not provenance_payload["coordinate_space"].upper().startswith("MNI"):
         raise HCPConnectomeError("coordinate_space must be an MNI coordinate space")
 
+    subcortical_extension_sha256 = provenance_payload.get("subcortical_extension_sha256")
+    if expected_cortical_nodes >= HCP_MMP1_CORTICAL_NODES:
+        if subcortical_extension_sha256 is None:
+            raise HCPConnectomeError(
+                "A subcortical_extension_sha256 is required for production HCP/Super-Brain profiles"
+            )
+        subcortical_extension_sha256 = _sha256(
+            subcortical_extension_sha256, "subcortical_extension_sha256"
+        )
+    elif subcortical_extension_sha256 is not None:
+        subcortical_extension_sha256 = _sha256(
+            subcortical_extension_sha256, "subcortical_extension_sha256"
+        )
+
     cortical_extension = provenance_payload.get("cortical_extension")
     cortical_extension_sha256 = provenance_payload.get("cortical_extension_sha256")
     if expected_cortical_nodes == HCP_MMP1_CORTICAL_NODES:
@@ -300,6 +315,7 @@ def load_hcp_connectome_document(
         cortical_extension=cortical_extension,
         cortical_extension_sha256=cortical_extension_sha256,
         subcortical_extension=provenance_payload["subcortical_extension"],
+        subcortical_extension_sha256=subcortical_extension_sha256,
         tractography_pipeline=provenance_payload["tractography_pipeline"],
         coordinate_space=provenance_payload["coordinate_space"],
         source_artifact_sha256=_sha256(
@@ -580,6 +596,8 @@ def connectome_report(connectome: HCPConnectome) -> dict[str, Any]:
             "cortical_extension": connectome.provenance.cortical_extension,
             "cortical_extension_sha256": connectome.provenance.cortical_extension_sha256,
             "cortical_extension_hash_verified": False,
+            "subcortical_extension_sha256": connectome.provenance.subcortical_extension_sha256,
+            "subcortical_extension_hash_verified": False,
             "payload_sha256": connectome.payload_sha256,
             "source_artifact_hash_verified": False,
         },
