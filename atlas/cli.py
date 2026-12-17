@@ -154,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     hcp = sub.add_parser('hcp-preflight', help='Validate a local HCP-MMP1.0 tractography connectome and physical delay profile')
     hcp.add_argument('--connectome', type=Path, required=True)
     hcp.add_argument('--output', type=Path)
-    hcp.add_argument('--cortical-nodes', type=int, default=hcp_connectome.HCP_CORTICAL_NODES)
+    hcp.add_argument('--cortical-nodes', type=int, default=hcp_connectome.SUPER_BRAIN_PDF_CORTICAL_NODES)
     hcp.add_argument('--subcortical-nodes', type=int, default=hcp_connectome.HCP_SUBCORTICAL_NODES)
     hcp.add_argument('--max-edges', type=int, default=hcp_connectome.MAX_CONNECTOME_EDGES)
     run = sub.add_parser('run-local', help='Call a verified local llama-server ID and audit output')
