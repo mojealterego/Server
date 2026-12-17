@@ -143,7 +143,7 @@ The L5 BAC coincidence signal is returned as a distinct batch/token gate. When t
 
 ### Verification scope
 
-The committed unit suite now contains 63 test methods plus 4 CLI integration methods. It covers the causal prefix-integral definition, row-sum normalization, future-token perturbation isolation, lambda reparameterization, projection shapes, batch/token dimensions, strict Dale signs/row balance, L2/3 calcium response and BAC coincidence cases. These tests are **NOT_RUN against the GitHub checkout** in this session; the GDP connector exposes only a seeded demo workspace and the execution host cannot resolve GitHub for a checkout. Source method counts are not execution evidence.
+The committed unit suite now contains 64 test methods plus 4 CLI integration methods. It covers the causal prefix-integral definition, row-sum normalization, future-token perturbation isolation, lambda reparameterization, projection shapes, batch/token dimensions, strict Dale signs/row balance, L2/3 calcium response and BAC coincidence cases. These tests are **NOT_RUN against the GitHub checkout** in this session; the GDP connector exposes only a seeded demo workspace and the execution host cannot resolve GitHub for a checkout. Source method counts are not execution evidence.
 
 The CPU implementation is a reference path, not a performance-vectorized tensor backend. It is intended for small fixtures and contract verification. GPU kernels, model training and full SB-Ultra throughput remain unimplemented.
 
@@ -167,7 +167,7 @@ The source reports six numerical tests with PASS results on pages 21–23, inclu
 
 Server's new CPU suite is independent and much narrower. It tests operator contracts, shape and bounds, deterministic behavior, row balancing, routing, state finiteness, memory updates, storage arithmetic and topology consistency. It does not reproduce the PDF's 1,000-example noisy XOR test, 48-layer depth experiment, HCP graph study, 256-oscillator network, or sleep retention benchmark.
 
-There is also a source wording ambiguity on the front end: the PDF calls it a nine-modality stream while naming EEG, MEG, iEEG, fMRI, fNIRS, virtual SCR, Neuropixels spikes, 2P calcium imaging, sMRI/DTI and peripheral biosignals. Whether peripheral biosignals are a separate tenth stream or nested within one of the nine must be resolved before freezing real input tensor shapes.
+The nine logical input groups are now normalized in `MODALITY_GROUPS`: EEG, MEG, iEEG, fMRI, fNIRS+virtual-SCR, Neuropixels spikes, 2P calcium, sMRI/DTI and peripheral biosignals. The composite members are preserved separately. This resolves the top-level group count without guessing device-level tensor dimensions; raw channel layouts, sampling rates and exact tensor shapes remain open.
 
 ## 8. ATLAS CLI
 
@@ -192,7 +192,7 @@ The commands emit JSON. `super-brain-spec` is a metadata/specification operation
 
 ## 9. Next implementation gates
 
-1. Resolve the modality count and freeze canonical input schemas and tensor shapes.
+1. Freeze canonical raw tensor schemas, channel layouts and per-device sampling contracts for the nine registered logical modality groups.
 2. Complete DINT integration by specifying/generating Legendre/HCP positional biases and then benchmark the projected multi-head attention implementation; its published causal DINT equations and row-normalization are now implemented as a CPU reference. Extend the vectorized dendritic/BAC reference to learned parameter modules and differentiable training integration.
 3. Implement HCP connectome loading with provenance, normalization, topology and delay-history validation.
 4. Add exact spectral verification (independent eigensolver) and reproduce the source's six numerical experiments using checked-in deterministic fixtures.
