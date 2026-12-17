@@ -49,6 +49,11 @@ def make_document(
             "id": index,
             "label": f"ROI-{index:03d}",
             "kind": node_kinds[index],
+            "source_group": (
+                "HCP-MMP1.0" if index < min(cortical_count, 360)
+                else "custom_cortical_extension" if index < cortical_count
+                else "subcortical_extension"
+            ),
             "mni_mm": coordinates[index % len(coordinates)],
         }
         for index in range(node_count)
@@ -123,6 +128,8 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
         self.assertEqual(connectome.node_count, 407)
         self.assertEqual(connectome.cortical_node_count, 360)
         self.assertEqual(connectome.subcortical_node_count, 47)
+        self.assertEqual(connectome.nodes[0].source_group, "HCP-MMP1.0")
+        self.assertEqual(connectome.nodes[360].source_group, "subcortical_extension")
         report = connectome_report(connectome)
         self.assertEqual(report["atlas"]["profile"], "HCP-MMP1.0-360")
         self.assertEqual(
@@ -170,6 +177,10 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
         connectome = load_hcp_connectome_document(document)
         self.assertEqual(connectome.node_count, 454)
         self.assertEqual(connectome.cortical_node_count, 407)
+        self.assertEqual(connectome.nodes[359].source_group, "HCP-MMP1.0")
+        self.assertEqual(connectome.nodes[360].source_group, "custom_cortical_extension")
+        self.assertEqual(connectome.nodes[406].source_group, "custom_cortical_extension")
+        self.assertEqual(connectome.nodes[407].source_group, "subcortical_extension")
         self.assertEqual(connectome.provenance.cortical_extension, "Super-Brain-Cortex-47-v1")
         report = connectome_report(connectome)
         self.assertEqual(report["atlas"]["cortical_extension_nodes"], 47)
@@ -246,6 +257,26 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
         )
         with self.assertRaises(HCPConnectomeError):
             load_hcp_connectome_document(document)
+
+    def test_rejects_production_node_source_group_mismatch(self):
+        node_count = 360 + 47
+        node_kinds = ["cortical"] * 360 + ["subcortical"] * 47
+        edges = [
+            {"source": index, "target": index + 1,
+             "weight": 1.0, "distance_mm": 10.0}
+            for index in range(node_count - 1)
+        ]
+        document = make_document(
+            node_count=node_count,
+            cortical_count=360,
+            node_kinds=node_kinds,
+            edges=edges,
+        )
+        document["nodes"][12]["source_group"] = "custom_cortical_extension"
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(
+                document, expected_cortical_nodes=360, expected_subcortical_nodes=47
+            )
 
     def test_rejects_node_count_kind_and_id_mismatches(self):
         document = make_document()
