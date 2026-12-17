@@ -1,3 +1,16 @@
+# Continuation checkpoint — 2026-12-16 (main)
+
+- Repository: `mojealterego/Server`; work remains on `main`. No branches or deletions. APK packaging remains outside this repository stage.
+- Latest inspected source commit: `f703a99479da3dd7631d5fd07d68ce6f0cbd7d2f` (CUDA tensor placement and private per-request cache/temp paths for Universal Brain).
+- Current added scope: NVIDIA GPU Fabric Blackwell MIG + RTX 6000 Ada time-sliced profiles and SUMS lifecycle policy; Universal Brain research-only preflight and local network-isolated embedding executor; ATLAS `neuro-plan` / `neuro-run` integration.
+- Static test inventory from the current source: `tests/test_gpu_fabric.py` contains 70 test methods and `tests/test_neuro_model.py` contains 78 test methods (148 combined). These counts are a source inventory only, **not an execution result**.
+- Verification truth: the 148 focused test methods have **NOT_RUN** in the currently available session. The historical 928/928 baseline predates these additions and must not be presented as coverage of them. The repository's `python tools/verify.py` command remains the required complete local regression entrypoint; no GitHub Actions result substitutes for local execution.
+- Universal Brain runtime remains unqualified: official model weights were not executed; the available sandbox denies `unshare --net` with `Operation not permitted`. No clinical capability, hardware reservation, CUDA execution, or production inference is certified.
+- Docker/OCI runtime qualification remains **OPEN/BLOCKED**: source/unit tests, Compose configuration and host-native protocol tests do not establish actual OCI container startup, in-container FTPS/SFTP/SMB probes, container health/restart behavior, or VPS deployment. The OCI preflight is read-only and cannot close this gate.
+- Next ordered work: continue the Docker runtime lifecycle qualification without weakening isolation—first extend deterministic fault-injection coverage for container lifecycle/readiness/restart/resource and secret boundaries, then run real OCI E2E only on a host with delegated writable cgroup v2 and the required namespace/mount permissions. Keep simulation and real-runtime evidence separate.
+
+---
+
 # OCI runtime preflight — 2026-12-11 (main)
 
 - **Point 1: DONE — safe qualification mechanism prepared.** Added `tools/oci_runtime_preflight.py`, a read-only Docker/OCI readiness probe with machine-readable `READY` / `BLOCKED` output and bounded command timeouts.
