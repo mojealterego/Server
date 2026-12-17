@@ -14,6 +14,7 @@ from typing import Any, Sequence
 SCHEMA = "omega.super_brain.architecture.v1"
 SIMULATION_SCHEMA = "omega.super_brain.simulation.v1"
 SPECIFICATION_SOURCE = "Architektura wag, topologia synaptyczna i weryfikacja numeryczna systemu Super-Brain jako rozszerzenia AETHER-Neuro"
+SUPER_BRAIN_DINT_LAMBDA_INIT = 0.8
 
 
 class SuperBrainContractError(ValueError):
@@ -209,7 +210,9 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
             "prefix_integral": True,
             "gamma_equals_lambda": True,
             "lambda_parameterization": "exp(q1 dot k1) - exp(q2 dot k2) + lambda_init",
-            "lambda_init_schedule": "0.8 - 0.6*exp(-0.3*(layer_index-1))",
+            "lambda_init_default": SUPER_BRAIN_DINT_LAMBDA_INIT,
+            "lambda_init_default_source": "Super-Brain PDF p. 18",
+            "optional_reference_lambda_init_schedule": "0.8 - 0.6*exp(-0.3*(layer_index-1)) (Cang et al., EMNLP 2025)",
             "query_key_projection": "d_model -> 2*d_model",
             "value_output_projection": "d_model -> d_model",
             "headwise_layer_norm": True,
