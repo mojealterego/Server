@@ -15,6 +15,8 @@
 
 # Super-Brain architecture integration checkpoint — 2026-12-17 (main)
 
+> Historical checkpoint: this captured the earlier Super-Brain-only stage. Its test counts and HCP status are superseded by the current HCP connectome + DINT checkpoint at the top of this file.
+
 - Source reviewed: 24-page PDF `Architektura wag, topologia synaptyczna i weryfikacja numeryczna systemu Super-Brain jako rozszerzenia AETHER-Neuro`. Its four variants, expert populations, SB-Ultra 12-group tensor inventory, precision split, neuromodulation, dendritic response, Dale E/I, Mamba-3, Kuramoto–Hopf, fast memory and NREM/REM policies were translated into a separate ATLAS research module.
 - Added `atlas/super_brain.py`: immutable variant/spec manifest; rounded per-group vs exact summary counts; explicit theoretical storage arithmetic; CompleteP/μP and Muon/AdamW policy metadata; deterministic CPU reference operators for DA/NE/ACh/5-HT; the published causal multi-head DINT operator (signal attention minus λ-scaled differential attention plus λ-scaled prefix-integral importance), with the Super-Brain PDF's fixed λ_init=0.8 default and the DINT paper's depth-dependent initialization schedule exposed as an optional reference; batch/token L2/3 basal-apical dCaAP with a separate L5 BAC event path; SN top-k; Dale signed initialization; Mamba-3; one Kuramoto–Hopf step; Gated DeltaNet/Titans; Fisher/SHY/REM; and CompleteP/μP.
 - Added ATLAS commands: `super-brain-spec` emits JSON architecture and storage metadata; `super-brain-sim` executes the small CPU reference scenario suite. SB-Ultra BioMix-4.7 storage mode is not exposed for the other variants.
