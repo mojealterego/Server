@@ -18,6 +18,7 @@ def make_connectome_document():
             "cortical_extension": "Super-Brain-custom-cortical-extension-fixture",
             "cortical_extension_sha256": hashlib.sha256(b"cortical-extension-fixture").hexdigest(),
             "subcortical_extension": "HCP-subcortical-fixture",
+            "subcortical_extension_sha256": hashlib.sha256(b"subcortical-fixture").hexdigest(),
             "tractography_pipeline": "local-fixture",
             "coordinate_space": "MNI152",
             "source_artifact_sha256": hashlib.sha256(b"test-artifact").hexdigest(),
