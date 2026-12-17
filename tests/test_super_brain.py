@@ -34,6 +34,7 @@ from atlas.super_brain import (
     selective_shy,
     spectral_guard_matrix,
     tensor_group_totals,
+    validate_dale_projection,
     validate_delay_partition,
     validate_variant,
 )
@@ -423,6 +424,17 @@ class DaleMatrixTests(unittest.TestCase):
         right = initialize_dale_matrix(size=25, seed=12)
         self.assertEqual(left["matrix"], right["matrix"])
         self.assertEqual(left["estimated_spectral_radius"], right["estimated_spectral_radius"])
+
+    def test_dale_projection_supports_4096_width_with_rounded_ei_population(self):
+        excitatory = round(4096 * 0.8)
+        inhibitory = 4096 - excitatory
+        inhibitory_weight = -excitatory / inhibitory
+        row = [1.0] * excitatory + [inhibitory_weight] * inhibitory
+        report = validate_dale_projection([row])
+        self.assertEqual(report["excitatory_columns"], 3277)
+        self.assertEqual(report["inhibitory_columns"], 819)
+        self.assertTrue(report["valid"])
+        self.assertLess(report["max_absolute_row_sum"], 1e-8)
 
     def test_spectral_guard_scales_estimate(self):
         result = spectral_guard_matrix([[3.0, 0.0], [0.0, 1.0]], target=0.985)
