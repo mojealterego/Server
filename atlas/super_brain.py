@@ -118,6 +118,54 @@ ULTRA_CONSTANTS = {
 }
 
 
+@dataclass(frozen=True)
+class ModalityGroup:
+    """One top-level Super-Brain front-end group; members preserve composite streams."""
+
+    key: str
+    members: tuple[str, ...]
+    description: str
+    tensor_shape_status: str = "OPEN_SOURCE_DOES_NOT_DEFINE_CANONICAL_SHAPE"
+
+
+# Nine top-level groups from the source PDF pp. 1, 5 and 10.
+# fNIRS + virtual short-channel SCR and sMRI/DTI are retained as composite groups.
+MODALITY_GROUPS: tuple[ModalityGroup, ...] = (
+    ModalityGroup("eeg", ("eeg",), "scalp electroencephalography"),
+    ModalityGroup("meg", ("meg",), "magnetoencephalography"),
+    ModalityGroup("ieeg", ("ieeg",), "intracranial EEG"),
+    ModalityGroup("fmri", ("fmri",), "functional MRI/BOLD"),
+    ModalityGroup("fnirs_scr", ("fnirs", "virtual_short_channel_scr"),
+                  "fNIRS with virtual short-channel regression"),
+    ModalityGroup("neuropixels", ("neuropixels_spikes",), "Neuropixels spike events"),
+    ModalityGroup("calcium_2p", ("two_photon_calcium",), "two-photon calcium imaging"),
+    ModalityGroup("structural_mri_dti", ("smri", "dti"),
+                  "structural MRI and diffusion tensor imaging"),
+    ModalityGroup("peripheral_biosignals", ("peripheral_biosignals",),
+                  "peripheral biosignals; exact channels are source-unspecified"),
+)
+
+
+def validate_modality_registry() -> dict[str, Any]:
+    keys = [group.key for group in MODALITY_GROUPS]
+    members = [member for group in MODALITY_GROUPS for member in group.members]
+    if len(MODALITY_GROUPS) != 9 or len(set(keys)) != len(keys):
+        raise SuperBrainContractError("Super-Brain front-end must expose nine unique top-level modality groups")
+    if len(set(members)) != len(members):
+        raise SuperBrainContractError("A modality member cannot belong to multiple top-level groups")
+    by_key = {group.key: group for group in MODALITY_GROUPS}
+    if set(by_key["fnirs_scr"].members) != {"fnirs", "virtual_short_channel_scr"}:
+        raise SuperBrainContractError("fNIRS/SCR composite grouping changed")
+    if set(by_key["structural_mri_dti"].members) != {"smri", "dti"}:
+        raise SuperBrainContractError("sMRI/DTI composite grouping changed")
+    return {
+        "top_level_group_count": len(MODALITY_GROUPS),
+        "groups": [asdict(group) for group in MODALITY_GROUPS],
+        "count_interpretation": "NINE_LOGICAL_FRONTEND_GROUPS; COMPOSITE_MEMBERS_REMAIN_DISTINCT_STREAMS",
+        "canonical_tensor_shapes_status": "OPEN_SOURCE_DOES_NOT_DEFINE_ALL_STREAM_SHAPES",
+    }
+
+
 def get_variant(name: str) -> Variant:
     if not isinstance(name, str) or name not in VARIANTS:
         raise SuperBrainContractError("Unknown variant; expected sb-base, sb-large, sb-frontier or sb-ultra")
@@ -199,6 +247,7 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
                  "active_fraction": variant.active_fraction})
     result: dict[str, Any] = {
         "schema": SCHEMA, "source_document": SPECIFICATION_SOURCE, "variant": data,
+        "input_modalities": validate_modality_registry(),
         "stack": {"ssm_to_dint_ratio": "3:1", "kuramoto_hopf_every_layers": 4,
                   "fast_memory_every_layers": 2, "neuromodulators": ["DA", "NE", "ACh", "5-HT"],
                   "expert_groups": {"rich_club_always_active": variant.rich_club_experts,
