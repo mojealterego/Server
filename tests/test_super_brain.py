@@ -121,6 +121,9 @@ class ArchitectureContractTests(unittest.TestCase):
         self.assertIn("cortical_extension_sha256", hcp["tractography_provenance_fields"])
         self.assertIn("subcortical_extension_sha256", hcp["tractography_provenance_fields"])
         self.assertIn("PINNED_SYMMETRIC_EIGENSOLVER_REQUIRED", hcp["production_solver"])
+        self.assertEqual(hcp["delay_history_limits"]["maximum_nodes"], 454)
+        self.assertEqual(hcp["delay_history_limits"]["maximum_frames"], 4096)
+        self.assertEqual(hcp["delay_history_limits"]["maximum_delay_ms"], 18.0)
         self.assertIn("solver_artifact_sha256_claim", hcp["production_solver_requirements"])
         self.assertIn("HOST_SIDE_ARTIFACT_VERIFICATION", hcp["solver_artifact_digest_status"])
         ultra_constants = manifest["ultra_constants"]
