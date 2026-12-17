@@ -78,7 +78,78 @@ Implemented reference operations:
 
 The neuromodulator scalar mappings are bounded reference control mappings. They are not empirically fitted biological transfer functions and are not medical or physiological measurements.
 
-## 5. Storage arithmetic and source discrepancy
+## 5. DINT attention and the vectorized dendritic/BAC block
+
+### DINT source and equations
+
+The PDF's Super-Brain table (pp. 12-13) names DINT, gives the Q/K projection shape as (4096\times8192), V/O as (4096\times4096), 64 heads, and Legendre/harmonic priors, but does not print the complete DINT equations. The attention operator is now implemented from the published *DINT Transformer* paper by Cang et al. (EMNLP 2025, pp. 9801-9809, DOI: 10.18653/v1/2025.emnlp-main.495; [ACL Anthology paper](https://aclanthology.org/2025.emnlp-main.495/)).
+
+For each head and token position (i), with causal masking:
+
+\[
+A_1[i,:]=\operatorname{softmax}_{j\le i}
+\left(\frac{Q_1[i]K_1[j]^\top}{\sqrt{d_h}}\right),\quad
+A_2[i,:]=\operatorname{softmax}_{j\le i}
+\left(\frac{Q_2[i]K_2[j]^\top}{\sqrt{d_h}}\right)
+\]
+
+The integral importance is the causal prefix average of signal attention:
+
+\[
+G[i,j]=\frac{1}{i+1}\sum_{m=0}^{i}A_1[m,j]
+\]
+
+The unified DINT operator uses (gamma=\lambda):
+
+\[
+A_{DINT}[i,:]=A_1[i,:]-\lambda A_2[i,:]
++\lambda\operatorname{softmax}_{j\le i}(G[i,:]),\quad
+O[i,:]=\sum_j A_{DINT}[i,j]V[j,:]
+\]
+
+Both differential maps and the integral softmax are causally masked. Since each constituent row distribution sums to one, the final row sum is
+((1-\lambda)+\lambda=1). This row-sum invariant does **not** prove every attention entry is non-negative.
+
+`dint_reparameterized_lambda` implements the paper's parameterization
+(\lambda=\exp(\lambda_{q1}\cdot\lambda_{k1})-
+\exp(\lambda_{q2}\cdot\lambda_{k2})+\lambda_{init}), with (lambda_{init}\in(0,1)) and numerical exponent bounds.
+
+`dint_attention_core` consumes projected rank-3 `[sequence, heads, head_dim]` tensors. `dint_attention_layer` implements the projected multi-head sub-layer, pre-attention RMSNorm, headwise LayerNorm, output projection and residual addition. The PDF's matrix dimensions are followed: Q/K map (d_{model}\to2d_{model}), while V/O map (d_{model}\to d_{model}). The feed-forward/other layer block remains separate.
+
+The Super-Brain PDF lists spherical Legendre priors with (L_{max}=4) and a harmonic bias tensor but does not define the coefficient ordering, normalization, coordinate mapping or the meaning of its ((64,260)) shape. DINT therefore accepts caller-provided per-head `signal_bias` and `differential_bias` matrices ([heads, sequence, sequence]). **Generating the Legendre/HCP bias from the PDF's incomplete description remains open**; no guessed coefficient-to-position mapping is embedded.
+
+### Vectorized dendritic and BAC reference
+
+`dendritic_bac_block` now applies the complete supplied L2/3 equations to a batch of token vectors:
+
+\[
+h_b=xW_{basal},\quad h_a=x_{ctx}W_{apical}
+\]
+\[
+z_{AA}=\operatorname{SiLU}(h_b)\odot
+(1+\gamma_{AA}\odot\sigma(h_a))
+\]
+\[
+z_{dCaAP}=\gamma_{dCaAP}\odot
+\operatorname{sech}^2\left(
+\frac{h_b+h_a-\operatorname{softplus}(\tilde\theta)}
+{\operatorname{softplus}(\tilde w)+0.15}\right),\quad
+y=(z_{AA}+z_{dCaAP})W_{soma,Dale}
+\]
+
+The implementation checks all tensor dimensions, finite values, positive gains and the output projection's strict 80/20 column signs plus zero row-sum balance. It accepts explicit projection matrices; it does not learn or create them.
+
+The L5 BAC coincidence signal is returned as a distinct batch/token gate. When the apical prediction is active, the effective basal threshold is halved as stated in the PDF. This is a threshold-event reference, not a membrane-current, calcium-channel or action-potential train simulator. L2/3 dendritic output and the L5 BAC event path are kept separate rather than conflated into one scalar.
+
+### Verification scope
+
+The committed unit suite now contains 61 test methods plus 4 CLI integration methods. It covers the causal prefix-integral definition, row-sum normalization, future-token perturbation isolation, lambda reparameterization, projection shapes, batch/token dimensions, strict Dale signs/row balance, L2/3 calcium response and BAC coincidence cases. These tests are **NOT_RUN against the GitHub checkout** in this session; the GDP connector exposes only a seeded demo workspace and the execution host cannot resolve GitHub for a checkout. Source method counts are not execution evidence.
+
+The CPU implementation is a reference path, not a performance-vectorized tensor backend. It is intended for small fixtures and contract verification. GPU kernels, model training and full SB-Ultra throughput remain unimplemented.
+
+---
+
+## 6. Storage arithmetic and source discrepancy
 
 The storage estimates use binary GiB and state their precision assumptions. They exclude optimizer states, gradients, activations, Mamba/oscillator states, memory buffers, runtime workspaces and allocator fragmentation. They are weight-storage estimates, **not VRAM requirements**.
 
@@ -90,7 +161,7 @@ For SB-Ultra's 240,235,764,426 slow parameters:
 
 No estimate includes sharding metadata, quantization scales/zero-points, alignment padding or GPU workspaces. Actual memory admission must be measured on the exact checkpoint, quantization kernels, sequence length, batch size and target hardware before scheduling.
 
-## 6. Source claims versus repository evidence
+## 7. Source claims versus repository evidence
 
 The source reports six numerical tests with PASS results on pages 21–23, including a Dale spectral result, CompleteP depth invariance, a 64-module Rich-Club graph, macro-LRTC/DFA and PAC, noisy XOR and sleep-memory retention. These are source-reported results. The source document does not include executable code, raw fixtures or machine-readable logs for those tests. They are therefore not imported as passed Server tests.
 
@@ -98,7 +169,7 @@ Server's new CPU suite is independent and much narrower. It tests operator contr
 
 There is also a source wording ambiguity on the front end: the PDF calls it a nine-modality stream while naming EEG, MEG, iEEG, fMRI, fNIRS, virtual SCR, Neuropixels spikes, 2P calcium imaging, sMRI/DTI and peripheral biosignals. Whether peripheral biosignals are a separate tenth stream or nested within one of the nine must be resolved before freezing real input tensor shapes.
 
-## 7. ATLAS CLI
+## 8. ATLAS CLI
 
 Inspect the architecture contract and weight-storage assumptions:
 
@@ -119,10 +190,10 @@ The current source inventory is 41 unit-test methods and 4 CLI integration metho
 
 The commands emit JSON. `super-brain-spec` is a metadata/specification operation. `super-brain-sim` returns `SIM_PASS` only for the small reference operator suite. Neither command reserves compute or loads model weights.
 
-## 8. Next implementation gates
+## 9. Next implementation gates
 
 1. Resolve the modality count and freeze canonical input schemas and tensor shapes.
-2. Implement the complete vectorized dendritic/BAC circuit and unit-tested DINT attention against finalized source equations; the committed scalar dCaAP/BAC adapters are reference primitives only.
+2. Complete DINT integration by specifying/generating Legendre/HCP positional biases and then benchmark the projected multi-head attention implementation; its published causal DINT equations and row-normalization are now implemented as a CPU reference. Extend the vectorized dendritic/BAC reference to learned parameter modules and differentiable training integration.
 3. Implement HCP connectome loading with provenance, normalization, topology and delay-history validation.
 4. Add exact spectral verification (independent eigensolver) and reproduce the source's six numerical experiments using checked-in deterministic fixtures.
 5. Specify and test a tensor-parallel/expert-parallel runtime contract, quantization format and multi-GPU scheduling. Existing GPU Fabric single-device admission is not enough for SB-Ultra.
