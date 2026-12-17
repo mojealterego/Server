@@ -334,6 +334,14 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
             "long_range_delay_window_ms": [2.0, 18.0],
             "gamma_local_delay_ms": 2.0,
             "delay_history": "BOUNDED_LOCAL_COMPLEX_STATE_BUFFER_WITH_LINEAR_INTERPOLATION",
+            "delay_history_limits": {
+                "maximum_nodes": 454,
+                "maximum_frames": 4096,
+                "maximum_delay_ms": 18.0,
+                "state_type": "FINITE_COMPLEX",
+                "timestamp_order": "STRICTLY_INCREASING",
+                "interpolation": "LINEAR_COMPLEX_STATE",
+            },
             "status": "CONNECTOME_CONTRACT_IMPLEMENTED_REAL_TRACTOGRAPHY_NOT_PRESENT",
         },
         "initialization_and_optimization": {
