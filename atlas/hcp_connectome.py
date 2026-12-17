@@ -766,7 +766,7 @@ def build_dint_spatial_bias(
             "hcp_harmonics": [0, harmonics],
             "legendre_degrees": [1, LEGENDRE_LMAX],
             "feature_count": harmonics + LEGENDRE_LMAX,
-            "p0_omitted_because": "QUERY_ROW_CONSTANT_CANCELED_BY_SOFTMAX",
+            "p0_omitted_because": "P0_OMITTED_QUERY_ROW_CONSTANT_CANCELED_BY_SOFTMAX",
             "source_pdf_shape": [DINT_HEADS, DINT_BIAS_FEATURES],
             "source_mapping_status": "SERVER_V1_CONVENTION_PDF_DOES_NOT_DEFINE_260_COEFFICIENT_PACKING",
         },
