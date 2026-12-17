@@ -151,6 +151,17 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
                 document, expected_cortical_nodes=2, expected_subcortical_nodes=2
             )
 
+    def test_rejects_node_count_larger_than_hcp_atlas_bound(self):
+        node_count = HCP_NODE_COUNT + 1
+        kinds = ["cortical"] * 407 + ["subcortical"] * (node_count - 407)
+        document = make_document(
+            node_count=node_count,
+            cortical_count=407,
+            node_kinds=kinds,
+        )
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(document)
+
     def test_rejects_node_count_kind_and_id_mismatches(self):
         document = make_document()
         with self.assertRaises(HCPConnectomeError):
