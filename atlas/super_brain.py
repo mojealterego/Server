@@ -1298,6 +1298,18 @@ def run_reference_simulations() -> dict[str, Any]:
             raise SuperBrainContractError("SB-Ultra must have 12 tensor groups")
         results["ultra_tensor_inventory_reconciliation"] = "PASS"
         evidence["tensor_group_totals"] = totals
+        dint_contract = ultra["dint_attention"]
+        if not (
+            dint_contract["causal"]
+            and dint_contract["prefix_integral"]
+            and dint_contract["gamma_equals_lambda"]
+            and dint_contract["heads"] == 64
+            and "UNSPECIFIED" in dint_contract["legendre_hcp_bias_generation"]
+        ):
+            raise SuperBrainContractError("DINT architecture manifest invariant failed")
+        if abs(dint_lambda_init_for_layer(1) - 0.2) > 1e-12:
+            raise SuperBrainContractError("DINT lambda layer initialization schedule failed")
+        results["dint_architecture_manifest"] = "PASS"
 
         threshold_raw = math.log(math.expm1(1.0))
         width_raw = math.log(math.expm1(0.24))
