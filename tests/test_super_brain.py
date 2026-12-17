@@ -15,6 +15,7 @@ from atlas.super_brain import (
     delta_memory_update,
     dint_attention_core,
     dint_attention_layer,
+    dint_lambda_init_for_layer,
     dint_reparameterized_lambda,
     estimate_weight_storage_bytes,
     fast_plasticity_gate,
@@ -233,6 +234,15 @@ class DintAttentionTests(unittest.TestCase):
             lambda_init=0.8,
         )
         self.assertEqual(value, 0.8)
+
+    def test_dint_layerwise_lambda_initialization_matches_paper_schedule(self):
+        self.assertAlmostEqual(dint_lambda_init_for_layer(1), 0.2, places=12)
+        self.assertAlmostEqual(
+            dint_lambda_init_for_layer(2), 0.8 - 0.6 * math.exp(-0.3), places=12
+        )
+        self.assertLess(dint_lambda_init_for_layer(48), 0.8)
+        with self.assertRaises(SuperBrainContractError):
+            dint_lambda_init_for_layer(0)
 
     def test_dint_lambda_reparameterization_rejects_bad_shapes_and_overflow(self):
         with self.assertRaises(SuperBrainContractError):
