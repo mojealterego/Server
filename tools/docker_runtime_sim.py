@@ -360,8 +360,12 @@ class RuntimeLifecycleSimulator:
                 self.events.append(service.upper() + "_RESTART")
                 continue
             if fault in self.RETRY_FAULTS:
-                self.events.append(service.upper() + "_READINESS_TIMEOUT" if fault == "readiness_timeout"
-                                   else service.upper() + "_UNHEALTHY")
+                if fault == "readiness_timeout":
+                    self.events.append(service.upper() + "_READINESS_TIMEOUT")
+                elif fault == "unhealthy":
+                    self.events.append(service.upper() + "_UNHEALTHY")
+                else:
+                    self.events.append(service.upper() + "_CRASH")
                 self.events.append(service.upper() + "_RESTART")
                 continue
             self.started.add(service)
