@@ -399,16 +399,20 @@ def run_qualification(root: Path) -> dict[str, Any]:
         evidence["ftps_" + version.lower()] = service.download("docs/probe.bin", contract.passive_ports[1]).decode("ascii")
         results["ftps_" + version.lower() + "_protected_passive_roundtrip"] = "PASS"
 
-    ftps_control = FtpsSimulator(contract, "correct-horse-battery-staple")
-    ftps_control.auth_tls("TLSv1.2")
-    ftps_control.login("correct-horse-battery-staple")
-    ftps_control.protect_data(True)
+    def authenticated_ftps() -> FtpsSimulator:
+        session = FtpsSimulator(contract, "correct-horse-battery-staple")
+        session.auth_tls("TLSv1.2")
+        session.login("correct-horse-battery-staple")
+        session.protect_data(True)
+        return session
+
+    ftps_control = authenticated_ftps()
     for name, action in (
         ("cleartext_login", lambda: FtpsSimulator(contract, "fixture-secret").login("fixture-secret", cleartext=True)),
         ("weak_tls", lambda: FtpsSimulator(contract, "fixture-secret").auth_tls("TLSv1.1")),
-        ("wrong_password", lambda: ftps_control.login("wrong-password")),
-        ("clear_data", lambda: ftps_control.protect_data(False)),
-        ("passive_port_outside_range", lambda: ftps_control.upload("bad.bin", b"x", contract.passive_ports[1] + 1)),
+        ("wrong_password", lambda: authenticated_ftps().login("wrong-password")),
+        ("clear_data", lambda: authenticated_ftps().protect_data(False)),
+        ("passive_port_outside_range", lambda: authenticated_ftps().upload("bad.bin", b"x", contract.passive_ports[1] + 1)),
     ):
         try:
             action()
