@@ -232,6 +232,17 @@ def load_hcp_connectome_document(
         raise HCPConnectomeError("expected_cortical_nodes must be a positive integer")
     if type(expected_subcortical_nodes) is not int or expected_subcortical_nodes < 0:
         raise HCPConnectomeError("expected_subcortical_nodes must be a non-negative integer")
+    if expected_cortical_nodes >= HCP_MMP1_CORTICAL_NODES:
+        if expected_cortical_nodes not in (
+            HCP_MMP1_CORTICAL_NODES, SUPER_BRAIN_PDF_CORTICAL_NODES
+        ):
+            raise HCPConnectomeError(
+                "Production cortical profiles are 360 standard HCP-MMP1.0 or 407 with a custom 47-node extension"
+            )
+        if expected_subcortical_nodes != HCP_SUBCORTICAL_NODES:
+            raise HCPConnectomeError(
+                "Production HCP/Super-Brain profiles require exactly 47 subcortical nodes"
+            )
     if type(max_edges) is not int or not 1 <= max_edges <= MAX_CONNECTOME_EDGES:
         raise HCPConnectomeError(f"max_edges must be within 1..{MAX_CONNECTOME_EDGES:,}")
 
