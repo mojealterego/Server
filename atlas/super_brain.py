@@ -424,11 +424,14 @@ def validate_dale_projection(
     fraction = _finite(excitatory_fraction, "excitatory_fraction")
     tolerance = _positive(row_sum_tolerance, "row_sum_tolerance")
     columns = len(rows[0])
-    if not 0.5 < fraction < 1.0 or columns % 5 != 0 or abs(fraction - 0.8) > 1e-12:
-        raise SuperBrainContractError("current Dale projection contract requires 80/20 columns and width divisible by 5")
-    excitatory = int(columns * fraction)
-    if excitatory <= 0 or excitatory >= columns:
-        raise SuperBrainContractError("Dale projection must contain excitatory and inhibitory columns")
+    if not 0.5 < fraction < 1.0 or columns < 5 or abs(fraction - 0.8) > 1e-12:
+        raise SuperBrainContractError("current Dale projection contract requires an 80/20 population split")
+    excitatory = int(round(columns * fraction))
+    inhibitory = columns - excitatory
+    actual_fraction = excitatory / columns
+    if (excitatory <= 0 or inhibitory <= 0
+            or abs(actual_fraction - fraction) > (0.5 / columns) + 1e-12):
+        raise SuperBrainContractError("Dale projection cannot represent the requested population split at this width")
     excitatory_valid = all(rows[row][column] > 0.0
                            for row in range(len(rows))
                            for column in range(excitatory))
