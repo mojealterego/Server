@@ -233,7 +233,7 @@ def load_hcp_connectome_document(
     if type(expected_subcortical_nodes) is not int or expected_subcortical_nodes < 0:
         raise HCPConnectomeError("expected_subcortical_nodes must be a non-negative integer")
     if type(max_edges) is not int or not 1 <= max_edges <= MAX_CONNECTOME_EDGES:
-        raise HCPConnectomeError("max_edges must be within 1..{MAX_CONNECTOME_EDGES:,}")
+        raise HCPConnectomeError(f"max_edges must be within 1..{MAX_CONNECTOME_EDGES:,}")
 
     provenance_payload = payload.get("provenance")
     if not isinstance(provenance_payload, Mapping):
@@ -484,7 +484,13 @@ def connectome_report(connectome: HCPConnectome) -> dict[str, Any]:
             ),
             "pdf_declared_cortical_nodes": SUPER_BRAIN_PDF_CORTICAL_NODES,
             "pdf_cortical_count_reconciliation": (
-                "CUSTOM_47_CORTICAL_EXTENSION_REQUIRED"
+                "STANDARD_360_CORE; PDF_407_REQUIRES_47_CUSTOM_CORTICAL_NODES"
+                if connectome.cortical_node_count == HCP_MMP1_CORTICAL_NODES
+                else "CUSTOM_47_CORTICAL_EXTENSION_PRESENT"
+                if connectome.cortical_node_count == SUPER_BRAIN_PDF_CORTICAL_NODES
+                else "CUSTOM_CORTICAL_EXTENSION_COUNT_DIFFERS_FROM_PDF"
+                if connectome.cortical_node_count > HCP_MMP1_CORTICAL_NODES
+                else "FIXTURE_SUBSET_NOT_PRODUCTION_ATLAS"
             ),
         },
         "topology": {
