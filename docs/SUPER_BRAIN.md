@@ -175,7 +175,7 @@ U^\top U=I,\qquad LU=U\Lambda
 
 Every supplied eigenvalue is checked against the normalized-Laplacian interval ([0,2]), values must be ascending, and the adapter measures both orthogonality error and the (L_2) eigenpair residual.
 
-For deterministic fixtures up to 64 nodes, the module includes a standard-library cyclic Jacobi symmetric eigensolver. This is a reference implementation only. **It refuses to act as the production solver for the 454-node atlas.** Production must supply an explicitly named and version-pinned symmetric eigensolver through `build_hcp_harmonics(..., solver=..., solver_id=...)`, then pass the same orthogonality and eigenpair-residual checks for 256 vectors. The basis digest is recomputed and checked again before spatial bias composition.
+For deterministic fixtures up to 64 nodes, the module includes a standard-library cyclic Jacobi symmetric eigensolver. This is a reference implementation only. **It refuses to act as the production solver for the 454-node atlas.** Production must supply an explicitly named and version-pinned symmetric eigensolver through `build_hcp_harmonics(..., solver=..., solver_id=..., solver_artifact_sha256=...)`, then pass the same orthogonality and eigenpair-residual checks for 256 vectors. The SHA-256 parameter is a caller-provided artifact claim; the host that owns the solver binary/library must independently verify it against the actual artifact before accepting production evidence. The basis digest is recomputed and checked again before spatial bias composition.
 
 ### Physical conduction delays and bounded history
 
@@ -209,7 +209,7 @@ The command checks the 407/47 node contract, provenance fields, edge schema, phy
 
 ### Verification boundary
 
-The current source inventory is **33 HCP unit-test methods plus 2 HCP CLI integration methods**, alongside 65 Super-Brain unit methods and 4 Super-Brain CLI integration methods: **98 unit methods + 6 CLI integration methods = 104 total**. The HCP tests cover ingestion and rejection paths, graph components, overflow, normalized Laplacian, small-fixture eigenpairs, orthogonality/residual failures, physical delay calculation, bounded history interpolation and the Server-v1 bias layout.
+The current source inventory is **34 HCP unit-test methods plus 2 HCP CLI integration methods**, alongside 65 Super-Brain unit methods and 4 Super-Brain CLI integration methods: **99 unit methods + 6 CLI integration methods = 105 total**. The HCP tests cover ingestion and rejection paths, graph components, overflow, normalized Laplacian, small-fixture eigenpairs, orthogonality/residual failures, physical delay calculation, bounded history interpolation and the Server-v1 bias layout.
 
 All these tests are committed but **NOT_RUN against the GitHub checkout** in this session. The available GDP execution node reports only a seeded demo workspace and the execution host cannot resolve GitHub for a real checkout. Source method counts are inventory, not execution evidence. The included reference-simulation gate exercises only a tiny 4-node fixture; it is not a substitute for the real 454-node connectome or a production eigensolver.
 
@@ -254,7 +254,7 @@ python -m unittest discover -s tests -p 'test_hcp_connectome*.py' -v
 python tools/verify.py
 ```
 
-The aggregate source inventory is 98 unit-test methods plus 6 CLI integration methods (104 total): 65+4 Super-Brain/DINT and 33+2 HCP. They are committed, but **NOT_RUN against the GitHub checkout** in this session because the available execution target is only a seeded demo workspace and the execution host cannot resolve GitHub for a real clone. Do not treat source counts as test results; the earlier scratch-prototype result predates the final committed source.
+The aggregate source inventory is 99 unit-test methods plus 6 CLI integration methods (105 total): 65+4 Super-Brain/DINT and 34+2 HCP. They are committed, but **NOT_RUN against the GitHub checkout** in this session because the available execution target is only a seeded demo workspace and the execution host cannot resolve GitHub for a real clone. Do not treat source counts as test results; the earlier scratch-prototype result predates the final committed source.
 
 The commands emit JSON. `super-brain-spec` is a metadata/specification operation. `super-brain-sim` returns `SIM_PASS` only for the small reference operator suite. Neither command reserves compute or loads model weights.
 
