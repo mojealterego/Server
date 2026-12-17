@@ -125,6 +125,11 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
         self.assertEqual(connectome.subcortical_node_count, 47)
         report = connectome_report(connectome)
         self.assertEqual(report["atlas"]["profile"], "HCP-MMP1.0-360")
+        self.assertEqual(
+            report["atlas"]["pdf_cortical_count_reconciliation"],
+            "STANDARD_360_CORE; PDF_407_REQUIRES_47_CUSTOM_CORTICAL_NODES",
+        )
+        self.assertEqual(report["provenance"]["cortical_extension_hash_verified"], False)
 
     def test_pdf_407_cortical_profile_requires_custom_extension_and_sha256(self):
         node_count = 407 + 47
@@ -157,6 +162,15 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
         self.assertEqual(connectome.provenance.cortical_extension, "Super-Brain-Cortex-47-v1")
         report = connectome_report(connectome)
         self.assertEqual(report["atlas"]["cortical_extension_nodes"], 47)
+        self.assertEqual(report["atlas"]["profile"], "HCP-MMP1.0-360+CUSTOM-CORTICAL-EXTENSION")
+        self.assertEqual(
+            report["atlas"]["pdf_cortical_count_reconciliation"],
+            "CUSTOM_47_CORTICAL_EXTENSION_PRESENT",
+        )
+        self.assertEqual(
+            report["provenance"]["cortical_extension_sha256"],
+            document["provenance"]["cortical_extension_sha256"],
+        )
         self.assertFalse(report["provenance"]["cortical_extension_hash_verified"])
 
     def test_payload_sha256_is_verified_when_declared(self):
