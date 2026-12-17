@@ -529,15 +529,25 @@ def connectome_report(connectome: HCPConnectome) -> dict[str, Any]:
             ),
             "internal_node_id_layout": {
                 "zero_based": True,
-                "standard_hcp_mmp1": [0, HCP_MMP1_CORTICAL_NODES - 1],
-                "custom_cortical_extension": (
-                    [HCP_MMP1_CORTICAL_NODES, SUPER_BRAIN_PDF_CORTICAL_NODES - 1]
-                    if connectome.cortical_node_count > HCP_MMP1_CORTICAL_NODES
+                "standard_hcp_mmp1": (
+                    [0, HCP_MMP1_CORTICAL_NODES - 1]
+                    if connectome.cortical_node_count >= HCP_MMP1_CORTICAL_NODES
                     else None
                 ),
-                "subcortical_extension": [
-                    connectome.cortical_node_count, connectome.node_count - 1
-                ],
+                "custom_cortical_extension": (
+                    [HCP_MMP1_CORTICAL_NODES, SUPER_BRAIN_PDF_CORTICAL_NODES - 1]
+                    if connectome.cortical_node_count == SUPER_BRAIN_PDF_CORTICAL_NODES
+                    else None
+                ),
+                "subcortical_extension": (
+                    [connectome.cortical_node_count, connectome.node_count - 1]
+                    if connectome.cortical_node_count >= HCP_MMP1_CORTICAL_NODES
+                    else None
+                ),
+                "fixture_node_layout": (
+                    None if connectome.cortical_node_count >= HCP_MMP1_CORTICAL_NODES
+                    else "FIXTURE_SUBSET_NOT_PRODUCTION_ATLAS"
+                ),
                 "roi_tensor_index_uses_node_id": True,
             },
         },
