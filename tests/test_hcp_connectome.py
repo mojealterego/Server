@@ -655,6 +655,9 @@ class DintSpatialBiasTests(unittest.TestCase):
             heads=2, harmonics=4,
         )
         self.assertEqual(result["schema"], "omega.dint_spatial_bias.v1")
+        self.assertEqual(result["harmonic_solver_id"], "stdlib-cyclic-jacobi-reference")
+        self.assertIsNone(result["solver_artifact_sha256"])
+        self.assertFalse(result["solver_artifact_hash_verified"])
         self.assertEqual(result["coefficient_layout"]["feature_count"], 8)
         self.assertEqual(len(result["bias"]), 2)
         self.assertEqual(len(result["bias"][0]), 3)
