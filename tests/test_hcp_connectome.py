@@ -14,6 +14,7 @@ from atlas.hcp_connectome import (
     DelayHistoryBuffer,
     build_dint_spatial_bias,
     build_hcp_harmonics,
+    connected_components,
     connectome_report,
     delay_records,
     load_hcp_connectome_document,
@@ -216,6 +217,16 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
                         expected_subcortical_nodes=2,
                     )
 
+    def test_rejects_graph_with_an_isolated_atlas_node(self):
+        document = make_document(edges=[
+            {"source": 0, "target": 1, "weight": 1.0, "distance_mm": 10.0},
+            {"source": 1, "target": 2, "weight": 1.0, "distance_mm": 10.0},
+        ])
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(
+                document, expected_cortical_nodes=2, expected_subcortical_nodes=2
+            )
+
     def test_rejects_oversized_edge_list(self):
         document = make_document(edges=[
             {"source": 0, "target": 1, "weight": 1.0, "distance_mm": 10.0},
@@ -237,9 +248,7 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
             document, expected_cortical_nodes=2, expected_subcortical_nodes=2
         )
         self.assertEqual(
-            [len(group) for group in __import__(
-                "atlas.hcp_connectome", fromlist=["connected_components"]
-            ).connected_components(connectome)],
+            [len(group) for group in connected_components(connectome)],
             [2, 2],
         )
 
@@ -453,14 +462,17 @@ class DintSpatialBiasTests(unittest.TestCase):
                 heads=2, harmonics=4,
             )
 
-    def test_spatial_bias_marks_260_coefficient_packing_as_server_convention(self):
-        coefficients = zero_dint_spatial_coefficients()
+    def test_spatial_bias_marks_feature_packing_as_server_v1_convention(self):
+        coefficients = zero_dint_spatial_coefficients(heads=2, harmonics=4)
         result = build_dint_spatial_bias(
-            self.connectome, self.basis if self.basis.harmonic_count == 256 else
-            build_hcp_harmonics(self.connectome, harmonic_count=4),
-            [0, 1], coefficients, heads=64, harmonics=256,
-        ) if self.basis.harmonic_count == 256 else None
-        self.assertIsNone(result)
+            self.connectome, self.basis, [0, 1], coefficients,
+            heads=2, harmonics=4,
+        )
+        layout = result["coefficient_layout"]
+        self.assertEqual(layout["hcp_harmonics"], [0, 4])
+        self.assertEqual(layout["legendre_degrees"], [1, 4])
+        self.assertIn("SERVER_V1_CONVENTION", layout["source_mapping_status"])
+        self.assertIn("P0_OMITTED", layout["p0_omitted_because"])
 
 
 if __name__ == "__main__":
