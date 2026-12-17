@@ -258,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
             if type(args.subcortical_nodes) is not int or args.subcortical_nodes < 0:
                 raise ValueError('HCP subcortical node count must be non-negative')
             connectome = hcp_connectome.load_hcp_connectome_document(
-                _read_json(args.connectome),
+                _read_json(args.connectome, max_bytes=64 * 1024 * 1024),
                 expected_cortical_nodes=args.cortical_nodes,
                 expected_subcortical_nodes=args.subcortical_nodes,
                 max_edges=args.max_edges,
