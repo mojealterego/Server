@@ -1,6 +1,6 @@
 # Docker runtime engineering simulation
 
-Date: 2026-12-10  
+Date: 2026-12-17  
 Repository: `mojealterego/Server`  
 Branch: `main`
 
@@ -62,6 +62,7 @@ Each scenario is independently named in the JSON `results` object. The overall s
 - The lifecycle model has a fixed retry budget, records readiness only after a modeled ready result, clears a service from the ready set before a restart attempt, and distinguishes an operator-requested stop from a crash restart.
 - FTPS TLS renegotiation clears prior authentication and data-channel protection.
 - Fault injection is allowlisted. Unknown fault names fail closed rather than taking the normal-success path.
+- Crash, unhealthy and readiness-timeout causes produce distinct lifecycle events, so the simulated evidence does not collapse different failure causes into one label.
 - Secret-permission and resource-limit failures are modeled as startup admission failures. They do not prove host file ownership, actual cgroup enforcement or kernel OOM behavior.
 
 ## Limitations
