@@ -1,4 +1,5 @@
 import hashlib
+import math
 import unittest
 
 from atlas.hcp_connectome import (
