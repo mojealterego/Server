@@ -116,7 +116,7 @@ The Super-Brain PDF's fixed DINT default `lambda_init=0.8` is retained. `dint_la
 
 `dint_attention_core` consumes projected rank-3 `[sequence, heads, head_dim]` tensors. `dint_attention_layer` implements the projected multi-head sub-layer, pre-attention RMSNorm, headwise LayerNorm, output projection and residual addition. The PDF's matrix dimensions are followed: Q/K map (d_{model}\to2d_{model}), while V/O map (d_{model}\to d_{model}). The feed-forward/other layer block remains separate.
 
-The Super-Brain PDF lists spherical Legendre priors with (L_{max}=4) and a harmonic bias tensor but does not define the coefficient ordering, normalization, coordinate mapping or the meaning of its ((64,260)) shape. DINT therefore accepts caller-provided per-head `signal_bias` and `differential_bias` matrices ([heads, sequence, sequence]). **Generating the Legendre/HCP bias from the PDF's incomplete description remains open**; no guessed coefficient-to-position mapping is embedded.
+The Super-Brain PDF lists spherical Legendre priors with (L_{max}=4), 256 HCP harmonics and bias shape ((64,260)), but does not define the 260 coefficient packing. The separate Server-v1 adapter constructs pairwise per-head bias from 256 graph-harmonic products plus P1-P4 on normalized MNI directions; P0 is omitted because a query-row constant cancels in softmax. This is explicitly a Server convention, not a recovered source mapping. Details and limits are specified in section 6.
 
 ### Vectorized dendritic and BAC reference
 
@@ -149,7 +149,73 @@ The CPU implementation is a reference path, not a performance-vectorized tensor 
 
 ---
 
-## 6. Storage arithmetic and source discrepancy
+## 6. HCP-MMP1.0 connectome, graph harmonics and DINT spatial bias
+
+### Connectome contract and provenance
+
+The PDF specifies (K_s=407) cortical HCP-MMP1.0 regions plus 47 subcortical structures, giving **454 atlas nodes**, and (M_h=256) connectome harmonics (PDF pp. 10–12). The connectome adapter is implemented in `atlas/hcp_connectome.py` and consumes a local, versioned JSON artifact; it does not download or manufacture tractography.
+
+The input schema requires atlas identity/version, subcortical extension, tractography pipeline, MNI coordinate space and a source-artifact SHA-256 claim. Nodes have contiguous IDs, explicit cortical/subcortical type and finite MNI-mm coordinates. Undirected edges are stored once with (source<target), finite positive streamline weight and finite positive physical length in millimetres. Self-loops, duplicate undirected edges, isolated nodes, non-finite degree sums and oversized edge lists are rejected. Connected-component count is reported rather than silently altered.
+
+The loader calculates a canonical SHA-256 for the JSON payload and validates it when `payload_sha256` is supplied. The supplied `source_artifact_sha256` is only a provenance claim at this stage: the original tractography file is not in this repository, so the report explicitly returns `source_artifact_hash_verified=false`. A later ingestion job must verify that hash against the actual immutable source file before treating the connectome as trusted data.
+
+### Normalized Laplacian and harmonic basis
+
+The normalized graph operator follows the PDF's formula:
+
+\[
+L=I-D^{-1/2}WD^{-1/2}
+\]
+
+The implementation exposes edge-based multiplication and a dense small-fixture representation. An accepted harmonic basis must satisfy:
+
+\[
+U^\top U=I,\qquad LU=U\Lambda
+\]
+
+Every supplied eigenvalue is checked against the normalized-Laplacian interval ([0,2]), values must be ascending, and the adapter measures both orthogonality error and the (L_2) eigenpair residual.
+
+For deterministic fixtures up to 64 nodes, the module includes a standard-library cyclic Jacobi symmetric eigensolver. This is a reference implementation only. **It refuses to act as the production solver for the 454-node atlas.** Production must supply an explicitly named and version-pinned symmetric eigensolver through `build_hcp_harmonics(..., solver=..., solver_id=...)`, then pass the same orthogonality and eigenpair-residual checks for 256 vectors. The basis digest is recomputed and checked again before spatial bias composition.
+
+### Physical conduction delays and bounded history
+
+The PDF defines axonal conduction as (	au_{jk}=d_{jk}/v_{ax}), with (v_{ax}=8,m/s). Since (d) is in millimetres, the numerical value (d_{mm}/v_{m/s}) is the delay in milliseconds. The source separates long-range white-matter links (>90,mm), which must fall in (2)–(18,ms), from the local gamma-pool delay of (2,ms).
+
+`delay_records` validates every long-range edge against that physical window. `DelayHistoryBuffer` holds a bounded timestamped complex state vector and performs linear interpolation at (t-	au). It rejects non-monotonic timestamps, non-finite states, history underflow/overflow and delays beyond the retained bound. The buffer is deterministic and local; it does not yet allocate or run the full 256-oscillator, 12-block Kuramoto–Hopf system.
+
+### DINT spatial-bias adapter: explicit Server-v1 convention
+
+The source PDF declares a bias shape ((64,260)), (L_{max}=4) spherical Legendre priors and 256 HCP harmonics (PDF pp. 12 and 19), but **does not define the 260 coefficient packing, ordering, normalization, coordinate mapping or learned coefficient values**. Server therefore exposes a separately versioned convention:
+
+| Columns | Server-v1 meaning |
+|---|---|
+| 0–255 | 256 HCP graph-harmonic pair features (U_{i,m}U_{j,m}) |
+| 256–259 | Spherical Legendre (P_1) through (P_4) evaluated on the cosine between normalized MNI direction vectors |
+| (P_0) | Omitted: a per-query constant across all keys cancels in row-wise softmax |
+
+The implementation is `build_dint_spatial_bias`. It accepts a validated connectome, a hash-pinned/validated harmonic basis, an ROI ID per token and an explicit ([heads,260]) coefficient matrix. It returns per-head ([sequence,sequence]) matrices. It does **not** invent or train the coefficients and does not silently inject the result into both DINT attention branches: the caller chooses whether it is used as `signal_bias`, `differential_bias` or another calibrated path.
+
+The returned layout identifies itself as `omega.super_brain.dint_bias_layout.v1` and includes `SERVER_V1_CONVENTION_PDF_DOES_NOT_DEFINE_260_COEFFICIENT_PACKING`. This is an auditable engineering adapter, not a claim that the PDF's missing coefficient mapping has been recovered.
+
+### ATLAS connectome preflight
+
+Validate a locally staged connectome document without modifying or fetching external data:
+
+```bash
+python -m atlas.cli hcp-preflight --connectome /path/to/hcp-connectome.json --output /path/to/hcp-report.json
+```
+
+The command checks the 407/47 node contract, provenance fields, edge schema, physical delay bounds, topology and reports the payload digest. It does not mark the source artifact hash verified, produce the 256 production harmonics or certify the graph as biologically accurate.
+
+### Verification boundary
+
+The current source inventory is **33 HCP unit-test methods plus 2 HCP CLI integration methods**, alongside 65 Super-Brain unit methods and 4 Super-Brain CLI integration methods: **98 unit methods + 6 CLI integration methods = 104 total**. The HCP tests cover ingestion and rejection paths, graph components, overflow, normalized Laplacian, small-fixture eigenpairs, orthogonality/residual failures, physical delay calculation, bounded history interpolation and the Server-v1 bias layout.
+
+All these tests are committed but **NOT_RUN against the GitHub checkout** in this session. The available GDP execution node reports only a seeded demo workspace and the execution host cannot resolve GitHub for a real checkout. Source method counts are inventory, not execution evidence. The included reference-simulation gate exercises only a tiny 4-node fixture; it is not a substitute for the real 454-node connectome or a production eigensolver.
+
+---
+
+## 7. Storage arithmetic and source discrepancy
 
 The storage estimates use binary GiB and state their precision assumptions. They exclude optimizer states, gradients, activations, Mamba/oscillator states, memory buffers, runtime workspaces and allocator fragmentation. They are weight-storage estimates, **not VRAM requirements**.
 
@@ -161,7 +227,7 @@ For SB-Ultra's 240,235,764,426 slow parameters:
 
 No estimate includes sharding metadata, quantization scales/zero-points, alignment padding or GPU workspaces. Actual memory admission must be measured on the exact checkpoint, quantization kernels, sequence length, batch size and target hardware before scheduling.
 
-## 7. Source claims versus repository evidence
+## 8. Source claims versus repository evidence
 
 The source reports six numerical tests with PASS results on pages 21–23, including a Dale spectral result, CompleteP depth invariance, a 64-module Rich-Club graph, macro-LRTC/DFA and PAC, noisy XOR and sleep-memory retention. These are source-reported results. The source document does not include executable code, raw fixtures or machine-readable logs for those tests. They are therefore not imported as passed Server tests.
 
@@ -169,7 +235,7 @@ Server's new CPU suite is independent and much narrower. It tests operator contr
 
 The nine logical input groups are now normalized in `MODALITY_GROUPS`: EEG, MEG, iEEG, fMRI, fNIRS+virtual-SCR, Neuropixels spikes, 2P calcium, sMRI/DTI and peripheral biosignals. The composite members are preserved separately. This resolves the top-level group count without guessing device-level tensor dimensions; raw channel layouts, sampling rates and exact tensor shapes remain open.
 
-## 8. ATLAS CLI
+## 9. ATLAS CLI
 
 Inspect the architecture contract and weight-storage assumptions:
 
@@ -190,11 +256,11 @@ The current source inventory is 41 unit-test methods and 4 CLI integration metho
 
 The commands emit JSON. `super-brain-spec` is a metadata/specification operation. `super-brain-sim` returns `SIM_PASS` only for the small reference operator suite. Neither command reserves compute or loads model weights.
 
-## 9. Next implementation gates
+## 10. Next implementation gates
 
 1. Freeze canonical raw tensor schemas, channel layouts and per-device sampling contracts for the nine registered logical modality groups.
 2. Complete DINT integration by specifying/generating Legendre/HCP positional biases and then benchmark the projected multi-head attention implementation; its published causal DINT equations and row-normalization are now implemented as a CPU reference. Extend the vectorized dendritic/BAC reference to learned parameter modules and differentiable training integration.
-3. Implement HCP connectome loading with provenance, normalization, topology and delay-history validation.
+3. Ingest the real hash-pinned 454-node HCP-MMP1.0 plus subcortical tractography artifact; run a pinned production symmetric eigensolver for 256 harmonics and pass orthogonality/residual gates. The local schema, graph operator, delay history and Server-v1 DINT spatial-bias adapter are implemented.
 4. Add exact spectral verification (independent eigensolver) and reproduce the source's six numerical experiments using checked-in deterministic fixtures.
 5. Specify and test a tensor-parallel/expert-parallel runtime contract, quantization format and multi-GPU scheduling. Existing GPU Fabric single-device admission is not enough for SB-Ultra.
 6. Only after licensed, hash-pinned weights and sufficient hardware exist: implement the full training/inference backend, benchmark memory/latency/throughput and keep clinical qualification outside this research runtime.
