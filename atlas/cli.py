@@ -9,7 +9,7 @@ import signal
 import subprocess
 import sys
 from typing import Any
-from . import audit, merkle, neuro_model, planner, remote, runner, super_brain
+from . import audit, hcp_connectome, merkle, neuro_model, planner, remote, runner, super_brain
 from .neuro_executor import NeuroExecutionError, find_unshare_binary, offline_executor_environment
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -151,6 +151,12 @@ def main(argv: list[str] | None = None) -> int:
     sb.add_argument('--output', type=Path)
     sbs = sub.add_parser('super-brain-sim', help='Run deterministic CPU reference simulations for Super-Brain operators')
     sbs.add_argument('--output', type=Path)
+    hcp = sub.add_parser('hcp-preflight', help='Validate a local HCP-MMP1.0 tractography connectome and physical delay profile')
+    hcp.add_argument('--connectome', type=Path, required=True)
+    hcp.add_argument('--output', type=Path)
+    hcp.add_argument('--cortical-nodes', type=int, default=hcp_connectome.HCP_CORTICAL_NODES)
+    hcp.add_argument('--subcortical-nodes', type=int, default=hcp_connectome.HCP_SUBCORTICAL_NODES)
+    hcp.add_argument('--max-edges', type=int, default=hcp_connectome.MAX_CONNECTOME_EDGES)
     run = sub.add_parser('run-local', help='Call a verified local llama-server ID and audit output')
     run.add_argument('--prompt-file', type=Path, required=True)
     run.add_argument('--output', type=Path, required=True)
@@ -244,6 +250,20 @@ def main(argv: list[str] | None = None) -> int:
                 _write_json(args.output, result)
         elif args.command == 'super-brain-sim':
             result = super_brain.run_reference_simulations()
+            if args.output:
+                _write_json(args.output, result)
+        elif args.command == 'hcp-preflight':
+            if type(args.cortical_nodes) is not int or args.cortical_nodes <= 0:
+                raise ValueError('HCP cortical node count must be positive')
+            if type(args.subcortical_nodes) is not int or args.subcortical_nodes < 0:
+                raise ValueError('HCP subcortical node count must be non-negative')
+            connectome = hcp_connectome.load_hcp_connectome_document(
+                _read_json(args.connectome),
+                expected_cortical_nodes=args.cortical_nodes,
+                expected_subcortical_nodes=args.subcortical_nodes,
+                max_edges=args.max_edges,
+            )
+            result = hcp_connectome.connectome_report(connectome)
             if args.output:
                 _write_json(args.output, result)
         elif args.command == 'manifest':
