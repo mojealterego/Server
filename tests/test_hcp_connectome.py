@@ -314,8 +314,10 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
             node_kinds=node_kinds,
             edges=edges,
         )
+        document["provenance"].pop("cortical_extension")
+        document["provenance"].pop("cortical_extension_sha256")
         document["nodes"][12]["source_group"] = "custom_cortical_extension"
-        with self.assertRaises(HCPConnectomeError):
+        with self.assertRaisesRegex(HCPConnectomeError, "source_group=HCP-MMP1.0"):
             load_hcp_connectome_document(
                 document, expected_cortical_nodes=360, expected_subcortical_nodes=47
             )
