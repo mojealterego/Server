@@ -1,0 +1,681 @@
+"""Research-only Super-Brain architecture contract and CPU reference operators.
+
+This is an auditable specification and small deterministic numerical harness. It does
+not allocate/train/load the 0.628B..240.236B model, consume neural recordings, or certify
+biological equivalence, clinical use, full-model inference, GPU capacity or performance.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+import math
+import random
+from typing import Any, Sequence
+
+SCHEMA = "omega.super_brain.architecture.v1"
+SIMULATION_SCHEMA = "omega.super_brain.simulation.v1"
+SPECIFICATION_SOURCE = "Architektura wag, topologia synaptyczna i weryfikacja numeryczna systemu Super-Brain jako rozszerzenia AETHER-Neuro"
+
+
+class SuperBrainContractError(ValueError):
+    """Invalid Super-Brain architecture or numerical contract."""
+
+
+def _finite(value: Any, field: str) -> float:
+    if type(value) not in (int, float) or not math.isfinite(float(value)):
+        raise SuperBrainContractError(f"{field} must be a finite number")
+    return float(value)
+
+
+def _positive(value: Any, field: str) -> float:
+    result = _finite(value, field)
+    if result <= 0:
+        raise SuperBrainContractError(f"{field} must be positive")
+    return result
+
+
+def _vector(values: Sequence[Any], field: str, length: int | None = None) -> list[float]:
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+        raise SuperBrainContractError(f"{field} must be a numeric sequence")
+    result = [_finite(value, field) for value in values]
+    if length is not None and len(result) != length:
+        raise SuperBrainContractError(f"{field} must contain exactly {length} values")
+    return result
+
+
+@dataclass(frozen=True)
+class Variant:
+    key: str
+    display_name: str
+    width: int
+    layers: int
+    ssm_layers: int
+    dint_layers: int
+    rich_club_experts: int
+    fpn_experts: int
+    dmn_experts: int
+    peripheral_experts: int
+    top_k: int
+    slow_parameters: int
+    active_slow_parameters: int
+    fast_parameters: int
+    parameters_are_rounded: bool
+
+    @property
+    def routed_experts(self) -> int:
+        return self.fpn_experts + self.dmn_experts + self.peripheral_experts
+
+    @property
+    def active_fraction(self) -> float:
+        return self.active_slow_parameters / self.slow_parameters
+
+
+VARIANTS: dict[str, Variant] = {
+    "sb-base": Variant("sb-base", "SB-Base", 768, 16, 12, 4, 2, 3, 3, 4, 2, 628_000_000, 279_000_000, 200_000, True),
+    "sb-large": Variant("sb-large", "SB-Large", 1024, 24, 18, 6, 2, 4, 4, 6, 2, 2_101_000_000, 726_000_000, 390_000, True),
+    "sb-frontier": Variant("sb-frontier", "SB-Frontier", 2048, 32, 24, 8, 4, 8, 8, 12, 4, 20_772_000_000, 6_212_000_000, 1_050_000, True),
+    "sb-ultra": Variant("sb-ultra", "SB-Ultra", 4096, 48, 36, 12, 4, 18, 18, 24, 6, 240_235_764_426, 44_274_694_478, 3_145_728, False),
+}
+
+
+@dataclass(frozen=True)
+class TensorGroup:
+    name: str
+    layer: str
+    parameters: int
+    active_parameters: int
+    precision: str
+    role: str
+
+
+# Rounded tensor-group counts from PDF pp. 10-14; exact total is separate.
+ULTRA_TENSOR_GROUPS: tuple[TensorGroup, ...] = (
+    TensorGroup("L0_Frontend", "L0", 211_990_000, 211_990_000, "FP32/BF16/FP16/INT8", "multimodal input and connectome field"),
+    TensorGroup("L1_Neuromod_trunk", "L1", 2_100_000, 2_100_000, "FP32/BF16", "DA, NE, ACh and 5-HT controller"),
+    TensorGroup("L1_Neuromod_FiLM", "L1", 6_290_000, 6_290_000, "BF16", "low-rank modulation adapters"),
+    TensorGroup("L2_SSM_Mamba3", "L2", 5_287_830_000, 5_287_830_000, "BF16/FP32/FP8/INT8", "36 complex-state SSM layers"),
+    TensorGroup("L2_DINT_Attn", "L2", 1_208_210_000, 1_208_210_000, "BF16/FP8/INT8", "12 differential-integral attention layers"),
+    TensorGroup("L2_FastMem_Slow", "L2", 811_700_000, 811_700_000, "BF16", "slow projections and gates for fast memory"),
+    TensorGroup("L3_KuramotoHopf", "L3", 252_800_000, 252_800_000, "FP32/BF16", "12 delayed oscillator blocks"),
+    TensorGroup("L4_SN_Router", "L4", 12_620_000, 12_620_000, "FP32/BF16", "60-expert salience router"),
+    TensorGroup("L4_RichClub_Exp", "L4", 14_500_230_000, 14_500_230_000, "BF16/FP8", "four always-active shared experts"),
+    TensorGroup("L4_FPN_DMN_Exp", "L4", 130_502_100_000, 13_050_210_000, "BF16/BioMix-4.7/NF4", "18 FPN plus 18 DMN experts"),
+    TensorGroup("L4_Periph_Exp", "L4", 86_973_090_000, 8_697_309_000, "BF16/BioMix-4.7/NF4", "24 peripheral experts"),
+    TensorGroup("L5_World_Heads", "L5", 466_800_000, 233_400_000, "BF16", "world-model heads and registers"),
+)
+
+ULTRA_CONSTANTS = {
+    "heads": 64, "state_dimension": 256, "expert_dimension": 6144,
+    "atlas_cortical_regions": 407, "atlas_subcortical_structures": 47,
+    "connectome_harmonics": 256, "oscillators": 256, "memory_dimension": 2048,
+    "memory_heads": 32, "neuromodulation_rank": 16,
+    "dale_excitatory_fraction": 0.80, "dale_inhibitory_fraction": 0.20,
+    "lognormal_sigma": 0.9355, "target_spectral_radius": 0.975,
+    "mamba_tau_min_seconds": 0.005, "mamba_tau_max_seconds": 300.0,
+    "theta_long_range_delay_min_ms": 2.0, "theta_long_range_delay_max_ms": 18.0,
+    "gamma_local_delay_ms": 2.0, "axon_velocity_m_per_s": 8.0,
+    "sleep_cycles": 5, "shy_weak_fraction": 0.80, "shy_total_decay": 0.18,
+}
+
+
+def get_variant(name: str) -> Variant:
+    if not isinstance(name, str) or name not in VARIANTS:
+        raise SuperBrainContractError("Unknown variant; expected sb-base, sb-large, sb-frontier or sb-ultra")
+    return VARIANTS[name]
+
+
+def validate_variant(variant: Variant) -> list[str]:
+    errors: list[str] = []
+    if variant.width <= 0 or variant.layers <= 0:
+        errors.append("width and layers must be positive")
+    if variant.ssm_layers + variant.dint_layers != variant.layers:
+        errors.append("SSM and DINT layers must cover the stack")
+    if variant.ssm_layers != 3 * variant.dint_layers:
+        errors.append("SSM:DINT layer ratio must be 3:1")
+    if variant.layers % 4 or variant.layers % 2:
+        errors.append("layer count must support L/4 and L/2 schedules")
+    if not 1 <= variant.top_k <= variant.routed_experts or variant.rich_club_experts <= 0:
+        errors.append("invalid shared/routed expert counts")
+    if not 0 < variant.active_slow_parameters <= variant.slow_parameters or variant.fast_parameters <= 0:
+        errors.append("invalid slow/active/fast parameter counts")
+    return errors
+
+
+def tensor_group_totals() -> dict[str, int]:
+    return {
+        "slow_parameters_rounded_groups": sum(group.parameters for group in ULTRA_TENSOR_GROUPS),
+        "active_parameters_rounded_groups": sum(group.active_parameters for group in ULTRA_TENSOR_GROUPS),
+        "slow_parameters_exact_summary": VARIANTS["sb-ultra"].slow_parameters,
+        "active_parameters_exact_summary": VARIANTS["sb-ultra"].active_slow_parameters,
+    }
+
+
+def estimate_weight_storage_bytes(variant_name: str, *, mode: str = "bf16",
+                                  fast_precision_bits: int = 16) -> dict[str, Any]:
+    """Theoretical serialized weight storage only, explicitly not a VRAM estimate."""
+    variant = get_variant(variant_name)
+    if type(fast_precision_bits) is not int or not 1 <= fast_precision_bits <= 64:
+        raise SuperBrainContractError("fast_precision_bits must be an integer in 1..64")
+    if mode == "bf16":
+        slow_bits, assumptions = variant.slow_parameters * 16, {"slow_precision_bits": 16}
+    elif mode == "fp8":
+        slow_bits, assumptions = variant.slow_parameters * 8, {"slow_precision_bits": 8}
+    elif mode == "int4":
+        slow_bits, assumptions = variant.slow_parameters * 4, {"slow_precision_bits": 4}
+    elif mode == "biomix-4.7":
+        if variant_name != "sb-ultra":
+            raise SuperBrainContractError("BioMix-4.7 is specified only for SB-Ultra")
+        routed = sum(group.parameters for group in ULTRA_TENSOR_GROUPS
+                     if group.name in ("L4_FPN_DMN_Exp", "L4_Periph_Exp"))
+        core = variant.slow_parameters - routed
+        slow_bits = routed * 4.7 + core * 8
+        assumptions = {"routed_expert_parameters": routed, "routed_expert_precision_bits": 4.7,
+                       "core_parameters": core, "core_precision_bits": 8}
+    else:
+        raise SuperBrainContractError("mode must be bf16, fp8, int4 or biomix-4.7")
+    slow_bytes = math.ceil(slow_bits / 8)
+    fast_bytes = math.ceil(variant.fast_parameters * fast_precision_bits / 8)
+    total_bytes = slow_bytes + fast_bytes
+    return {
+        "variant": variant.key, "mode": mode, "slow_weight_bytes": slow_bytes,
+        "fast_weight_bytes": fast_bytes, "total_weight_bytes": total_bytes,
+        "total_weight_gib": total_bytes / (1024 ** 3),
+        "assumptions": {**assumptions, "fast_precision_bits": fast_precision_bits},
+        "excludes": ["optimizer states", "gradients", "activations", "SSM/oscillator state",
+                     "memory buffers", "runtime workspaces", "allocator fragmentation"],
+        "status": "THEORETICAL_STORAGE_ESTIMATE_NOT_VRAM_REQUIREMENT",
+    }
+
+
+def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
+    variant = get_variant(variant_name)
+    errors = validate_variant(variant)
+    if errors:
+        raise SuperBrainContractError("Invalid architecture: " + "; ".join(errors))
+    data = asdict(variant)
+    data.update({"routed_experts": variant.routed_experts,
+                 "kuramoto_blocks": variant.layers // 4,
+                 "fast_memory_layers": variant.layers // 2,
+                 "active_fraction": variant.active_fraction})
+    result: dict[str, Any] = {
+        "schema": SCHEMA, "source_document": SPECIFICATION_SOURCE, "variant": data,
+        "stack": {"ssm_to_dint_ratio": "3:1", "kuramoto_hopf_every_layers": 4,
+                  "fast_memory_every_layers": 2, "neuromodulators": ["DA", "NE", "ACh", "5-HT"],
+                  "expert_groups": {"rich_club_always_active": variant.rich_club_experts,
+                                    "fpn": variant.fpn_experts, "dmn": variant.dmn_experts,
+                                    "periphery": variant.peripheral_experts, "routed_top_k": variant.top_k}},
+        "execution_boundary": {"weights_present": False, "training_implemented": False,
+                               "full_model_inference_implemented": False,
+                               "numerical_reference_operators": True, "clinical_use_qualified": False,
+                               "gpu_capacity_reserved": False, "status": "ARCHITECTURE_CONTRACT_ONLY"},
+    }
+    if variant_name == "sb-ultra":
+        result.update({"ultra_constants": dict(ULTRA_CONSTANTS),
+                       "tensor_groups": [asdict(group) for group in ULTRA_TENSOR_GROUPS],
+                       "tensor_group_totals": tensor_group_totals()})
+    return result
+
+
+def softplus(value: float) -> float:
+    x = _finite(value, "softplus input")
+    return max(x, 0.0) + math.log1p(math.exp(-abs(x)))
+
+
+def _sigmoid(value: float) -> float:
+    x = _finite(value, "sigmoid input")
+    if x >= 0:
+        z = math.exp(-min(x, 700.0))
+        return 1.0 / (1.0 + z)
+    z = math.exp(max(x, -700.0))
+    return z / (1.0 + z)
+
+
+@dataclass(frozen=True)
+class NeuromodulatorState:
+    dopamine_prediction_error: float
+    norepinephrine_tonic: float
+    acetylcholine: float
+    serotonin: float
+
+
+def neuromodulation_gates(state: NeuromodulatorState, *, norepinephrine_gain: float = 0.25) -> dict[str, Any]:
+    """Bounded reference mappings; not empirically fitted biological transfer functions."""
+    da = _finite(state.dopamine_prediction_error, "dopamine_prediction_error")
+    ne = _finite(state.norepinephrine_tonic, "norepinephrine_tonic")
+    ach = _finite(state.acetylcholine, "acetylcholine")
+    serotonin = _finite(state.serotonin, "serotonin")
+    exponent = ne * _finite(norepinephrine_gain, "norepinephrine_gain")
+    if abs(exponent) > 40:
+        raise SuperBrainContractError("NE modulation exponent exceeds numerical safety bound")
+    return {"dopamine_plasticity_gate": _sigmoid(da), "norepinephrine_gain": math.exp(exponent),
+            "norepinephrine_exploration_temperature": math.exp(exponent),
+            "acetylcholine_learning_gate": _sigmoid(ach),
+            "serotonin_horizon_discount": _sigmoid(serotonin),
+            "acetylcholine_mode": "encoding_or_rem" if ach >= 0 else "nrem_consolidation",
+            "neural_interrupt": ne >= 2.0,
+            "mapping_scope": "REFERENCE_CONTROL_MAPPING_NOT_EMPIRICALLY_FITTED"}
+
+
+def fast_plasticity_gate(base_beta: float, state: NeuromodulatorState) -> float:
+    beta = _finite(base_beta, "base_beta")
+    if not 0 <= beta <= 1:
+        raise SuperBrainContractError("base_beta must be in [0,1]")
+    return beta * _sigmoid(state.acetylcholine) * _sigmoid(state.dopamine_prediction_error)
+
+
+def mup_learning_rate(base_eta: float, width: int) -> float:
+    eta = _finite(base_eta, "base_eta")
+    if eta < 0 or type(width) is not int or width <= 0:
+        raise SuperBrainContractError("base_eta must be non-negative and width positive")
+    return eta / width
+
+
+def dcaap_response(basal: float, apical: float, threshold_raw: float, width_raw: float,
+                   *, gain: float = 1.0) -> float:
+    """Rheobase-peaked smooth dCaAP reference response (PDF p. 15)."""
+    total = _finite(basal, "basal") + _finite(apical, "apical")
+    threshold = softplus(threshold_raw)
+    width = softplus(width_raw) + 0.15
+    output_gain = _finite(gain, "gain")
+    if output_gain < 0:
+        raise SuperBrainContractError("gain must be non-negative")
+    normalized = (total - threshold) / width
+    if abs(normalized) > 20:
+        return 0.0
+    cosine = math.cosh(normalized)
+    return output_gain / (cosine * cosine)
+
+
+def _softmax(values: Sequence[float]) -> list[float]:
+    if not values:
+        raise SuperBrainContractError("softmax input cannot be empty")
+    maximum = max(values)
+    exponents = [math.exp(value - maximum) for value in values]
+    total = sum(exponents)
+    if not math.isfinite(total) or total <= 0:
+        raise SuperBrainContractError("softmax normalization failed")
+    return [value / total for value in exponents]
+
+
+def route_topk(logits: Sequence[float], variant_name: str = "sb-ultra", *,
+               tonic_ne: float = 0.0, base_temperature: float = 1.0,
+               ne_gain: float = 0.25) -> list[dict[str, Any]]:
+    """Top-k over precomputed modality/anatomy/triad logits with NE temperature."""
+    variant = get_variant(variant_name)
+    values = _vector(logits, "router logits", variant.routed_experts)
+    exponent = _finite(tonic_ne, "tonic_ne") * _finite(ne_gain, "ne_gain")
+    if abs(exponent) > 40:
+        raise SuperBrainContractError("NE temperature exponent exceeds numerical safety bound")
+    temperature = _positive(base_temperature, "base_temperature") * math.exp(exponent)
+    probabilities = _softmax([value / temperature for value in values])
+    groups = (["FPN"] * variant.fpn_experts + ["DMN"] * variant.dmn_experts
+              + ["PERIPH"] * variant.peripheral_experts)
+    chosen = sorted(range(len(values)), key=lambda index: (-probabilities[index], index))[:variant.top_k]
+    normalizer = sum(probabilities[index] for index in chosen)
+    if not math.isfinite(normalizer) or normalizer <= 0:
+        raise SuperBrainContractError("top-k router normalization failed")
+    return [{"expert_index": index, "group": groups[index], "probability": probabilities[index],
+             "weight": probabilities[index] / normalizer, "temperature": temperature} for index in chosen]
+
+
+def _matvec(matrix: Sequence[Sequence[float]], vector: Sequence[float]) -> list[float]:
+    return [sum(weight * value for weight, value in zip(row, vector)) for row in matrix]
+
+
+def _l2_norm(vector: Sequence[float]) -> float:
+    return math.sqrt(sum(value * value for value in vector))
+
+
+def power_iteration_growth_estimate(matrix: Sequence[Sequence[float]], *,
+                                    iterations: int = 160, seed: int = 20261217) -> float:
+    """Deterministic real-vector growth estimate, not an exact eigensolver."""
+    if not isinstance(matrix, Sequence) or isinstance(matrix, (str, bytes)) or not matrix:
+        raise SuperBrainContractError("matrix must be a non-empty square matrix")
+    size = len(matrix)
+    rows = [_vector(row, "matrix row", size) for row in matrix]
+    if type(iterations) is not int or not 8 <= iterations <= 4096:
+        raise SuperBrainContractError("iterations must be in 8..4096")
+    rng = random.Random(seed)
+    vector = [rng.uniform(-1, 1) for _ in range(size)]
+    norm = _l2_norm(vector)
+    vector = [value / norm for value in vector]
+    estimate = 0.0
+    for _ in range(iterations):
+        product = _matvec(rows, vector)
+        estimate = _l2_norm(product)
+        if estimate <= 1e-30:
+            return 0.0
+        vector = [value / estimate for value in product]
+    return estimate
+
+
+def initialize_dale_matrix(size: int = 60, *, excitatory_fraction: float = 0.80,
+                            sigma_ln: float = 0.9355, inhibitory_population_scale: float = 4.0,
+                            spectral_target: float = 0.975, seed: int = 20261217) -> dict[str, Any]:
+    """Small seeded 80/20 signed log-normal, zero-row-sum matrix with approximate guard."""
+    if type(size) is not int or not 10 <= size <= 500 or size % 5:
+        raise SuperBrainContractError("Dale matrix size must be a multiple of 5 in 10..500")
+    fraction = _finite(excitatory_fraction, "excitatory_fraction")
+    sigma = _positive(sigma_ln, "sigma_ln")
+    inhibition_scale = _positive(inhibitory_population_scale, "inhibitory_population_scale")
+    target = _positive(spectral_target, "spectral_target")
+    if not 0.5 < fraction < 1:
+        raise SuperBrainContractError("excitatory_fraction must be between 0.5 and 1")
+    excitatory_count = int(round(size * fraction))
+    inhibitory_count = size - excitatory_count
+    if excitatory_count < 1 or inhibitory_count < 1:
+        raise SuperBrainContractError("Dale matrix must contain E and I columns")
+    rng = random.Random(seed)
+    matrix: list[list[float]] = []
+    for _ in range(size):
+        excitatory = [rng.lognormvariate(0, sigma) for _ in range(excitatory_count)]
+        inhibitory = [rng.lognormvariate(0, sigma) * inhibition_scale for _ in range(inhibitory_count)]
+        balance = sum(excitatory) / sum(inhibitory)
+        matrix.append(excitatory + [-value * balance for value in inhibitory])
+    initial = power_iteration_growth_estimate(matrix, seed=seed + 1)
+    if initial <= 1e-20 or not math.isfinite(initial):
+        raise SuperBrainContractError("Dale growth estimate is degenerate")
+    scale = target / initial
+    matrix = [[value * scale for value in row] for row in matrix]
+    final = power_iteration_growth_estimate(matrix, seed=seed + 1)
+    row_error = max(abs(sum(row)) for row in matrix)
+    signs = all(value > 0 for row in matrix for value in row[:excitatory_count])
+    signs = signs and all(value < 0 for row in matrix for value in row[excitatory_count:])
+    if not signs or row_error > 1e-9:
+        raise SuperBrainContractError("Dale sign or row-balance invariant failed")
+    return {"matrix": matrix, "size": size, "excitatory_columns": excitatory_count,
+            "inhibitory_columns": inhibitory_count, "sigma_ln": sigma,
+            "target_spectral_radius": target, "estimated_spectral_radius": final,
+            "spectral_estimator": "deterministic_real_power_iteration_growth_estimate_NOT_EXACT_EIGENVALUE",
+            "initial_estimated_radius": initial, "global_scale": scale,
+            "max_absolute_row_sum": row_error, "dale_signs_valid": signs}
+
+
+def spectral_guard_matrix(matrix: Sequence[Sequence[float]], *, target: float = 0.985,
+                          iterations: int = 160, seed: int = 20261217) -> dict[str, Any]:
+    """Scale using the approximate growth estimator; not an exact spectral proof."""
+    goal = _positive(target, "target")
+    if not isinstance(matrix, Sequence) or isinstance(matrix, (str, bytes)) or not matrix:
+        raise SuperBrainContractError("matrix must be a non-empty square matrix")
+    size = len(matrix)
+    original = [_vector(row, "matrix row", size) for row in matrix]
+    before = power_iteration_growth_estimate(original, iterations=iterations, seed=seed)
+    scale = 1.0 if before <= goal or before == 0 else goal / before
+    guarded = [[value * scale for value in row] for row in original]
+    after = power_iteration_growth_estimate(guarded, iterations=iterations, seed=seed)
+    return {"matrix": guarded, "estimated_radius_before": before, "estimated_radius_after": after,
+            "target": goal, "scale": scale, "changed": scale != 1.0,
+            "estimator": "deterministic_real_power_iteration_growth_estimate_NOT_EXACT_EIGENVALUE"}
+
+
+def mamba3_step(state: Sequence[complex | float], inputs: Sequence[float] | float,
+                taus_seconds: Sequence[float], omegas_rad_s: Sequence[float],
+                dt_seconds: float, *, b_values: Sequence[float] | None = None,
+                c_values: Sequence[complex | float] | None = None,
+                d_values: Sequence[float] | None = None) -> dict[str, Any]:
+    """One trapezoidal complex-state Mamba-3 reference update (PDF p. 16)."""
+    previous = list(state)
+    count = len(previous)
+    if count == 0:
+        raise SuperBrainContractError("Mamba state cannot be empty")
+    previous = [complex(_finite(complex(v).real, "state real"),
+                        _finite(complex(v).imag, "state imaginary")) for v in previous]
+    taus = _vector(taus_seconds, "taus_seconds", count)
+    omegas = _vector(omegas_rad_s, "omegas_rad_s", count)
+    dt = _positive(dt_seconds, "dt_seconds")
+    if any(tau <= 0 for tau in taus) or dt > 2 * min(taus):
+        raise SuperBrainContractError("invalid Mamba tau or timestep exceeds configured stability guard")
+    if isinstance(inputs, (int, float)) and not isinstance(inputs, bool):
+        input_values = [_finite(inputs, "input")] * count
+    else:
+        input_values = _vector(inputs, "inputs", count)
+    b = [1.0] * count if b_values is None else _vector(b_values, "b_values", count)
+    c = [1 + 0j] * count if c_values is None else [complex(value) for value in c_values]
+    d = [0.0] * count if d_values is None else _vector(d_values, "d_values", count)
+    if any(not math.isfinite(v.real) or not math.isfinite(v.imag) for v in c):
+        raise SuperBrainContractError("c_values must be finite")
+    next_state: list[complex] = []
+    readout: list[float] = []
+    for index in range(count):
+        lam = complex(-1 / taus[index], omegas[index])
+        denominator = 1 - 0.5 * dt * lam
+        if abs(denominator) < 1e-15:
+            raise SuperBrainContractError("Mamba trapezoidal denominator is singular")
+        a_bar = (1 + 0.5 * dt * lam) / denominator
+        b_bar = dt * b[index] / denominator
+        current = a_bar * previous[index] + b_bar * input_values[index]
+        if not math.isfinite(current.real) or not math.isfinite(current.imag):
+            raise SuperBrainContractError("Mamba state became nonfinite")
+        next_state.append(current)
+        readout.append((c[index] * current).real + d[index] * input_values[index])
+    return {"state": next_state, "readout": readout, "output": sum(readout)}
+
+
+def kuramoto_hopf_step(oscillator: complex | Sequence[float], omega_rad_s: float, mu: float,
+                       lambda_: float, coupling: float,
+                       delayed_neighbors: Sequence[complex | Sequence[float]],
+                       neighbor_weights: Sequence[float], dt_seconds: float, *,
+                       input_current: complex | Sequence[float] = 0j) -> complex:
+    """One Euler step; delayed neighbor states are caller-supplied, no 256-node history."""
+    def to_complex(value: complex | Sequence[float], name: str) -> complex:
+        if isinstance(value, complex):
+            if not math.isfinite(value.real) or not math.isfinite(value.imag):
+                raise SuperBrainContractError(f"{name} must be finite")
+            return value
+        pair = _vector(value, name, 2)
+        return complex(pair[0], pair[1])
+    z = to_complex(oscillator, "oscillator")
+    input_z = to_complex(input_current, "input_current")
+    omega = _finite(omega_rad_s, "omega_rad_s")
+    bifurcation = _finite(mu, "mu")
+    rate = _positive(lambda_, "lambda_")
+    gain = _finite(coupling, "coupling")
+    dt = _positive(dt_seconds, "dt_seconds")
+    neighbors = [to_complex(value, "delayed_neighbor") for value in delayed_neighbors]
+    weights = _vector(neighbor_weights, "neighbor_weights", len(neighbors))
+    if any(weight < 0 for weight in weights):
+        raise SuperBrainContractError("neighbor weights must be non-negative")
+    diffusion = sum(weight * (neighbor - z) for neighbor, weight in zip(neighbors, weights))
+    derivative = (rate * (bifurcation - abs(z) ** 2) + 1j * omega) * z + gain * diffusion + input_z
+    result = z + dt * derivative
+    if not math.isfinite(result.real) or not math.isfinite(result.imag):
+        raise SuperBrainContractError("Kuramoto-Hopf state became nonfinite")
+    return result
+
+
+def validate_delay_partition(theta_delays_ms: Sequence[float],
+                              gamma_delays_ms: Sequence[float]) -> dict[str, Any]:
+    theta = _vector(theta_delays_ms, "theta_delays_ms")
+    gamma = _vector(gamma_delays_ms, "gamma_delays_ms")
+    if not theta or not gamma:
+        raise SuperBrainContractError("theta and gamma delays cannot be empty")
+    theta_ok = all(2 <= value <= 18 for value in theta)
+    gamma_ok = all(abs(value - 2) <= 1e-9 for value in gamma)
+    return {"theta_long_range_valid": theta_ok, "gamma_local_valid": gamma_ok,
+            "theta_range_ms": [min(theta), max(theta)],
+            "gamma_unique_delays_ms": sorted(set(gamma)), "valid": theta_ok and gamma_ok}
+
+
+def delta_memory_update(memory: Sequence[Sequence[float]], key: Sequence[float],
+                        value: Sequence[float], *, alpha: float, beta: float) -> list[list[float]]:
+    """Rank-one Gated DeltaNet/Titans update (PDF p. 20), with bounded key norm."""
+    if not isinstance(memory, Sequence) or isinstance(memory, (str, bytes)) or not memory:
+        raise SuperBrainContractError("memory must be a non-empty square matrix")
+    size = len(memory)
+    rows = [_vector(row, "memory row", size) for row in memory]
+    k = _vector(key, "key", size)
+    v = _vector(value, "value", size)
+    alpha_value, beta_value = _finite(alpha, "alpha"), _finite(beta, "beta")
+    if not 0 <= alpha_value <= 1 or not 0 <= beta_value <= 1:
+        raise SuperBrainContractError("alpha and beta must be in [0,1]")
+    if _l2_norm(k) > 1 + 1e-9:
+        raise SuperBrainContractError("key L2 norm must be <= 1 for the stated contraction bound")
+    memory_times_key = _matvec(rows, k)
+    return [[alpha_value * (rows[i][j] - beta_value * memory_times_key[i] * k[j])
+             + beta_value * v[i] * k[j] for j in range(size)] for i in range(size)]
+
+
+def fisher_weighted_update(weights: Sequence[float], gradients: Sequence[float],
+                           fisher_diagonal: Sequence[float], *, learning_rate: float,
+                           fisher_lambda: float, fisher_reference: float) -> list[float]:
+    current = _vector(weights, "weights")
+    gradient = _vector(gradients, "gradients", len(current))
+    fisher = _vector(fisher_diagonal, "fisher_diagonal", len(current))
+    lr, strength = _finite(learning_rate, "learning_rate"), _finite(fisher_lambda, "fisher_lambda")
+    reference = _positive(fisher_reference, "fisher_reference")
+    if lr < 0 or strength < 0 or any(value < 0 for value in fisher):
+        raise SuperBrainContractError("learning rate, Fisher strength and values must be non-negative")
+    return [w + lr * g / (1 + strength * f / reference) for w, g, f in zip(current, gradient, fisher)]
+
+
+def selective_shy(weights: Sequence[float], *, weak_fraction: float = 0.80,
+                  total_decay: float = 0.18, cycles: int = 5) -> dict[str, Any]:
+    """Attenuate the weakest magnitudes over NREM cycles and protect the strong skeleton."""
+    current = _vector(weights, "weights")
+    if not current:
+        raise SuperBrainContractError("weights cannot be empty")
+    fraction, decay = _finite(weak_fraction, "weak_fraction"), _finite(total_decay, "total_decay")
+    if not 0 < fraction < 1 or not 0 <= decay < 1:
+        raise SuperBrainContractError("invalid SHY fraction or decay")
+    if type(cycles) is not int or not 1 <= cycles <= 32:
+        raise SuperBrainContractError("cycles must be an integer in 1..32")
+    weak_count = max(1, min(len(current) - 1, int(math.ceil(len(current) * fraction)))) if len(current) > 1 else 1
+    ordered = sorted(range(len(current)), key=lambda index: (abs(current[index]), index))
+    weak_indices, protected_indices = ordered[:weak_count], ordered[weak_count:]
+    factor = (1 - decay) ** (1 / cycles)
+    before = list(current)
+    for _ in range(cycles):
+        for index in weak_indices:
+            current[index] *= factor
+    protected = sum(abs(current[i]) for i in protected_indices) / max(
+        sum(abs(before[i]) for i in protected_indices), 1e-30)
+    return {"weights": current, "weak_indices": weak_indices, "protected_indices": protected_indices,
+            "per_cycle_factor": factor, "weak_total_factor": factor ** cycles,
+            "protected_l1_retention": protected, "cycles": cycles,
+            "weak_fraction": weak_count / len(current)}
+
+
+def rem_recombine(pattern_a: Sequence[float], pattern_b: Sequence[float], *,
+                  mixing: float, noise_std: float = 0.0, seed: int = 20261217) -> list[float]:
+    a = _vector(pattern_a, "pattern_a")
+    b = _vector(pattern_b, "pattern_b", len(a))
+    mix, noise = _finite(mixing, "mixing"), _finite(noise_std, "noise_std")
+    if not 0.25 <= mix <= 0.75 or noise < 0:
+        raise SuperBrainContractError("mixing must be in [0.25,0.75] and noise non-negative")
+    rng = random.Random(seed)
+    return [mix * left + (1 - mix) * right + (rng.gauss(0, noise) if noise else 0)
+            for left, right in zip(a, b)]
+
+
+def run_sleep_consolidation(slow_weights: Sequence[float], fast_weights: Sequence[float], *,
+                            cycles: int = 5) -> dict[str, Any]:
+    """Simulated SHY policy and morning W_fast reset; no training or replay is executed."""
+    shy = selective_shy(slow_weights, cycles=cycles)
+    fast = _vector(fast_weights, "fast_weights")
+    if not fast:
+        raise SuperBrainContractError("fast_weights cannot be empty")
+    return {"slow_weights": shy["weights"], "fast_weights_after_wake": [0.0] * len(fast),
+            "nrem_cycles": cycles, "nrem_replay_events_modeled": cycles,
+            "shy_weak_fraction": shy["weak_fraction"], "shy_total_factor": shy["weak_total_factor"],
+            "protected_l1_retention": shy["protected_l1_retention"], "fast_memory_reset": True,
+            "status": "SIMULATED_POLICY_ONLY_NO_WEIGHT_TRAINING"}
+
+
+def completep_residual(hidden: Sequence[float], branch_output: Sequence[float],
+                       layers: int) -> list[float]:
+    h, branch = _vector(hidden, "hidden"), _vector(branch_output, "branch_output", len(hidden))
+    if not h or type(layers) is not int or layers <= 0:
+        raise SuperBrainContractError("hidden must be non-empty and layers positive")
+    return [left + right / layers for left, right in zip(h, branch)]
+
+
+def run_reference_simulations() -> dict[str, Any]:
+    """Small deterministic CPU checks, not the PDF's full-scale experiments."""
+    results: dict[str, str] = {}
+    evidence: dict[str, Any] = {}
+    try:
+        for name, variant in VARIANTS.items():
+            errors = validate_variant(variant)
+            if errors:
+                raise SuperBrainContractError(name + ": " + "; ".join(errors))
+        results["four_variant_topology_contract"] = "PASS"
+        ultra = architecture_manifest("sb-ultra")
+        totals = ultra["tensor_group_totals"]
+        if abs(totals["slow_parameters_rounded_groups"] - VARIANTS["sb-ultra"].slow_parameters) > 2_000_000:
+            raise SuperBrainContractError("rounded tensor-group sum does not reconcile to exact summary")
+        if len(ultra["tensor_groups"]) != 12:
+            raise SuperBrainContractError("SB-Ultra must have 12 tensor groups")
+        results["ultra_tensor_inventory_reconciliation"] = "PASS"
+        evidence["tensor_group_totals"] = totals
+
+        threshold_raw = math.log(math.expm1(1.0))
+        width_raw = math.log(math.expm1(0.24))
+        cases = [(0.0, 0.0, 0), (1.0, 0.0, 1), (0.0, 1.0, 1), (1.0, 1.0, 0)]
+        outputs = [int(dcaap_response(a, b, threshold_raw, width_raw) >= 0.5)
+                   for a, b, _expected in cases]
+        expected = [entry[2] for entry in cases]
+        if outputs != expected:
+            raise SuperBrainContractError("dCaAP reference XOR did not match truth table")
+        results["dcaap_xor_reference"] = "PASS"
+        evidence["xor_outputs"] = outputs
+
+        dale = initialize_dale_matrix(size=60)
+        if not dale["dale_signs_valid"] or dale["max_absolute_row_sum"] > 1e-9:
+            raise SuperBrainContractError("Dale matrix sign or row-balance failed")
+        results["dale_sign_and_row_balance"] = "PASS"
+        results["dale_spectral_growth_target"] = (
+            "PASS" if abs(dale["estimated_spectral_radius"] - 0.975) <= 1e-9 else "FAIL")
+        evidence["dale"] = {key: value for key, value in dale.items() if key != "matrix"}
+
+        mamba = mamba3_step([0j, 0j], [1.0, -0.5], [0.005, 300.0], [2.0, 6.0], 0.001)
+        if not all(math.isfinite(value.real) and math.isfinite(value.imag) for value in mamba["state"]):
+            raise SuperBrainContractError("Mamba reference state became nonfinite")
+        results["mamba3_trapezoidal_state_step"] = "PASS"
+
+        delays = validate_delay_partition([2.0, 7.0, 18.0], [2.0, 2.0, 2.0])
+        if not delays["valid"]:
+            raise SuperBrainContractError("Kuramoto-Hopf delay partition invalid")
+        oscillator = kuramoto_hopf_step(0.2 + 0j, 2 * math.pi * 8, 1, 1, 0.1,
+                                        [0.25 + 0j], [1.0], 0.001)
+        if not math.isfinite(oscillator.real) or not math.isfinite(oscillator.imag):
+            raise SuperBrainContractError("Kuramoto-Hopf state became nonfinite")
+        results["kuramoto_hopf_delayed_coupling_step"] = "PASS"
+
+        updated = delta_memory_update([[0.5, 0.0], [0.0, 0.5]], [1.0, 0.0],
+                                      [0.2, 0.1], alpha=0.99, beta=0.1)
+        if len(updated) != 2 or any(not math.isfinite(x) for row in updated for x in row):
+            raise SuperBrainContractError("fast-memory update failed")
+        results["gated_delta_memory_update"] = "PASS"
+
+        sleep = run_sleep_consolidation([1.0, -1.0, 0.01, -0.02, 0.03], [0.2, -0.3, 0.1])
+        if any(value != 0 for value in sleep["fast_weights_after_wake"]):
+            raise SuperBrainContractError("fast memory was not reset")
+        if abs(sleep["shy_total_factor"] - 0.82) > 1e-12 or sleep["protected_l1_retention"] != 1:
+            raise SuperBrainContractError("selective SHY retention policy failed")
+        results["five_cycle_nrem_shy_rem_reset_policy"] = "PASS"
+
+        if completep_residual([1.0, -1.0], [2.0, 4.0], 4) != [1.5, 0.0]:
+            raise SuperBrainContractError("CompleteP scaling failed")
+        results["completep_depth_scaled_residual"] = "PASS"
+
+        route = route_topk([index / 10 for index in range(60)], tonic_ne=0.5)
+        if len(route) != 6 or abs(sum(item["weight"] for item in route) - 1) > 1e-12:
+            raise SuperBrainContractError("SN top-k router failed")
+        results["sn_ne_topk_routing"] = "PASS"
+        evidence["router"] = {"selected_indices": [item["expert_index"] for item in route],
+                              "selected_groups": [item["group"] for item in route]}
+    except (SuperBrainContractError, ArithmeticError, OverflowError) as exc:
+        results["simulation_error"] = "FAIL"
+        evidence["error"] = str(exc)
+
+    failed = [name for name, status in results.items() if status != "PASS"]
+    return {"schema": SIMULATION_SCHEMA, "status": "SIM_PASS" if not failed else "SIM_FAIL",
+            "executed_scenarios": len(results),
+            "passed_scenarios": sum(status == "PASS" for status in results.values()),
+            "failed_scenarios": failed, "results": results, "evidence": evidence,
+            "limitations": [
+                "Small CPU reference operators only; not the complete Super-Brain model.",
+                "No 0.628B..240.236B weights are present, allocated, trained or loaded.",
+                "Dale spectral value is a real-vector growth estimate, not an exact eigendecomposition.",
+                "No full HCP graph, 256-oscillator delay history, 48-layer network, 60 expert FFNs or 2048-D memory bank.",
+                "No biological equivalence, clinical qualification, GPU throughput, VRAM, latency or production performance.",
+            ]}
