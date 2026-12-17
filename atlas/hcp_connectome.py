@@ -264,7 +264,12 @@ def load_hcp_connectome_document(
 
     cortical_extension = provenance_payload.get("cortical_extension")
     cortical_extension_sha256 = provenance_payload.get("cortical_extension_sha256")
-    if expected_cortical_nodes > HCP_MMP1_CORTICAL_NODES:
+    if expected_cortical_nodes == HCP_MMP1_CORTICAL_NODES:
+        if cortical_extension is not None or cortical_extension_sha256 is not None:
+            raise HCPConnectomeError(
+                "The standard 360-region HCP-MMP1.0 profile cannot carry a custom cortical extension"
+            )
+    elif expected_cortical_nodes > HCP_MMP1_CORTICAL_NODES:
         if not isinstance(cortical_extension, str) or not cortical_extension.strip():
             raise HCPConnectomeError(
                 "A custom cortical_extension is required above the 360-region HCP-MMP1.0 core"
