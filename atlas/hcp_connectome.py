@@ -126,6 +126,7 @@ class HarmonicBasis:
     eigenvectors: tuple[tuple[float, ...], ...]
     solver_id: str
     basis_sha256: str
+    solver_artifact_sha256: str | None = None
 
     @property
     def node_count(self) -> int:
@@ -627,6 +628,7 @@ def build_hcp_harmonics(
     harmonic_count: int = HCP_HARMONICS,
     solver: Callable[[NormalizedLaplacian, int], tuple[Sequence[float], Sequence[Sequence[float]]]] | None = None,
     solver_id: str | None = None,
+    solver_artifact_sha256: str | None = None,
 ) -> HarmonicBasis:
     """Build/validate graph harmonics. Large graph eigensolvers are injected explicitly."""
     laplacian = normalized_laplacian(connectome)
@@ -644,6 +646,9 @@ def build_hcp_harmonics(
     else:
         if not isinstance(solver_id, str) or not solver_id.strip():
             raise HCPConnectomeError("Injected spectral solver must have a stable solver_id")
+        if solver_artifact_sha256 is None:
+            raise HCPConnectomeError("Injected spectral solver must provide a pinned artifact SHA-256")
+        pinned_solver_sha = _sha256(solver_artifact_sha256, "solver_artifact_sha256")
         values, vectors = solver(laplacian, harmonic_count)
         chosen_solver_id = solver_id.strip()
     validation = validate_harmonic_basis(
@@ -658,6 +663,9 @@ def build_hcp_harmonics(
         eigenvectors=canonical_vectors,
         solver_id=chosen_solver_id,
         basis_sha256=validation["basis_sha256"],
+        solver_artifact_sha256=(
+            pinned_solver_sha if solver is not None else None
+        ),
     )
 
 
