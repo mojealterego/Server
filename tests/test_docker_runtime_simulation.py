@@ -206,6 +206,8 @@ class DockerRuntimeSimulationTests(unittest.TestCase):
         runtime = RuntimeLifecycleSimulator(self.contract)
         result = runtime.start("media-worker", "crash_always")
         self.assertEqual((result.status, result.attempts), ("FAIL", runtime.MAX_ATTEMPTS))
+        self.assertEqual(runtime.events.count("MEDIA-WORKER_CRASH"), runtime.MAX_ATTEMPTS)
+        self.assertEqual(runtime.events.count("MEDIA-WORKER_RESTART"), runtime.MAX_ATTEMPTS)
 
     def test_lifecycle_readiness_timeout_exhausts_retry_budget(self):
         runtime = RuntimeLifecycleSimulator(self.contract)
