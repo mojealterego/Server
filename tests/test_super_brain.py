@@ -70,6 +70,8 @@ class ArchitectureContractTests(unittest.TestCase):
         self.assertTrue(dint["prefix_integral"])
         self.assertTrue(dint["gamma_equals_lambda"])
         self.assertEqual(dint["heads"], 64)
+        self.assertEqual(dint["lambda_init_default"], 0.8)
+        self.assertIn("optional_reference_lambda_init_schedule", dint)
         self.assertIn("UNSPECIFIED", dint["legendre_hcp_bias_generation"])
 
     def test_rounded_tensor_group_totals_reconcile_with_exact_summary(self):
