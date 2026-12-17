@@ -105,6 +105,12 @@ class ArchitectureContractTests(unittest.TestCase):
         self.assertIn("PINNED_SYMMETRIC_EIGENSOLVER_REQUIRED", hcp["production_solver"])
         self.assertIn("solver_artifact_sha256_claim", hcp["production_solver_requirements"])
         self.assertIn("HOST_SIDE_ARTIFACT_VERIFICATION", hcp["solver_artifact_digest_status"])
+        ultra_constants = manifest["ultra_constants"]
+        self.assertEqual(ultra_constants["standard_hcp_mmp1_cortical_regions"], 360)
+        self.assertEqual(ultra_constants["pdf_declared_cortical_regions"], 407)
+        self.assertEqual(ultra_constants["custom_cortical_extension_regions"], 47)
+        self.assertEqual(ultra_constants["subcortical_structures"], 47)
+        self.assertEqual(ultra_constants["total_connectome_nodes"], 454)
 
     def test_rounded_tensor_group_totals_reconcile_with_exact_summary(self):
         totals = tensor_group_totals()
