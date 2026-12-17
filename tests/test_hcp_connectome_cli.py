@@ -15,6 +15,8 @@ def make_connectome_document():
         "provenance": {
             "atlas_id": "HCP-MMP1.0",
             "atlas_version": "1.0",
+            "cortical_extension": "Super-Brain-custom-cortical-extension-fixture",
+            "cortical_extension_sha256": hashlib.sha256(b"cortical-extension-fixture").hexdigest(),
             "subcortical_extension": "HCP-subcortical-fixture",
             "tractography_pipeline": "local-fixture",
             "coordinate_space": "MNI152",
