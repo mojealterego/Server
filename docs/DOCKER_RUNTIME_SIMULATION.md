@@ -8,6 +8,8 @@ Branch: `main`
 
 The available hosted runner cannot create OCI containers because its cgroup v2 mount is read-only and the runner does not grant the required mount/user-namespace privileges. The project therefore uses the repository's simulation-first acceptance policy: parse the checked-in service configuration and exercise deterministic, reproducible protocol-policy and lifecycle fault models.
 
+The simulation enforces authenticated FTPS/SFTP session state, invalidates the FTPS authenticated/data-channel state after TLS renegotiation, and checks bounded readiness/restart behavior. Lifecycle fault modes are allowlisted; an unknown mode fails closed.
+
 This qualification is named **SIM_PASS**. It is an engineering result for the modeled contracts. It is not a claim that Docker started containers or that native FTPS, SSH/SFTP, or SMB packets were exchanged.
 
 ## Run
@@ -40,15 +42,15 @@ It validates the four service definitions (FTPS, SFTP, SMB and media-worker), re
 
 ## Scenario matrix
 
-The runner covers 27 deterministic scenarios:
+The runner covers 36 deterministic scenarios:
 
 | Area | Positive behavior | Negative/fault behavior |
 |---|---|---|
 | Configuration contract | Required service set, resource limits, mounts and security properties | Configuration mismatch fails qualification |
-| FTPS | TLS 1.2 and 1.3 policy; TLS-upgraded login; private data channel; bounded passive-port transfer and read-back | Cleartext login, weak TLS, wrong password, clear data channel, out-of-range passive port and path traversal rejected |
-| SFTP | Public-key-only session and file round-trip inside the configured jail | Wrong key, password authentication and parent-directory traversal rejected |
-| SMB | Signed SMB2 compatibility share; encrypted SMB3 secure share; encrypted model-share read | SMB1 downgrade, wrong account, unsigned session, unencrypted secure share and model-share write rejected |
-| Lifecycle | All services reach modeled healthy state; transient crash recovers; operator stop remains stopped | Missing secret, missing volume and port conflict fail closed; restart attempts are bounded |
+| FTPS | TLS 1.2 and 1.3 policy; TLS-upgraded login; authenticated private data channel; bounded passive-port transfer and read-back | Cleartext login, weak TLS, wrong password, pre-login data channel/transfer, stale session after TLS renegotiation, clear data channel, out-of-range passive port and path traversal rejected |
+| SFTP | Public-key-only authenticated session and file round-trip inside the configured jail | Unauthenticated read/write, wrong key, password authentication and parent-directory traversal rejected |
+| SMB | Signed SMB2 compatibility share; encrypted SMB3 secure share; encrypted model-share read | SMB1 downgrade, unknown share, wrong account, unsigned session, unencrypted secure share and model-share write rejected |
+| Lifecycle | All services pass modeled readiness; transient crash recovers; operator stop remains stopped | Missing secret, denied secret permissions, missing volume, port conflict, resource-limit admission failure, readiness timeout, unknown fault mode and exhausted restart budget fail closed |
 
 Each scenario is independently named in the JSON `results` object. The overall status is `SIM_PASS` only when every result is PASS and the parsed configuration contract has no errors.
 
@@ -56,8 +58,11 @@ Each scenario is independently named in the JSON `results` object. The overall s
 
 - Credentials and payloads are fixture values held in memory; event names do not include secret or payload contents.
 - Scenarios use deterministic adapters; no host services, external network endpoints, Docker socket, privileged namespace or writable cgroup is required.
-- The model fails closed for invalid credentials, unsupported protocol versions, unauthorized shares, writes to model storage and path escape attempts.
-- The lifecycle model has a fixed retry budget and distinguishes an operator-requested stop from a crash restart.
+- The model fails closed for invalid credentials, unauthenticated file operations, unsupported protocol versions, unauthorized/unknown shares, writes to model storage and path escape attempts.
+- The lifecycle model has a fixed retry budget, records readiness only after a modeled ready result, clears a service from the ready set before a restart attempt, and distinguishes an operator-requested stop from a crash restart.
+- FTPS TLS renegotiation clears prior authentication and data-channel protection.
+- Fault injection is allowlisted. Unknown fault names fail closed rather than taking the normal-success path.
+- Secret-permission and resource-limit failures are modeled as startup admission failures. They do not prove host file ownership, actual cgroup enforcement or kernel OOM behavior.
 
 ## Limitations
 
