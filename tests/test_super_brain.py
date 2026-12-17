@@ -153,9 +153,11 @@ class DendriteAndRouterTests(unittest.TestCase):
         self.assertEqual(outputs, [0, 1, 1, 0])
         self.assertAlmostEqual(response(1, 0), 1.0, places=12)
 
-    def test_dcaap_rejects_negative_gain(self):
+    def test_dcaap_rejects_negative_gain_and_combined_signal_overflow(self):
         with self.assertRaises(SuperBrainContractError):
             dcaap_response(1, 0, 0, 0, gain=-1)
+        with self.assertRaises(SuperBrainContractError):
+            dcaap_response(1e308, 1e308, 0.0, 0.0)
 
     def test_full_l23_dendritic_reference_combines_basal_apical_and_calcium_terms(self):
         result = dendritic_compartment_reference(
@@ -273,6 +275,8 @@ class DintAttentionTests(unittest.TestCase):
         with self.assertRaises(SuperBrainContractError):
             dint_reparameterized_lambda([41.0], [1.0], [0.0], [1.0], lambda_init=0.8)
         with self.assertRaises(SuperBrainContractError):
+            dint_reparameterized_lambda([7.0], [1.0], [0.0], [1.0], lambda_init=0.8)
+        with self.assertRaises(SuperBrainContractError):
             dint_reparameterized_lambda([0.0], [1.0], [0.0], [1.0], lambda_init=1.0)
 
     def test_dint_attention_bias_is_applied_and_shape_checked(self):
@@ -329,6 +333,15 @@ class DintAttentionTests(unittest.TestCase):
                 [[[1.0, 2.0]], [[1.0]], [[1.0, 2.0]]],
                 lambda_value=0.8,
             )
+
+    def test_dint_rejects_nonfinite_weighted_value_output(self):
+        q1 = [[[0.0]], [[2.0]]]
+        q2 = [[[0.0]], [[2.0]]]
+        k1 = [[[0.0]], [[2.0]]]
+        k2 = [[[0.0]], [[-2.0]]]
+        values = [[[1e308]], [[1e308]]]
+        with self.assertRaises(SuperBrainContractError):
+            dint_attention_core(q1, q2, k1, k2, values, lambda_value=1000.0)
 
 
 class VectorizedDendriticBlockTests(unittest.TestCase):
