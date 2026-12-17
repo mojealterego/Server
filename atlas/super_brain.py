@@ -1393,6 +1393,17 @@ def run_reference_simulations() -> dict[str, Any]:
             "PASS" if abs(dale["estimated_spectral_radius"] - 0.975) <= 1e-9 else "FAIL")
         evidence["dale"] = {key: value for key, value in dale.items() if key != "matrix"}
 
+        excitatory_columns = round(4096 * 0.80)
+        inhibitory_columns = 4096 - excitatory_columns
+        sb_ultra_row = [1.0] * excitatory_columns + [
+            -excitatory_columns / inhibitory_columns
+        ] * inhibitory_columns
+        sb_ultra_dale = validate_dale_projection([sb_ultra_row])
+        if (sb_ultra_dale["excitatory_columns"] != 3277
+                or sb_ultra_dale["inhibitory_columns"] != 819):
+            raise SuperBrainContractError("SB-Ultra 4096-wide Dale split failed")
+        results["dale_sb_ultra_4096_population_rounding"] = "PASS"
+
         mamba = mamba3_step([0j, 0j], [1.0, -0.5], [0.005, 300.0], [2.0, 6.0], 0.001)
         if not all(math.isfinite(value.real) and math.isfinite(value.imag) for value in mamba["state"]):
             raise SuperBrainContractError("Mamba reference state became nonfinite")
