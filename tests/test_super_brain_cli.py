@@ -36,6 +36,9 @@ class SuperBrainCliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(result["status"], "SIM_PASS")
         self.assertEqual(result["failed_scenarios"], [])
+        self.assertEqual(result["results"]["dint_causal_integral_attention"], "PASS")
+        self.assertEqual(result["results"]["l23_vectorized_dendritic_block"], "PASS")
+        self.assertEqual(result["results"]["l5_bac_batch_coincidence_gate"], "PASS")
 
     def test_reference_simulation_writes_no_output_without_requested_path(self):
         code, result = self.run_cli(["super-brain-sim"])
