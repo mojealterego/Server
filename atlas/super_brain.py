@@ -295,6 +295,22 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
             "subcortical_nodes": 47,
             "total_nodes": 454,
             "count_reconciliation": "360_STANDARD_HCP_MMP1 + 47_CUSTOM_CORTICAL_EXTENSION + 47_SUBCORTICAL",
+            "node_source_group_required_for_production": True,
+            "source_group_values": [
+                "HCP-MMP1.0", "custom_cortical_extension", "subcortical_extension"
+            ],
+            "internal_node_id_layout": {
+                "standard_profile": {
+                    "standard_hcp_mmp1": [0, 359],
+                    "subcortical_extension": [360, 406],
+                },
+                "pdf_extended_profile": {
+                    "standard_hcp_mmp1": [0, 359],
+                    "custom_cortical_extension": [360, 406],
+                    "subcortical_extension": [407, 453],
+                },
+                "indexing": "ZERO_BASED_CONTIGUOUS_NODE_ID_IS_HARMONIC_ROW_INDEX",
+            },
             "harmonic_count": 256,
             "normalized_laplacian": "L = I - D^(-1/2) W D^(-1/2)",
             "harmonic_invariants": ["U.T @ U = I", "L @ U = U @ diag(eigenvalues)"],
