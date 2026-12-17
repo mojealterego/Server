@@ -133,6 +133,15 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
         report = connectome_report(connectome)
         self.assertEqual(report["atlas"]["profile"], "HCP-MMP1.0-360")
         self.assertEqual(
+            report["atlas"]["internal_node_id_layout"]["standard_hcp_mmp1"], [0, 359]
+        )
+        self.assertIsNone(
+            report["atlas"]["internal_node_id_layout"]["custom_cortical_extension"]
+        )
+        self.assertEqual(
+            report["atlas"]["internal_node_id_layout"]["subcortical_extension"], [360, 406]
+        )
+        self.assertEqual(
             report["atlas"]["pdf_cortical_count_reconciliation"],
             "STANDARD_360_CORE; PDF_407_REQUIRES_47_CUSTOM_CORTICAL_NODES",
         )
@@ -185,6 +194,12 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
         report = connectome_report(connectome)
         self.assertEqual(report["atlas"]["cortical_extension_nodes"], 47)
         self.assertEqual(report["atlas"]["profile"], "HCP-MMP1.0-360+CUSTOM-CORTICAL-EXTENSION")
+        self.assertEqual(
+            report["atlas"]["internal_node_id_layout"]["custom_cortical_extension"], [360, 406]
+        )
+        self.assertEqual(
+            report["atlas"]["internal_node_id_layout"]["subcortical_extension"], [407, 453]
+        )
         self.assertEqual(
             report["atlas"]["pdf_cortical_count_reconciliation"],
             "CUSTOM_47_CORTICAL_EXTENSION_PRESENT",
