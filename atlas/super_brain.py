@@ -1479,6 +1479,77 @@ def run_reference_simulations() -> dict[str, Any]:
         }
         evidence["vectorized_dendrite_shape"] = vector_dendrite["shape"]
 
+        from . import hcp_connectome as hcp
+        hcp_document = {
+            "schema": hcp.CONNECTOME_SCHEMA,
+            "provenance": {
+                "atlas_id": "HCP-MMP1.0", "atlas_version": "1.0",
+                "subcortical_extension": "HCP-subcortical-reference-fixture",
+                "tractography_pipeline": "deterministic-cpu-reference",
+                "coordinate_space": "MNI152",
+                "source_artifact_sha256": "a" * 64,
+            },
+            "nodes": [
+                {"id": 0, "label": "C0", "kind": "cortical", "mni_mm": [10.0, 0.0, 0.0]},
+                {"id": 1, "label": "C1", "kind": "cortical", "mni_mm": [10.0, 10.0, 0.0]},
+                {"id": 2, "label": "S0", "kind": "subcortical", "mni_mm": [0.0, 0.0, 10.0]},
+                {"id": 3, "label": "S1", "kind": "subcortical", "mni_mm": [-10.0, 0.0, 0.0]},
+            ],
+            "edges": [
+                {"source": 0, "target": 1, "weight": 1.0, "distance_mm": 100.0},
+                {"source": 1, "target": 2, "weight": 2.0, "distance_mm": 50.0},
+                {"source": 2, "target": 3, "weight": 1.5, "distance_mm": 120.0},
+            ],
+        }
+        hcp_graph = hcp.load_hcp_connectome_document(
+            hcp_document, expected_cortical_nodes=2, expected_subcortical_nodes=2
+        )
+        hcp_report = hcp.connectome_report(hcp_graph)
+        if hcp_report["topology"]["connected_components"] != 1:
+            raise SuperBrainContractError("HCP reference graph is not connected")
+        results["hcp_connectome_provenance_and_normalization"] = "PASS"
+
+        hcp_basis = hcp.build_hcp_harmonics(hcp_graph, harmonic_count=4)
+        hcp_validation = hcp.validate_harmonic_basis(
+            hcp.normalized_laplacian(hcp_graph), hcp_basis.eigenvalues,
+            hcp_basis.eigenvectors, expected_harmonics=4,
+        )
+        if not hcp_validation["valid"]:
+            raise SuperBrainContractError("HCP reference graph harmonic basis failed")
+        results["hcp_graph_harmonic_basis"] = "PASS"
+
+        spatial_coefficients = hcp.zero_dint_spatial_coefficients(heads=2, harmonics=4)
+        spatial_coefficients[0][4] = 1.0
+        spatial_bias = hcp.build_dint_spatial_bias(
+            hcp_graph, hcp_basis, [0, 1], spatial_coefficients,
+            heads=2, harmonics=4,
+        )
+        if (len(spatial_bias["bias"]) != 2
+                or len(spatial_bias["bias"][0]) != 2
+                or "SERVER_V1_CONVENTION" not in spatial_bias["coefficient_layout"]["source_mapping_status"]
+                or abs(spatial_bias["bias"][0][0][1] - (1.0 / math.sqrt(2.0))) > 1e-12):
+            raise SuperBrainContractError("DINT HCP/Legendre spatial bias adapter failed")
+        results["dint_hcp_legendre_spatial_bias_v1"] = "PASS"
+
+        delay_history = hcp.DelayHistoryBuffer(4, maximum_delay_ms=18.0)
+        delay_history.append(0.0, [0j, 1 + 0j, 2 + 0j, 3 + 0j])
+        delay_history.append(10.0, [10 + 0j, 11 + 0j, 12 + 0j, 13 + 0j])
+        delay_history.append(20.0, [20 + 0j, 21 + 0j, 22 + 0j, 23 + 0j])
+        delayed_state = delay_history.read_edge(
+            0, 1, at_timestamp_ms=20.0, delay_ms=12.5
+        )
+        if abs(delayed_state - 7.5) > 1e-12:
+            raise SuperBrainContractError("HCP physical delay-history interpolation failed")
+        results["hcp_physical_axon_delay_history"] = "PASS"
+        evidence["hcp"] = {
+            "nodes": hcp_graph.node_count,
+            "edges": len(hcp_graph.edges),
+            "reference_harmonics": hcp_basis.harmonic_count,
+            "long_range_delay_window_ms": [2.0, 18.0],
+            "delay_history_snapshot": delay_history.snapshot(),
+            "spatial_bias_layout": spatial_bias["coefficient_layout"],
+        }
+
         dale = initialize_dale_matrix(size=60)
         if not dale["dale_signs_valid"] or dale["max_absolute_row_sum"] > 1e-9:
             raise SuperBrainContractError("Dale matrix sign or row-balance failed")
@@ -1548,6 +1619,7 @@ def run_reference_simulations() -> dict[str, Any]:
                 "Small CPU reference operators only; not the complete Super-Brain model.",
                 "No 0.628B..240.236B weights are present, allocated, trained or loaded.",
                 "Dale spectral value is a real-vector growth estimate, not an exact eigendecomposition.",
-                "No full HCP graph, 256-oscillator delay history, 48-layer network, 60 expert FFNs or 2048-D memory bank.",
+                "No real HCP tractography artifact or pinned 454-node production eigensolver result; the graph, small-fixture harmonics, spatial-prior adapter and bounded delay-history primitives are reference contracts only.",
+                "No full 256-oscillator network, 48-layer execution, 60 expert FFNs or 2048-D memory bank.",
                 "No biological equivalence, clinical qualification, GPU throughput, VRAM, latency or production performance.",
             ]}
