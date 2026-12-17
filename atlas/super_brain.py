@@ -285,6 +285,63 @@ def dcaap_response(basal: float, apical: float, threshold_raw: float, width_raw:
     return output_gain / (cosine * cosine)
 
 
+def dendritic_compartment_reference(
+    basal_drive: float,
+    apical_context: float,
+    threshold_raw: float,
+    width_raw: float,
+    *,
+    gamma_amplification: float = 1.0,
+    gamma_dcaap: float = 1.0,
+) -> dict[str, float]:
+    """Scalar post-projection reference for the L2/3 basal/apical compartment.
+
+    This implements the PDF's SiLU basal branch with apical sigmoid modulation and
+    the rheobase-peaked dCaAP term. Projection matrices are not learned or allocated.
+    """
+    basal = _finite(basal_drive, "basal_drive")
+    apical = _finite(apical_context, "apical_context")
+    gamma_aa = _finite(gamma_amplification, "gamma_amplification")
+    gamma_calcium = _finite(gamma_dcaap, "gamma_dcaap")
+    if gamma_aa < 0.0 or gamma_calcium < 0.0:
+        raise SuperBrainContractError("dendritic gains must be non-negative")
+    silu = basal * _sigmoid(basal)
+    amplified = silu * (1.0 + gamma_aa * _sigmoid(apical))
+    calcium = gamma_calcium * dcaap_response(
+        basal, apical, threshold_raw, width_raw
+    )
+    return {
+        "basal_silu": silu,
+        "apical_amplified_basal": amplified,
+        "dcaap_calcium_gate": calcium,
+        "combined_compartment_output": amplified + calcium,
+    }
+
+
+def bac_coincidence_gate(
+    basal_input: float,
+    apical_prediction: float,
+    base_threshold: float,
+) -> dict[str, Any]:
+    """Boolean BAC coincidence reference with the PDF's 50% threshold reduction.
+
+    An active apical prediction halves the basal threshold. The output is a model
+    contract only; it is not a fitted spiking-neuron simulator.
+    """
+    basal = _finite(basal_input, "basal_input")
+    apical = _finite(apical_prediction, "apical_prediction")
+    threshold = _positive(base_threshold, "base_threshold")
+    apical_active = apical > 0.0
+    effective_threshold = threshold * (0.5 if apical_active else 1.0)
+    return {
+        "apical_prediction_active": apical_active,
+        "effective_basal_threshold": effective_threshold,
+        "burst": basal >= effective_threshold,
+        "threshold_reduction_fraction": 0.5 if apical_active else 0.0,
+        "scope": "BAC_COINCIDENCE_REFERENCE_NOT_BIOPHYSICAL_SPIKE_SIMULATOR",
+    }
+
+
 def _softmax(values: Sequence[float]) -> list[float]:
     if not values:
         raise SuperBrainContractError("softmax input cannot be empty")
