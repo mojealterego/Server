@@ -417,10 +417,40 @@ def run_qualification(root: Path) -> dict[str, Any]:
         else:
             results["ftps_reject_" + name] = "FAIL"
 
+    ftps_unauthenticated = FtpsSimulator(contract, "fixture-secret")
+    ftps_unauthenticated.auth_tls("TLSv1.2")
+    try:
+        ftps_unauthenticated.protect_data(True)
+    except ProtocolDenied:
+        results["ftps_reject_data_channel_before_login"] = "PASS"
+    else:
+        results["ftps_reject_data_channel_before_login"] = "FAIL"
+
+    ftps_control.auth_tls("TLSv1.3")
+    try:
+        ftps_control.upload("stale-session.bin", b"x", contract.passive_ports[0])
+    except ProtocolDenied:
+        results["ftps_tls_renegotiation_resets_session"] = "PASS"
+    else:
+        results["ftps_tls_renegotiation_resets_session"] = "FAIL"
+
     sftp = SftpSimulator(contract, "ssh-ed25519 AAAATEST-OMEGA")
     sftp.authenticate(public_key="ssh-ed25519 AAAATEST-OMEGA")
     sftp.write("/files/docs/probe.bin", b"omega-sftp-probe")
     results["sftp_public_key_roundtrip"] = "PASS" if sftp.read("docs/probe.bin") == b"omega-sftp-probe" else "FAIL"
+
+    unauthenticated_sftp = SftpSimulator(contract, "ssh-ed25519 AAAATEST-OMEGA")
+    for name, action in (
+        ("read_before_authentication", lambda: unauthenticated_sftp.read("private.bin")),
+        ("write_before_authentication", lambda: unauthenticated_sftp.write("private.bin", b"x")),
+    ):
+        try:
+            action()
+        except ProtocolDenied:
+            results["sftp_reject_" + name] = "PASS"
+        else:
+            results["sftp_reject_" + name] = "FAIL"
+
     for name, credentials in (("wrong_key", {"public_key": "ssh-ed25519 WRONG"}),
                               ("password", {"password": "not-accepted"})):
         try:
@@ -451,6 +481,7 @@ def run_qualification(root: Path) -> dict[str, Any]:
         ("unsigned_session", lambda: smb.connect("omega-compat", "omega-compat", "SMB2_10", signed=False, encrypted=False)),
         ("unencrypted_secure_share", lambda: smb.connect("omega-secure", "omega-secure", "SMB3_11", signed=True, encrypted=False)),
         ("models_write", lambda: smb.write("omega-models", "probe.bin", b"forbidden")),
+        ("unknown_share_read", lambda: smb.read("unknown-share", "probe.bin")),
     ):
         try:
             action()
@@ -467,6 +498,23 @@ def run_qualification(root: Path) -> dict[str, Any]:
     results["runtime_missing_volume_fails_closed"] = "PASS" if runtime.start("smb", "missing_volume").status == "FAIL" else "FAIL"
     results["runtime_port_conflict_fails_closed"] = "PASS" if runtime.start("sftp", "port_conflict").status == "FAIL" else "FAIL"
     results["runtime_restart_budget_bounded"] = "PASS" if runtime.start("media-worker", "crash_always").attempts == runtime.MAX_ATTEMPTS else "FAIL"
+
+    readiness = runtime.start("sftp", "readiness_timeout")
+    results["runtime_readiness_timeout_fails_closed"] = (
+        "PASS" if readiness.status == "FAIL" and readiness.attempts == runtime.MAX_ATTEMPTS
+        and "sftp" not in runtime.started else "FAIL"
+    )
+    resource_limit = runtime.start("media-worker", "resource_limit_exceeded")
+    results["runtime_resource_limit_fails_closed"] = (
+        "PASS" if resource_limit.status == "FAIL" and "media-worker" not in runtime.started else "FAIL"
+    )
+    secret_permissions = runtime.start("ftps", "secret_permission_denied")
+    results["runtime_secret_permission_fails_closed"] = (
+        "PASS" if secret_permissions.status == "FAIL" and "ftps" not in runtime.started else "FAIL"
+    )
+    unknown_fault = runtime.start("smb", "unsupported_fault")
+    results["runtime_unknown_fault_fails_closed"] = "PASS" if unknown_fault.status == "FAIL" else "FAIL"
+
     runtime.stop("smb")
     results["runtime_operator_stop_respected"] = "PASS" if runtime.start("smb").status == "STOPPED" else "FAIL"
 
