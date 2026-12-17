@@ -285,9 +285,12 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
         "hcp_connectome": {
             "schema": "omega.hcp_connectome.v1",
             "atlas_id": "HCP-MMP1.0",
-            "cortical_nodes": 407,
+            "standard_hcp_mmp1_cortical_nodes": 360,
+            "pdf_declared_cortical_nodes": 407,
+            "required_custom_cortical_extension_nodes": 47,
             "subcortical_nodes": 47,
             "total_nodes": 454,
+            "count_reconciliation": "360_STANDARD_HCP_MMP1 + 47_CUSTOM_CORTICAL_EXTENSION + 47_SUBCORTICAL",
             "harmonic_count": 256,
             "normalized_laplacian": "L = I - D^(-1/2) W D^(-1/2)",
             "harmonic_invariants": ["U.T @ U = I", "L @ U = U @ diag(eigenvalues)"],
@@ -301,7 +304,8 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
             ],
             "solver_artifact_digest_status": "CALLER_DECLARATION_REQUIRES_HOST_SIDE_ARTIFACT_VERIFICATION",
             "tractography_provenance_fields": [
-                "atlas_version", "subcortical_extension", "tractography_pipeline",
+                "atlas_version", "cortical_extension", "cortical_extension_sha256",
+                "subcortical_extension", "tractography_pipeline",
                 "coordinate_space", "source_artifact_sha256"
             ],
             "axon_velocity_m_per_s": 8.0,
