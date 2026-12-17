@@ -706,6 +706,14 @@ def build_dint_spatial_bias(
         raise HCPConnectomeError("Harmonic basis node count does not match connectome")
     if harmonic_basis.harmonic_count != harmonics:
         raise HCPConnectomeError("Harmonic basis width does not match configured harmonics")
+    basis_validation = validate_harmonic_basis(
+        normalized_laplacian(connectome),
+        harmonic_basis.eigenvalues,
+        harmonic_basis.eigenvectors,
+        expected_harmonics=harmonics,
+    )
+    if basis_validation["basis_sha256"] != harmonic_basis.basis_sha256:
+        raise HCPConnectomeError("Harmonic basis digest does not match validated eigenvectors")
     if type(heads) is not int or heads <= 0:
         raise HCPConnectomeError("heads must be positive")
     ids = []
