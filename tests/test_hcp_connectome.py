@@ -72,6 +72,7 @@ def make_document(
             "cortical_extension": "Super-Brain-custom-cortical-extension-fixture",
             "cortical_extension_sha256": hashlib.sha256(b"cortical-extension-fixture").hexdigest(),
             "subcortical_extension": "HCP-subcortical-47-v1",
+            "subcortical_extension_sha256": hashlib.sha256(b"subcortical-extension-fixture").hexdigest(),
             "tractography_pipeline": "local-probabilistic-tractography-v1",
             "coordinate_space": "MNI152NLin6Asym",
             "source_artifact_sha256": hashlib.sha256(b"local-fixture").hexdigest(),
@@ -213,6 +214,11 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
             document["provenance"]["cortical_extension_sha256"],
         )
         self.assertFalse(report["provenance"]["cortical_extension_hash_verified"])
+        self.assertFalse(report["provenance"]["subcortical_extension_hash_verified"])
+        self.assertEqual(
+            report["provenance"]["subcortical_extension_sha256"],
+            document["provenance"]["subcortical_extension_sha256"],
+        )
 
     def test_payload_sha256_is_verified_when_declared(self):
         document = make_document()
@@ -257,6 +263,23 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
             load_hcp_connectome_document(
                 document, expected_cortical_nodes=2, expected_subcortical_nodes=2
             )
+
+        production = make_document(
+            node_count=454,
+            cortical_count=407,
+            node_kinds=["cortical"] * 407 + ["subcortical"] * 47,
+            edges=[
+                {"source": index, "target": index + 1,
+                 "weight": 1.0, "distance_mm": 10.0}
+                for index in range(453)
+            ],
+        )
+        del production["provenance"]["subcortical_extension_sha256"]
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(production)
+        production["provenance"]["subcortical_extension_sha256"] = "invalid"
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(production)
 
     def test_rejects_non_mni_coordinate_space(self):
         document = make_document()
