@@ -1313,8 +1313,10 @@ def run_reference_simulations() -> dict[str, Any]:
             and "UNSPECIFIED" in dint_contract["legendre_hcp_bias_generation"]
         ):
             raise SuperBrainContractError("DINT architecture manifest invariant failed")
+        if dint_contract["lambda_init_default"] != SUPER_BRAIN_DINT_LAMBDA_INIT:
+            raise SuperBrainContractError("Super-Brain fixed DINT lambda initialization failed")
         if abs(dint_lambda_init_for_layer(1) - 0.2) > 1e-12:
-            raise SuperBrainContractError("DINT lambda layer initialization schedule failed")
+            raise SuperBrainContractError("optional DINT reference layer schedule failed")
         results["dint_architecture_manifest"] = "PASS"
 
         threshold_raw = math.log(math.expm1(1.0))
