@@ -86,7 +86,14 @@ class ArchitectureContractTests(unittest.TestCase):
         self.assertEqual(dint["heads"], 64)
         self.assertEqual(dint["lambda_init_default"], 0.8)
         self.assertIn("optional_reference_lambda_init_schedule", dint)
-        self.assertIn("UNSPECIFIED", dint["legendre_hcp_bias_generation"])
+        self.assertEqual(dint["source_declared_bias_shape"], [64, 260])
+        self.assertEqual(dint["server_bias_layout"]["hcp_harmonics"], 256)
+        self.assertEqual(dint["server_bias_layout"]["legendre_degrees"], [1, 4])
+        self.assertIn("UNDERSPECIFIED", dint["source_packing_status"])
+        hcp = manifest["hcp_connectome"]
+        self.assertEqual(hcp["total_nodes"], 454)
+        self.assertEqual(hcp["harmonic_count"], 256)
+        self.assertIn("PINNED_SYMMETRIC_EIGENSOLVER_REQUIRED", hcp["production_solver"])
 
     def test_rounded_tensor_group_totals_reconcile_with_exact_summary(self):
         totals = tensor_group_totals()
