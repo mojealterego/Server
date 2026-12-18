@@ -151,6 +151,9 @@ MODALITY_GROUPS: tuple[ModalityGroup, ...] = (
 
 
 def validate_modality_registry() -> dict[str, Any]:
+    from .modality_contracts import modality_contract_manifest
+
+    stream_contract = modality_contract_manifest()
     keys = [group.key for group in MODALITY_GROUPS]
     members = [member for group in MODALITY_GROUPS for member in group.members]
     if len(MODALITY_GROUPS) != 9 or len(set(keys)) != len(keys):
@@ -167,6 +170,11 @@ def validate_modality_registry() -> dict[str, Any]:
         "groups": [asdict(group) for group in MODALITY_GROUPS],
         "count_interpretation": "NINE_LOGICAL_FRONTEND_GROUPS; COMPOSITE_MEMBERS_REMAIN_DISTINCT_STREAMS",
         "canonical_tensor_shapes_status": "OPEN_SOURCE_DOES_NOT_DEFINE_ALL_STREAM_SHAPES",
+        "stream_contracts_schema": stream_contract["schema"],
+        "stream_contracts_status": stream_contract["status"],
+        "stream_count": stream_contract["stream_count"],
+        "stream_contract_manifest_sha256": stream_contract["manifest_sha256"],
+        "sampling_policy": "SOURCE_FIXED_FOR_EEG_MEG_IEEG_FMRI_FNIRS; OPERATOR_DECLARED_FOR_UNSPECIFIED_STREAMS",
     }
 
 

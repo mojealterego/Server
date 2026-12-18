@@ -9,7 +9,7 @@ import signal
 import subprocess
 import sys
 from typing import Any
-from . import audit, dint_calibration, hcp_artifacts, hcp_connectome, hcp_spectral, merkle, neuro_model, planner, remote, runner, super_brain
+from . import audit, dint_calibration, hcp_artifacts, hcp_connectome, hcp_spectral, merkle, neuro_model, planner, remote, runner, super_brain, modality_contracts
 from .neuro_executor import NeuroExecutionError, find_unshare_binary, offline_executor_environment
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -222,6 +222,12 @@ def main(argv: list[str] | None = None) -> int:
     sb.add_argument('--output', type=Path)
     sbs = sub.add_parser('super-brain-sim', help='Run deterministic CPU reference simulations for Super-Brain operators')
     sbs.add_argument('--output', type=Path)
+    mc = sub.add_parser('modality-contract', help='Print the versioned nine-group Super-Brain modality input contract')
+    mc.add_argument('--output', type=Path)
+    mv = sub.add_parser('modality-validate', help='Validate a modality stream descriptor without opening recording bytes')
+    mv.add_argument('--descriptor', type=Path, required=True)
+    mv.add_argument('--parent-fnirs', type=Path, help='Required parent fNIRS descriptor for virtual_short_channel_scr')
+    mv.add_argument('--output', type=Path)
     hcp = sub.add_parser('hcp-preflight', help='Validate a local HCP-MMP1.0 tractography connectome and physical delay profile')
     hcp.add_argument('--connectome', type=Path, required=True)
     hcp.add_argument('--output', type=Path)
@@ -339,6 +345,21 @@ def main(argv: list[str] | None = None) -> int:
                 _write_json(args.output, result)
         elif args.command == 'super-brain-sim':
             result = super_brain.run_reference_simulations()
+            if args.output:
+                _write_json(args.output, result)
+        elif args.command == 'modality-contract':
+            result = modality_contracts.modality_contract_manifest()
+            if args.output:
+                _write_json(args.output, result)
+        elif args.command == 'modality-validate':
+            descriptor = _read_json(args.descriptor, max_bytes=4 * 1024 * 1024)
+            parent = (
+                _read_json(args.parent_fnirs, max_bytes=4 * 1024 * 1024)
+                if args.parent_fnirs else None
+            )
+            result = modality_contracts.validate_stream_descriptor(
+                descriptor, parent_fnirs=parent
+            )
             if args.output:
                 _write_json(args.output, result)
         elif args.command == 'hcp-preflight':

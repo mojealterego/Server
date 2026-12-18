@@ -1,3 +1,11 @@
+## 2026-12-18 — Super-Brain modality input contracts v1
+
+- Added `atlas.modality_contracts` with nine logical modality groups and eleven versioned leaf stream descriptors, strict axes/rank/shape/dtype bounds, clock and provenance envelopes, and modality-specific checks for EEG, MEG, iEEG, fMRI, fNIRS/SCR, Neuropixels, two-photon calcium, sMRI, DTI and peripheral biosignals.
+- Sampling/window values for the first five streams are shared from the existing Universal Brain contract; all other stream rates/dimensions remain operator-declared or non-temporal rather than guessed. Virtual short-channel regression is cryptographically and temporally bound to its fNIRS parent descriptor.
+- Added `modality-contract` / `modality-validate` CLI and test source for direct and CLI validation.
+- Added `docs/MODALITY_CONTRACTS.md`. Metadata-only validation does not read raw recordings or independently attest source hashes, consent or scientific quality.
+- Verification status for this change: **NOT_RUN** in this session; clean-checkout test execution remains required.
+
 ## 2026-12-18 — HCP source staging, spectral solver and DINT calibration contracts
 
 - Added an offline-first SHA-256 artifact verifier and manifest for the separate 360-region standard HCP-MMP1.0 core, optional 47-region custom cortical extension, 47-region subcortical extension and raw 454-node tractography source. No network downloads, fabricated hashes or synthetic atlas labels are introduced.

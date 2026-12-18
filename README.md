@@ -1,5 +1,18 @@
 # Super-Brain integration and HCP production pipeline — 2026-12-18
 
+## Latest continuation: nine-group Super-Brain input contracts
+
+The repository now exposes a versioned metadata contract for nine logical groups / eleven streams, plus strict shape, axis, geometry, clock and provenance validation. It deliberately fixes only the five sampling profiles already published in the Universal Brain processor configuration; other acquisition rates and device dimensions remain operator-declared instead of fabricated.
+
+```bash
+python -m atlas.cli modality-contract
+python -m atlas.cli modality-validate --descriptor /secure/staging/stream.json
+python -m unittest -v tests.test_modality_contracts tests.test_modality_contract_cli
+```
+
+See [`docs/MODALITY_CONTRACTS.md`](docs/MODALITY_CONTRACTS.md). The CLI validates descriptor metadata, not raw recording bytes; the new tests are committed but **NOT_RUN** in this session. Run `python tools/verify.py` on a clean checkout before accepting the change.
+
+
 Added a separate research-only Super-Brain architecture contract beside the existing Meta FAIR Universal Brain adapter. The new `atlas.super_brain` module records the four model variants, the SB-Ultra 12-group tensor inventory, the 3:1 SSM:DINT schedule, the Rich-Club and routed expert topology, precision/storage assumptions and source constants. It provides CPU reference operators for DA/NE/ACh/5-HT gates, causal multi-head DINT attention, batch/token dendritic/BAC computation, HCP-MMP1.0 connectome ingestion and provenance checks, normalized graph Laplacian, harmonic-basis validation, a versioned HCP+Legendre DINT bias adapter, physical axonal-delay validation and complex-state history bounded to 454 nodes, 4096 frames and 18 ms.
 
 ATLAS exposes:

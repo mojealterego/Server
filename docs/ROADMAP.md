@@ -1,3 +1,16 @@
+# Super-Brain modality input contract checkpoint — 2026-12-18 (main)
+
+- Added `atlas/modality_contracts.py`: a versioned metadata-only contract for all nine logical input groups and eleven leaf streams. It freezes descriptor field sets, canonical axis order, shape/rank/element bounds, supported dtypes, provenance declaration fields and stream-specific geometry/clock constraints.
+- Added exact sampling/window policies only for EEG, MEG, iEEG, fMRI and fNIRS by reusing the existing Universal Brain processor contract. These values apply to that adapter profile; they are not generalized as universal acquisition rates for all Super-Brain devices. Virtual short-channel regression must inherit its parent fNIRS timebase/rate/window and bind the same recording digest. Neuropixels remains event-clock based; two-photon and peripheral streams are operator-clock based; sMRI/DTI are spatial volumes without a temporal sampling rate.
+- Added validation of MEG sensor direction/type, EEG/iEEG coordinate declarations, fs_LR grayordinate order/count, HbO/HbR fNIRS pairing and minimum source-detector distance, Neuropixels event metadata, two-photon timestamp digest, affine invertibility/positive voxel spacing, DTI b-value/b-vector geometry, peripheral clock synchronization and declared source authorization.
+- Added CLI commands `modality-contract` and `modality-validate`; the latter validates descriptor metadata only and requires `--parent-fnirs` for the derived virtual short-channel stream.
+- Connected the stream-contract schema/status/count/digest to `super-brain-spec`. Added `docs/MODALITY_CONTRACTS.md`, `tests/test_modality_contracts.py` and `tests/test_modality_contract_cli.py`.
+- **Stage boundary:** canonical metadata envelopes, axis names and validation rules are now represented in source. Device-specific channel/ROI/probe counts, exact tensor dimensions, frame/sample clock drift, source-file checksums, conversion correctness and scientifically validated preprocessing remain open until authorized real acquisition/source material is staged. No arbitrary shapes/rates have been filled in.
+- **Verification:** test source is committed but **NOT_RUN** in this session. GitHub source writes are not Python test execution. Run the two focused suites and `python tools/verify.py` on a clean checkout before treating the code as verified.
+- Next ordered gate remains authoritative acquisition metadata and raw-source ingestion for all eleven streams; only after that should production DINT calibration and the real 454-node HCP spectral stage proceed. See [modality contracts](MODALITY_CONTRACTS.md).
+
+---
+
 # HCP production pipeline continuation checkpoint — 2026-12-18 (main)
 
 - Added `atlas/hcp_artifacts.py` and `catalog/hcp_artifact_requirements.json`: an offline-first four-artifact staging contract for the standard 360-region HCP-MMP1.0 core, optional separate 47-region custom cortical extension, separate 47-region subcortical extension, and raw 454-node tractography source. Raw files and region-index sidecars are independently SHA-256 pinned; regular-file/no-follow reads, byte limits, duplicate-JSON-key rejection, region counts, ID continuity, hemisphere balance and the 360+47+47 source-group partition are checked. No source bytes or digest values are fabricated. Structural sidecar checks are not independent source-label attestations.
