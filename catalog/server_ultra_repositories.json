@@ -1,0 +1,24 @@
+{
+  "schema": "omega.server_ultra.repositories.v1",
+  "policy": {
+    "default_branch_policy": "preserve_repository_default",
+    "write_policy": "explicit_authorization_per_repository",
+    "deletion_allowed": false,
+    "branch_creation_allowed": false
+  },
+  "repositories": [
+    {"id":"server","host":"github.com","path":"mojealterego/Server","role":"core_runtime","status":"active"},
+    {"id":"digital-life","host":"github.com","path":"mojealterego/Digital-Life","role":"super_brain_and_agents","status":"integration_target"},
+    {"id":"knowledge-projects","host":"github.com","path":"mojealterego/Knowledge-and-Projects","role":"knowledge_and_model_catalog","status":"integration_target"},
+    {"id":"ocaf-runtime","host":"github.com","path":"mojealterego/OCAF-Runtime","role":"runtime","status":"integration_target"},
+    {"id":"omnitemporal-memory","host":"github.com","path":"mojealterego/Omnitemporal-memory","role":"memory","status":"integration_target"},
+    {"id":"omega-x-evolution","host":"github.com","path":"mojealterego/Omega-X-Evolution","role":"evolution_engine","status":"integration_target"},
+    {"id":"new-math-engine","host":"github.com","path":"mojealterego/New-Math-Engine","role":"mathematics","status":"integration_target"},
+    {"id":"synapse","host":"github.com","path":"mojealterego/Synapse","role":"game_and_agent_platform","status":"integration_target"},
+    {"id":"cisza","host":"github.com","path":"mojealterego/Cisza","role":"application","status":"integration_target"},
+    {"id":"nem-master","host":"github.com","path":"mojealterego/Nem-master","role":"application","status":"integration_target"},
+    {"id":"adultcam-omega","host":"github.com","path":"mojealterego/AdultCam-Omega-","role":"streaming_platform","status":"integration_target"},
+    {"id":"newgpt","host":"gitlab.com","path":"mojealterego/NewGPT","role":"agent_platform","status":"integration_target"}
+  ],
+  "note": "Seed inventory only. Verify canonical URL, existence, branch and access before enabling sync."
+}

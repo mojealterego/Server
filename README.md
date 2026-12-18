@@ -1,3 +1,15 @@
+## Server Ultra foundation U0
+
+Server Ultra introduces the shared control/compute/data architecture, a deterministic privacy- and cost-aware placement planner, an SMBv (Server Multi-Backend Volume) planning contract, and aligned Super-Brain weight-shard sizing. The repository catalog is a seed list; canonical URLs and access still need verification. Provider names are adapter contracts, not proof of live connectivity. No model weights are created and no workload is executed by the planner.
+
+```bash
+python -m atlas.cli server-ultra-spec
+python -m atlas.cli server-ultra-plan --workloads /secure/workloads.json --resources /secure/resources.json
+python -m unittest -v tests.test_server_ultra
+```
+
+See [Server Ultra architecture](docs/SERVER_ULTRA.md), [Server Ultra roadmap](docs/ROADMAP_SERVER_ULTRA.md), and [repository seed catalog](catalog/server_ultra_repositories.json). The focused test source is committed but remains NOT_RUN until executed on a clean checkout.
+
 # Super-Brain integration and HCP production pipeline — 2026-12-18
 
 ## Latest continuation: DINT calibration v2 and explicit routing

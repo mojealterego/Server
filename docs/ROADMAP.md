@@ -1,3 +1,14 @@
+# Server Ultra — foundation U0 (2026-12-18)
+
+- Added atlas/server_ultra.py: strict resource/workload contracts, deterministic privacy- and cost-aware CPU/GPU/NPU/LLM placement proposals, SMBv full-copy volume planning over encrypted SMB3.1.1 failure domains, aligned Super-Brain weight-shard sizing, and architecture manifest.
+- Added catalog/server_ultra_repositories.json as a seed inventory of known GitHub/GitLab projects. Canonical URLs, existence, branch and access are unverified until individually probed; no sync is performed.
+- Added provider/runtime adapter inventory as ADAPTER_CONTRACT_ONLY; no false claim of universal live connectivity.
+- Added server-ultra-spec and server-ultra-plan CLI commands and tests/test_server_ultra.py.
+- SMBv means Server Multi-Backend Volume in this repository. It is a logical planning layer over existing SMB3.1.1/CAS/replication, not a new wire protocol, RAID or erasure-code implementation.
+- Super-Brain weight planning does not create weights or train a model. Full training/runtime, live telemetry, SMB I/O and APEX-TWIN physics validation remain roadmap gates.
+- Test source is committed but NOT_RUN in this session. A clean-checkout run and full regression are still required.
+
+---
 # DINT calibration and spatial-bias routing checkpoint — 2026-12-18 (main)
 
 - Added calibration dataset v2 in `atlas/dint_calibration.py`: fixed 64×260 Server-v1 feature contract digest, `QUERY_KEY_PAIR` observation unit, explicit authorization-basis declaration, source/evaluator/preprocessing/split digest claims, hashed sample and source-group IDs, and three required disjoint source-unit splits (train, validation, held-out).

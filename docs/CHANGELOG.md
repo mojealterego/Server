@@ -1,3 +1,13 @@
+## 2026-12-18 — Server Ultra foundation U0
+
+- Added atlas.server_ultra: strict resource/workload contracts, deterministic privacy- and cost-aware CPU/GPU/NPU/LLM placement proposals, SMBv full-copy volume planning over encrypted SMB3.1.1 failure domains, aligned Super-Brain weight-shard sizing, and architecture manifest.
+- Added a seed repository mesh catalog for known GitHub/GitLab projects. Canonical URLs and access are unverified until probed; no sync is performed.
+- Added provider/runtime adapter inventory as ADAPTER_CONTRACT_ONLY; no false claim of universal live connectivity.
+- Added server-ultra-spec and server-ultra-plan CLI commands and focused tests.
+- SMBv means Server Multi-Backend Volume in this repository. It is a logical planning layer over existing SMB3.1.1/CAS/replication, not a new wire protocol, RAID or erasure-code implementation.
+- Super-Brain weight planning does not create weights or train a model. Full training/runtime, live telemetry, SMB I/O and APEX-TWIN physics validation remain roadmap gates.
+- Verification: test source committed; execution status must be recorded from clean-checkout test run.
+
 ## 2026-12-18 — DINT calibration protocol v2 and explicit routing policy
 
 - Added v2 calibration schema with a frozen 64×260 feature-contract digest, explicit target/preprocessing/evaluator/split provenance declarations, hashed sample/group identifiers and train/validation/held-out source-group separation.

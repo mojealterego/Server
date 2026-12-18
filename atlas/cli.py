@@ -10,7 +10,7 @@ import stat
 import subprocess
 import sys
 from typing import Any
-from . import audit, dint_calibration, hcp_artifacts, hcp_connectome, hcp_spectral, merkle, neuro_model, planner, remote, runner, super_brain, modality_contracts, dint_routing
+from . import audit, dint_calibration, hcp_artifacts, hcp_connectome, hcp_spectral, merkle, neuro_model, planner, remote, runner, super_brain, modality_contracts, dint_routing, server_ultra
 from .neuro_executor import NeuroExecutionError, find_unshare_binary, offline_executor_environment
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -314,6 +314,12 @@ def main(argv: list[str] | None = None) -> int:
     drr.add_argument('--route', choices=dint_routing.ROUTES, required=True)
     drr.add_argument('--bias', type=Path, help='Validated HCP spatial-bias JSON; required for non-disabled routes')
     drr.add_argument('--output', type=Path)
+    sus = sub.add_parser('server-ultra-spec', help='Print the Server Ultra architecture manifest')
+    sus.add_argument('--output', type=Path)
+    sup = sub.add_parser('server-ultra-plan', help='Plan private, zero-cost-aware CPU/GPU/NPU/LLM placement')
+    sup.add_argument('--workloads', type=Path, required=True)
+    sup.add_argument('--resources', type=Path, required=True)
+    sup.add_argument('--output', type=Path)
     run = sub.add_parser('run-local', help='Call a verified local llama-server ID and audit output')
     run.add_argument('--prompt-file', type=Path, required=True)
     run.add_argument('--output', type=Path, required=True)
@@ -515,6 +521,16 @@ def main(argv: list[str] | None = None) -> int:
                 ),
                 'full_arguments_written': str(args.output) if args.output else None,
             }
+        elif args.command == 'server-ultra-spec':
+            result = server_ultra.architecture_manifest()
+            if args.output:
+                _write_json(args.output, result)
+        elif args.command == 'server-ultra-plan':
+            workloads = _read_private_json(args.workloads, max_bytes=8 * 1024 * 1024)
+            resources = _read_private_json(args.resources, max_bytes=8 * 1024 * 1024)
+            result = server_ultra.plan_compute(workloads, resources)
+            if args.output:
+                _write_json(args.output, result)
         elif args.command == 'manifest':
             result = merkle.make_manifest(args.source, chunk_size=args.chunk_mib * 1024 * 1024)
             _write_json(args.output, result)
