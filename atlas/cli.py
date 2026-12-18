@@ -6,10 +6,11 @@ import json
 import os
 from pathlib import Path
 import signal
+import stat
 import subprocess
 import sys
 from typing import Any
-from . import audit, dint_calibration, hcp_artifacts, hcp_connectome, hcp_spectral, merkle, neuro_model, planner, remote, runner, super_brain, modality_contracts
+from . import audit, dint_calibration, hcp_artifacts, hcp_connectome, hcp_spectral, merkle, neuro_model, planner, remote, runner, super_brain, modality_contracts, dint_routing
 from .neuro_executor import NeuroExecutionError, find_unshare_binary, offline_executor_environment
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,62 @@ def _read_json(path: Path, *, max_bytes: int = 8 * 1024 * 1024) -> Any:
     if path.is_symlink() or not path.is_file() or path.stat().st_size > max_bytes:
         raise ValueError('Missing, symlinked or oversized JSON input')
     return json.loads(path.read_text(encoding='utf-8'))
+
+
+def _read_private_json(path: Path, *, max_bytes: int = 64 * 1024 * 1024) -> Any:
+    """Read owner-private JSON through a no-follow file descriptor."""
+    fd = neuro_model._open_regular_file_nofollow(Path(path))
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError('Private JSON input must be a regular file')
+        if before.st_uid != os.getuid() or before.st_nlink != 1 or before.st_mode & 0o077:
+            raise ValueError('Private JSON input must be user-owned, single-link and mode 0600 or stricter')
+        if before.st_size <= 0 or before.st_size > max_bytes:
+            raise ValueError('Private JSON input is empty or oversized')
+        chunks = []
+        total = 0
+        while True:
+            chunk = os.read(fd, 1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes or total > before.st_size:
+                raise ValueError('Private JSON input grew beyond its declared size')
+            chunks.append(chunk)
+        after = os.fstat(fd)
+        before_identity = (
+            before.st_dev, before.st_ino, before.st_size,
+            before.st_mtime_ns, before.st_ctime_ns,
+        )
+        after_identity = (
+            after.st_dev, after.st_ino, after.st_size,
+            after.st_mtime_ns, after.st_ctime_ns,
+        )
+        if before_identity != after_identity or total != before.st_size:
+            raise ValueError('Private JSON input changed while being read')
+    finally:
+        os.close(fd)
+
+    def reject_duplicate_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate JSON object key refused')
+            result[key] = value
+        return result
+
+    def reject_non_finite(value):
+        raise ValueError('Non-finite JSON constant refused: ' + value)
+
+    try:
+        return json.loads(
+            b''.join(chunks).decode('utf-8'),
+            object_pairs_hook=reject_duplicate_keys,
+            parse_constant=reject_non_finite,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError('Private JSON input is not valid UTF-8 JSON') from exc
 
 
 def _write_json(path: Path, data: Any) -> None:
@@ -251,7 +308,12 @@ def main(argv: list[str] | None = None) -> int:
     dc = sub.add_parser('dint-calibrate', help='Fit the explicit 64x260 DINT Server-v1 coefficient interface from supervised local data')
     dc.add_argument('--dataset', type=Path, required=True)
     dc.add_argument('--output', type=Path, required=True)
-    dc.add_argument('--regularization', type=float, default=1e-4)
+    dc.add_argument('--regularization', type=float, help='Legacy v1 only; v2 selects from the dataset candidate list')
+    drp = sub.add_parser('dint-routing-policy', help='Print the safe default and experimental DINT spatial-bias routes')
+    drr = sub.add_parser('dint-route-plan', help='Prepare explicit experimental signal/differential bias arguments')
+    drr.add_argument('--route', choices=dint_routing.ROUTES, required=True)
+    drr.add_argument('--bias', type=Path, help='Validated HCP spatial-bias JSON; required for non-disabled routes')
+    drr.add_argument('--output', type=Path)
     run = sub.add_parser('run-local', help='Call a verified local llama-server ID and audit output')
     run.add_argument('--prompt-file', type=Path, required=True)
     run.add_argument('--output', type=Path, required=True)
@@ -422,10 +484,37 @@ def main(argv: list[str] | None = None) -> int:
             _write_json(args.output, result)
         elif args.command == 'dint-calibrate':
             result = dint_calibration.calibrate_dint_coefficients(
-                _read_json(args.dataset, max_bytes=64 * 1024 * 1024),
+                _read_private_json(args.dataset, max_bytes=64 * 1024 * 1024),
                 regularization=args.regularization,
             )
             _write_json(args.output, result)
+        elif args.command == 'dint-routing-policy':
+            result = dint_routing.dint_routing_contract_manifest()
+        elif args.command == 'dint-route-plan':
+            if args.route != 'disabled' and args.bias is None:
+                raise ValueError('Non-disabled DINT routes require --bias')
+            if args.route != 'disabled' and args.output is None:
+                raise ValueError('Experimental DINT routes require --output to avoid printing a large bias matrix')
+            bias = _read_private_json(args.bias, max_bytes=256 * 1024 * 1024) if args.bias else None
+            prepared = dint_routing.prepare_dint_bias_arguments(bias, route=args.route)
+            if args.output:
+                _write_json(args.output, prepared)
+            signal_bias = prepared.get('signal_bias')
+            differential_bias = prepared.get('differential_bias')
+            result = {
+                'route': prepared['route'],
+                'status': prepared['status'],
+                'production_accepted': prepared['production_accepted'],
+                'signal_bias_shape': (
+                    [len(signal_bias), len(signal_bias[0]), len(signal_bias[0][0])]
+                    if signal_bias is not None else None
+                ),
+                'differential_bias_shape': (
+                    [len(differential_bias), len(differential_bias[0]), len(differential_bias[0][0])]
+                    if differential_bias is not None else None
+                ),
+                'full_arguments_written': str(args.output) if args.output else None,
+            }
         elif args.command == 'manifest':
             result = merkle.make_manifest(args.source, chunk_size=args.chunk_mib * 1024 * 1024)
             _write_json(args.output, result)

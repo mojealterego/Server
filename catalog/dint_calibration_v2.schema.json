@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mojealterego/Server/blob/main/catalog/dint_calibration_v2.schema.json",
+  "title": "OMEGA DINT coefficient calibration dataset v2",
+  "description": "Strict input envelope for Server-v1 64x260 spatial coefficient calibration. Cross-split group disjointness and numerical gates are enforced by atlas.dint_calibration, not by JSON Schema alone.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "feature_layout",
+    "observation_unit",
+    "split_unit",
+    "feature_count",
+    "output_heads",
+    "feature_contract_sha256",
+    "preprocessing_code_sha256",
+    "authorization_basis",
+    "target_definition",
+    "target_source_sha256",
+    "evaluation_code_sha256",
+    "split_manifest_sha256",
+    "regularization_candidates",
+    "acceptance_thresholds",
+    "train",
+    "validation",
+    "heldout"
+  ],
+  "properties": {
+    "schema": {
+      "const": "omega.dint_calibration_dataset.v2"
+    },
+    "feature_layout": {
+      "const": "server-v1-hcp256-legendre-p1-p4"
+    },
+    "observation_unit": {
+      "const": "QUERY_KEY_PAIR"
+    },
+    "split_unit": {
+      "enum": [
+        "participant",
+        "animal",
+        "recording",
+        "session",
+        "independent_source_unit"
+      ]
+    },
+    "feature_count": {
+      "const": 260
+    },
+    "output_heads": {
+      "const": 64
+    },
+    "feature_contract_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "const": "2928a51eec8130cfed30e7694a8ca7d025a277d53bdd5c8d23bb9c8c1dc1d6f9"
+    },
+    "preprocessing_code_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "authorization_basis": {
+      "enum": [
+        "public_research_dataset",
+        "consented_research",
+        "institutional_approval"
+      ]
+    },
+    "target_definition": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048
+    },
+    "target_source_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "evaluation_code_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "split_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "regularization_candidates": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
+    },
+    "acceptance_thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_mean_rmse",
+        "max_head_rmse",
+        "max_mean_mae"
+      ],
+      "properties": {
+        "max_mean_rmse": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_head_rmse": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_mean_mae": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "train": {
+      "$ref": "#/$defs/samples",
+      "minItems": 260
+    },
+    "validation": {
+      "$ref": "#/$defs/samples"
+    },
+    "heldout": {
+      "$ref": "#/$defs/samples"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "vector260": {
+      "type": "array",
+      "minItems": 260,
+      "maxItems": 260,
+      "items": {
+        "type": "number"
+      }
+    },
+    "vector64": {
+      "type": "array",
+      "minItems": 64,
+      "maxItems": 64,
+      "items": {
+        "type": "number"
+      }
+    },
+    "sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_id_sha256",
+        "group_id_sha256",
+        "features",
+        "targets"
+      ],
+      "properties": {
+        "sample_id_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "group_id_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "features": {
+          "$ref": "#/$defs/vector260"
+        },
+        "targets": {
+          "$ref": "#/$defs/vector64"
+        }
+      }
+    },
+    "samples": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "$ref": "#/$defs/sample"
+      }
+    }
+  }
+}

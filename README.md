@@ -1,5 +1,19 @@
 # Super-Brain integration and HCP production pipeline — 2026-12-18
 
+## Latest continuation: DINT calibration v2 and explicit routing
+
+The DINT spatial-coefficient path now supports a strict v2 dataset with train/validation/held-out source-group separation, validation-only regularization selection and one held-out evaluation. The HCP/Legendre spatial prior remains **disabled by default** because the Super-Brain source does not identify which DINT branch consumes it.
+
+```bash
+python -m atlas.cli dint-routing-policy
+python -m atlas.cli dint-calibrate --dataset /secure/staging/dint-calibration-v2.json --output /secure/staging/dint-result.json
+python -m atlas.cli dint-route-plan --route disabled
+python -m unittest -v tests.test_dint_calibration tests.test_dint_calibration_v2 tests.test_dint_routing tests.test_dint_calibration_cli
+```
+
+See [`docs/DINT_CALIBRATION.md`](docs/DINT_CALIBRATION.md) and [the v2 JSON Schema](catalog/dint_calibration_v2.schema.json). V2 results cannot self-approve production coefficients; authorized target data and independent held-out review are required. The new test files are committed source and remain **NOT_RUN** until executed on a clean checkout.
+
+
 ## Latest continuation: nine-group Super-Brain input contracts
 
 The repository now exposes a versioned metadata contract for nine logical groups / eleven streams, plus strict shape, axis, geometry, clock and provenance validation. It deliberately fixes only the five sampling profiles already published in the Universal Brain processor configuration; other acquisition rates and device dimensions remain operator-declared instead of fabricated.

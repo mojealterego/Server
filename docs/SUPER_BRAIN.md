@@ -197,6 +197,13 @@ The implementation is `build_dint_spatial_bias`. It accepts a validated connecto
 
 The returned layout identifies itself as `omega.super_brain.dint_bias_layout.v1` and includes `SERVER_V1_CONVENTION_PDF_DOES_NOT_DEFINE_260_COEFFICIENT_PACKING`. This is an auditable engineering adapter, not a claim that the PDF's missing coefficient mapping has been recovered.
 
+### Calibration protocol v2 and explicit route policy
+
+The coefficient interface now has a versioned v2 dataset and feature-contract digest (`atlas.dint_calibration`). Each row is a query/key pair with 260 input features and 64 externally reviewed targets. Train, validation and held-out splits are separated by pseudonymized source-group hashes. Regularization is selected on validation, the final fit uses train+validation, and the held-out split is evaluated once against thresholds frozen before calibration. The v2 result is always non-production-accepted pending independent review. Legacy v1 remains for compatibility but lacks the group-split and predeclared threshold controls.
+
+The spatial bias routing contract lives in `atlas.dint_routing`. Its default is `disabled`; `signal_only` and `differential_only` are experimental, and `both_experimental` is a comparison-only mode. The DINT paper describes its signal, differential and integral components, but the Super-Brain PDF does not identify the branch for the added HCP/Legendre bias. Server therefore does not select or inject a route automatically. Production routing remains blocked pending authorized task-level held-out ablation evidence.
+
+
 ### ATLAS connectome preflight
 
 Validate a locally staged connectome document without modifying or fetching external data:

@@ -1,3 +1,12 @@
+## 2026-12-18 — DINT calibration protocol v2 and explicit routing policy
+
+- Added v2 calibration schema with a frozen 64×260 feature-contract digest, explicit target/preprocessing/evaluator/split provenance declarations, hashed sample/group identifiers and train/validation/held-out source-group separation.
+- Added validation-only regularization selection, one refit on train+validation, one held-out evaluation and predeclared RMSE/MAE gates. Results remain non-production-accepted pending independent review.
+- Retained legacy v1 compatibility; v2 rejects a legacy regularization override. CLI calibration and bias inputs now require private no-follow file access, owner-only permissions and duplicate-key-safe JSON.
+- Added explicit DINT spatial-bias routes; default is disabled. Signal-only and differential-only are experimental; both-branch is an experimental comparator only. No branch selection evidence or target dataset is supplied.
+- Added `catalog/dint_calibration_v2.schema.json`, `docs/DINT_CALIBRATION.md`, and v2/routing/CLI test suites.
+- Verification status: **NOT_RUN** in this session; test source is not execution evidence. Production coefficients and branch selection remain open.
+
 ## 2026-12-18 — Super-Brain modality input contracts v1
 
 - Added `atlas.modality_contracts` with nine logical modality groups and eleven versioned leaf stream descriptors, strict axes/rank/shape/dtype bounds, clock and provenance envelopes, and modality-specific checks for EEG, MEG, iEEG, fMRI, fNIRS/SCR, Neuropixels, two-photon calcium, sMRI, DTI and peripheral biosignals.

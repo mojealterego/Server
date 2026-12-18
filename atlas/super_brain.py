@@ -284,6 +284,8 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
             "server_bias_layout": {
                 "schema": "omega.super_brain.dint_bias_layout.v1",
                 "feature_count": 260,
+                "feature_contract_sha256": "2928a51eec8130cfed30e7694a8ca7d025a277d53bdd5c8d23bb9c8c1dc1d6f9",
+                "observation_unit": "QUERY_KEY_PAIR",
                 "hcp_harmonics": 256,
                 "legendre_degrees": [1, 4],
                 "p0_omitted_because": "P0_OMITTED_QUERY_ROW_CONSTANT_CANCELED_BY_SOFTMAX",
@@ -291,6 +293,9 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
             },
             "bias_generator": "atlas.hcp_connectome.build_dint_spatial_bias",
             "bias_api": "caller supplied per-head [heads, sequence, sequence] matrices",
+            "bias_routing_default": "disabled",
+            "bias_routing_policy": "atlas.dint_routing; signal_only and differential_only are experimental; both_experimental is never production-admissible",
+            "bias_routing_evidence_status": "NOT_PROVIDED; TASK_LEVEL_HELDOUT_ABLATION_REQUIRED",
             "source_packing_status": "UNDERSPECIFIED_BY_SOURCE_PDF; SERVER_V1_ADAPTER_IS_EXPLICIT",
             "source": "Cang et al., EMNLP 2025, DOI 10.18653/v1/2025.emnlp-main.495",
         },

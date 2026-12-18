@@ -1,3 +1,17 @@
+# DINT calibration and spatial-bias routing checkpoint — 2026-12-18 (main)
+
+- Added calibration dataset v2 in `atlas/dint_calibration.py`: fixed 64×260 Server-v1 feature contract digest, `QUERY_KEY_PAIR` observation unit, explicit authorization-basis declaration, source/evaluator/preprocessing/split digest claims, hashed sample and source-group IDs, and three required disjoint source-unit splits (train, validation, held-out).
+- V2 selects ridge regularization on validation only, refits once on train+validation, evaluates the held-out split once, and applies predeclared mean-RMSE / worst-head-RMSE / mean-MAE thresholds. Sample IDs must be globally unique; source-group hashes cannot overlap across splits; the total sample limit is 10,000. Numeric success yields `HELDOUT_THRESHOLDS_MET_REQUIRES_INDEPENDENT_REVIEW`, never automatic production acceptance.
+- Kept legacy calibration v1 for compatibility; `--regularization` is now v1-only and is rejected for v2 rather than silently ignored. Calibration input is opened with no-follow file access and must be user-owned, single-link, regular and mode 0600 or stricter; duplicate JSON keys, non-finite constants, oversized or concurrently changed input are refused.
+- Added `atlas/dint_routing.py`: explicit `disabled` default, `signal_only`, `differential_only` and `both_experimental` routes. It checks the HCP bias schema/layout, 260-column convention, connectome/basis digests, solver identity, dimensions and finite matrix values. Enabled routes remain experimental and never return `production_accepted=true`.
+- Updated `atlas/cli.py` with `dint-routing-policy` and `dint-route-plan`; updated `super-brain-spec` to publish the calibration feature-contract digest and the unselected route state.
+- Added `catalog/dint_calibration_v2.schema.json`, `docs/DINT_CALIBRATION.md`, `tests/test_dint_calibration_v2.py`, `tests/test_dint_routing.py`, and `tests/test_dint_calibration_cli.py`.
+- Source boundary: the DINT paper defines signal/differential/integral attention, but the Super-Brain PDF does not say which attention branch consumes the extra HCP/Legendre prior. The routing default therefore stays disabled. No target data or trained coefficients were fabricated.
+- Verification: the new source test inventory is 13 v2 calibrator + 8 routing + 5 CLI tests, with the legacy v1 regression suite retained. These tests are **NOT_RUN** in this session. A clean-checkout Python run is still required; no paid remote runner was started.
+- Remaining gate: ingest authorized, hash-verified query/key-pair targets, freeze source mapping/preprocessing and independent source-unit splits, run v2, review held-out metrics independently, then conduct the branch ablation. No production route or Super-Brain weights are accepted here.
+
+---
+
 # Super-Brain modality input contract checkpoint — 2026-12-18 (main)
 
 - Added `atlas/modality_contracts.py`: a versioned metadata-only contract for all nine logical input groups and eleven leaf streams. It freezes descriptor field sets, canonical axis order, shape/rank/element bounds, supported dtypes, provenance declaration fields and stream-specific geometry/clock constraints.
