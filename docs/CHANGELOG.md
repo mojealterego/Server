@@ -1,3 +1,11 @@
+## 2026-12-18 — HCP source staging, spectral solver and DINT calibration contracts
+
+- Added an offline-first SHA-256 artifact verifier and manifest for the separate 360-region standard HCP-MMP1.0 core, optional 47-region custom cortical extension, 47-region subcortical extension and raw 454-node tractography source. No network downloads, fabricated hashes or synthetic atlas labels are introduced.
+- Production connectomes now require the HCP core source digest. Artifact-set verification binds the core, extensions and tractography bytes to a separately pinned region index and the exact digest claims in the connectome.
+- Added optional SciPy/ARPACK sparse symmetric eigensolver integration with selected runtime-module fingerprinting, deterministic initialization, fail-closed convergence and eigenpair/orthogonality residual validation. The fingerprint does not cover every dynamically linked BLAS/LAPACK dependency.
+- Added deterministic supervised ridge calibration for the 64×260 Server-v1 spatial coefficient adapter, including source/evaluation pins, disjoint held-out IDs and train/held-out metrics. It does not train Transformer weights or imply production acceptance.
+- Added HCP artifact-set, harmonic-generation and DINT calibration CLI commands plus dedicated tests. New and updated test sources remain **NOT_RUN** until a real local checkout is available.
+
 ## 2026-12-11 — Docker daemon defects found by native protocol E2E
 
 - Native ProFTPD verification discovered an unsupported IdentLookups directive, a Docker log-symlink configuration issue and a TransferLog descriptor issue. Removed IdentLookups; configured AllowLogSymlinks for fixed /dev/stderr and moved both system/transfer logs to stderr. Kept TLS session reuse required; no insecure NoSessionReuseRequired override was introduced.

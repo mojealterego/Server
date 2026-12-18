@@ -99,6 +99,7 @@ class ConnectomeEdge:
 class ConnectomeProvenance:
     atlas_id: str
     atlas_version: str
+    atlas_core_sha256: str | None
     cortical_extension: str | None
     cortical_extension_sha256: str | None
     subcortical_extension: str
@@ -263,6 +264,16 @@ def load_hcp_connectome_document(
     if not provenance_payload["coordinate_space"].upper().startswith("MNI"):
         raise HCPConnectomeError("coordinate_space must be an MNI coordinate space")
 
+    atlas_core_sha256 = provenance_payload.get("atlas_core_sha256")
+    if expected_cortical_nodes >= HCP_MMP1_CORTICAL_NODES:
+        if atlas_core_sha256 is None:
+            raise HCPConnectomeError(
+                "An atlas_core_sha256 is required for production HCP/Super-Brain profiles"
+            )
+        atlas_core_sha256 = _sha256(atlas_core_sha256, "atlas_core_sha256")
+    elif atlas_core_sha256 is not None:
+        atlas_core_sha256 = _sha256(atlas_core_sha256, "atlas_core_sha256")
+
     subcortical_extension_sha256 = provenance_payload.get("subcortical_extension_sha256")
     if expected_cortical_nodes >= HCP_MMP1_CORTICAL_NODES:
         if subcortical_extension_sha256 is None:
@@ -312,6 +323,7 @@ def load_hcp_connectome_document(
     provenance = ConnectomeProvenance(
         atlas_id=provenance_payload["atlas_id"],
         atlas_version=provenance_payload["atlas_version"],
+        atlas_core_sha256=atlas_core_sha256,
         cortical_extension=cortical_extension,
         cortical_extension_sha256=cortical_extension_sha256,
         subcortical_extension=provenance_payload["subcortical_extension"],
@@ -524,6 +536,8 @@ def connectome_report(connectome: HCPConnectome) -> dict[str, Any]:
         "atlas": {
             "id": connectome.provenance.atlas_id,
             "version": connectome.provenance.atlas_version,
+            "atlas_core_sha256": connectome.provenance.atlas_core_sha256,
+            "atlas_core_hash_verified": False,
             "nodes": connectome.node_count,
             "standard_hcp_mmp1_cortical_nodes": HCP_MMP1_CORTICAL_NODES,
             "cortical_nodes_in_connectome": connectome.cortical_node_count,
@@ -592,6 +606,8 @@ def connectome_report(connectome: HCPConnectome) -> dict[str, Any]:
         "provenance": {
             "tractography_pipeline": connectome.provenance.tractography_pipeline,
             "coordinate_space": connectome.provenance.coordinate_space,
+            "atlas_core_sha256": connectome.provenance.atlas_core_sha256,
+            "atlas_core_hash_verified": False,
             "source_artifact_sha256": connectome.provenance.source_artifact_sha256,
             "cortical_extension": connectome.provenance.cortical_extension,
             "cortical_extension_sha256": connectome.provenance.cortical_extension_sha256,

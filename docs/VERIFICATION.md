@@ -1,3 +1,24 @@
+# HCP pipeline verification
+
+The HCP artifact, spectral and DINT additions introduce source-level tests:
+
+```bash
+python -m unittest -v tests.test_hcp_artifacts
+python -m unittest -v tests.test_hcp_spectral
+python -m unittest -v tests.test_dint_calibration
+python -m unittest -v tests.test_hcp_pipeline_cli
+python -m unittest -v tests.test_hcp_connectome tests.test_hcp_connectome_cli
+python tools/verify.py
+```
+
+Current execution status for these new suites: **NOT_RUN**. The GDP Desktop account is unavailable in this session (`account_link_required`); GitHub source writes do not execute Python tests. Do not copy source test counts into a PASS report.
+
+The optional spectral runtime is installed separately using `requirements-hcp-spectral.txt`. Its runtime fingerprint covers selected Python/NumPy/SciPy modules, not every dynamic BLAS/LAPACK dependency. Keep the environment lock and wheel hashes.
+
+The DINT command reports `COEFFICIENTS_FITTED_NOT_PRODUCTION_VALIDATED`; a real dataset, provenance-reviewed targets and a predeclared held-out acceptance threshold are still required.
+
+---
+
 ## Testy nowego adaptera PHASECHAT
 
 `PYTHONPATH=. python3 -m unittest -v tests.test_phasechat` sprawdza lokalną granicę HTTP, proces potomny oraz CAS. Odpowiedź HTTP pochodzi z `ThreadingHTTPServer` uruchomionego w teście, a nie z wag GGUF. Status `COMPLETED` dowodzi tylko poprawnego wykonania procesu i zatwierdzenia tekstu, nie jakości modelu czy wydajności urządzenia. Kontrakt: `docs/LLAMA_PHASECHAT.md`.

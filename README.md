@@ -1,4 +1,4 @@
-# Super-Brain integration — 2026-12-17
+# Super-Brain integration and HCP production pipeline — 2026-12-18
 
 Added a separate research-only Super-Brain architecture contract beside the existing Meta FAIR Universal Brain adapter. The new `atlas.super_brain` module records the four model variants, the SB-Ultra 12-group tensor inventory, the 3:1 SSM:DINT schedule, the Rich-Club and routed expert topology, precision/storage assumptions and source constants. It provides CPU reference operators for DA/NE/ACh/5-HT gates, causal multi-head DINT attention, batch/token dendritic/BAC computation, HCP-MMP1.0 connectome ingestion and provenance checks, normalized graph Laplacian, harmonic-basis validation, a versioned HCP+Legendre DINT bias adapter, physical axonal-delay validation and complex-state history bounded to 454 nodes, 4096 frames and 18 ms.
 
@@ -7,13 +7,17 @@ ATLAS exposes:
 python -m atlas.cli super-brain-spec --variant sb-ultra --storage-mode all
 python -m atlas.cli super-brain-spec --variant sb-base --storage-mode all
 python -m atlas.cli super-brain-sim
-python -m atlas.cli hcp-preflight --connectome /path/to/hcp-connectome.json --output /path/to/hcp-report.json
+python -m atlas.cli hcp-preflight --connectome /path/to/hcp-connectome.json --cortical-nodes 360 --subcortical-nodes 47 --output /path/to/hcp-report.json
+python -m atlas.cli hcp-artifact-requirements
+python -m atlas.cli hcp-artifact-set --manifest /secure/staging/hcp-artifact-set.json --output /path/to/artifact-set-report.json
+python -m atlas.cli hcp-harmonics --connectome /secure/staging/connectome-454.json --artifact-manifest /secure/staging/hcp-artifact-set-454.json --cortical-nodes 407 --subcortical-nodes 47 --harmonics 256 --output /path/to/hcp-harmonics.json
+python -m atlas.cli dint-calibrate --dataset /secure/staging/dint-calibration.json --output /path/to/dint-coefficients.json
 python -m unittest discover -s tests -p 'test_super_brain*.py' -v
 python -m unittest discover -s tests -p 'test_hcp_connectome*.py' -v
 python tools/verify.py
 ```
 
-**Verification boundary:** source inventory is 106 unit-test methods plus 6 CLI integration tests (112 methods total): 65+4 for Super-Brain/DINT and 41+2 for HCP connectome. They are committed but **NOT_RUN against the repository checkout**: GDP exposes only a seeded demo workspace, and the execution host could not resolve GitHub for a real clone. No result from an earlier scratch prototype is carried forward as a PASS for the current committed source.
+**Verification boundary:** the earlier Super-Brain/HCP source inventory was 112 methods (65+4 Super-Brain/DINT and 41+2 HCP connectome). Four additional HCP artifact/spectral/DINT/CLI test suites have since been added; the current full inventory and results must be taken from a local `python tools/verify.py` run. These additions remain **NOT_RUN against the repository checkout** in this session because the GDP account is not linked. GitHub source access is not a test execution result.
 
 **Architecture status:** `ARCHITECTURE_CONTRACT_ONLY` plus small CPU reference operators. No full-size weights, training loop or model checkpoint are supplied. The DINT causal attention sub-layer preserves the Super-Brain PDF's fixed λ_init=0.8; the DINT paper's depth-dependent schedule is exposed as an optional reference. A batch/token dendritic/BAC reference, HCP connectome contract and Server-v1 HCP+Legendre bias adapter are implemented. Real 454-node tractography and the production 256-vector harmonic basis are not present; they require a hash-pinned source artifact and pinned symmetric eigensolver. Coefficient packing for the PDF's (64,260) shape is not defined by the source, so the 256+4 adapter is explicitly a Server convention, not a recovered author mapping. Differentiable training integration, complete 48-layer execution, tensor/expert parallel scheduling and multi-GPU inference remain open. PDF-reported numerical results remain source claims until reproduced from deterministic fixtures and independent verification. The nine top-level logical input groups are normalized in the registry; canonical raw tensor shapes and device-specific sub-stream contracts remain open.
 
@@ -21,7 +25,7 @@ python tools/verify.py
 
 **HCP atlas-count correction:** standard HCP-MMP1.0 contains 360 cortical areas (180 per hemisphere), not 407 ([Glasser et al., Nature 2016](https://www.nature.com/articles/nature18933); [HCP overview](https://pmc.ncbi.nlm.nih.gov/articles/PMC6172654/)). The PDF's 407+47 profile is therefore represented as 360 standard HCP-MMP1.0 regions + 47 custom cortical-extension nodes + 47 subcortical nodes = 454. The 47 extra cortical nodes are not assigned to the standard Glasser atlas; the loader requires distinct cortical- and subcortical-extension IDs and SHA-256 claims plus per-node `source_group`/index mapping. Neither extension nor the tractography artifact is present or independently hash-verified.
 
-**HCP evidence boundary:** the local connectome schema, provenance checks, symmetric normalized Laplacian, small-fixture Jacobi solver, harmonic orthogonality/residual validation, physical delay conversion/history and the `hcp-preflight` CLI are implemented. The preflight parser bounds input to 454 nodes, 102,831 unique edges and 64 MiB of JSON. The 454-node production basis still requires an explicitly pinned symmetric eigensolver; the small 4-node simulation is only a deterministic fixture.
+**HCP pipeline status:** artifact staging, raw SHA-256 verification, sidecar-index validation, production SciPy/ARPACK solver integration and supervised 64×260 coefficient calibration are now implemented as separate CLI modules. The pipeline is documented in [`docs/HCP_PIPELINE.md`](docs/HCP_PIPELINE.md). No atlas bytes, extension files, raw tractography or calibration dataset are bundled; `catalog/hcp_artifact_requirements.json` remains `NOT_STAGED`. The production harmonic command fails closed until four independently pinned source bundles are supplied and the connectome provenance pins and region labels match those source catalogs. Solver code is present, but no production 454-node basis has been generated or independently reproduced. New test files are still `NOT_RUN` until local verification on a real checkout.
 
 **Numerical discrepancy recorded:** PDF page 9 states 123.1 GiB for full INT4. Applying exactly 4 bits to 240,235,764,426 slow parameters and separately accounting for the fast weights yields approximately 111.87 GiB, so the calculated figure is retained and the unexplained difference is flagged in `docs/SUPER_BRAIN.md`. This is a theoretical weight-storage estimate, not required VRAM.
 

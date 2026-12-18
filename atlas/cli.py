@@ -9,7 +9,7 @@ import signal
 import subprocess
 import sys
 from typing import Any
-from . import audit, hcp_connectome, merkle, neuro_model, planner, remote, runner, super_brain
+from . import audit, dint_calibration, hcp_artifacts, hcp_connectome, hcp_spectral, merkle, neuro_model, planner, remote, runner, super_brain
 from .neuro_executor import NeuroExecutionError, find_unshare_binary, offline_executor_environment
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +42,77 @@ def _write_json(path: Path, data: Any) -> None:
     except BaseException:
         path.unlink(missing_ok=True)
         raise
+
+
+def _verify_hcp_artifact_manifest(path: Path) -> dict[str, Any]:
+    """Verify every declared source and catalog before accepting an HCP artifact set."""
+    document = _read_json(path, max_bytes=8 * 1024 * 1024)
+    if not isinstance(document, dict):
+        raise ValueError('HCP artifact-set manifest root must be an object')
+    if document.get('schema') != 'omega.hcp_artifact_set_request.v1':
+        raise ValueError('Unsupported HCP artifact-set manifest schema')
+    include_custom = document.get('include_custom_cortical_extension')
+    if type(include_custom) is not bool:
+        raise ValueError('include_custom_cortical_extension must be a boolean')
+    artifact_entries = document.get('artifacts')
+    if not isinstance(artifact_entries, dict):
+        raise ValueError('HCP artifact manifest must contain an artifacts object')
+    expected_ids = {
+        'hcp-mmp1.0-cortical-core',
+        'super-brain-subcortical-extension',
+    }
+    if include_custom:
+        expected_ids.update({
+            'super-brain-custom-cortical-extension',
+            'hcp-tractography-454-connectome',
+        })
+    if set(artifact_entries) != expected_ids:
+        raise ValueError('HCP artifact manifest entries do not match the selected profile')
+
+    requirements = {item.artifact_id: item for item in hcp_artifacts.ARTIFACT_REQUIREMENTS}
+    verified = {}
+    base = path.parent
+    for artifact_id in sorted(expected_ids):
+        entry = artifact_entries[artifact_id]
+        if not isinstance(entry, dict):
+            raise ValueError(f'Artifact manifest entry {artifact_id} must be an object')
+        required_fields = {
+            'artifact_path', 'region_catalog_path',
+            'artifact_sha256', 'catalog_sha256',
+        }
+        if set(entry) != required_fields:
+            raise ValueError(f'Artifact manifest entry {artifact_id} has unknown or missing fields')
+        if not isinstance(entry['artifact_path'], str) or not isinstance(entry['region_catalog_path'], str):
+            raise ValueError(f'Artifact paths for {artifact_id} must be strings')
+        artifact_path = Path(entry['artifact_path'])
+        catalog_path = Path(entry['region_catalog_path'])
+        if not artifact_path.is_absolute():
+            artifact_path = base / artifact_path
+        if not catalog_path.is_absolute():
+            catalog_path = base / catalog_path
+        verified[artifact_id] = hcp_artifacts.verify_artifact_bundle(
+            requirements[artifact_id],
+            artifact_path,
+            catalog_path,
+            expected_artifact_sha256=entry['artifact_sha256'],
+            expected_catalog_sha256=entry['catalog_sha256'],
+        )
+    profile = hcp_artifacts.verify_artifact_set(
+        verified, include_custom_cortical_extension=include_custom
+    )
+    profile['artifact_set_manifest'] = str(path)
+    profile['verified_artifacts'] = {
+        artifact_id: {
+            'role': verified[artifact_id].role,
+            'region_count': verified[artifact_id].region_count,
+            'artifact_sha256': verified[artifact_id].sha256,
+            'catalog_sha256': verified[artifact_id].catalog_sha256,
+            'size_bytes': verified[artifact_id].size_bytes,
+            'region_labels': list(verified[artifact_id].region_labels),
+        }
+        for artifact_id in sorted(verified)
+    }
+    return profile
 
 
 def _key(path: Path) -> bytes:
@@ -154,9 +225,27 @@ def main(argv: list[str] | None = None) -> int:
     hcp = sub.add_parser('hcp-preflight', help='Validate a local HCP-MMP1.0 tractography connectome and physical delay profile')
     hcp.add_argument('--connectome', type=Path, required=True)
     hcp.add_argument('--output', type=Path)
-    hcp.add_argument('--cortical-nodes', type=int, default=hcp_connectome.SUPER_BRAIN_PDF_CORTICAL_NODES)
+    hcp.add_argument('--cortical-nodes', type=int, default=hcp_connectome.HCP_MMP1_CORTICAL_NODES)
     hcp.add_argument('--subcortical-nodes', type=int, default=hcp_connectome.HCP_SUBCORTICAL_NODES)
     hcp.add_argument('--max-edges', type=int, default=hcp_connectome.MAX_CONNECTOME_EDGES)
+    har = sub.add_parser('hcp-artifact-requirements', help='Print hash-pinned HCP artifact staging requirements')
+    har.add_argument('--output', type=Path)
+    has = sub.add_parser('hcp-artifact-set', help='Verify independently pinned HCP atlases, extensions and tractography source')
+    has.add_argument('--manifest', type=Path, required=True)
+    has.add_argument('--output', type=Path, required=True)
+    hh = sub.add_parser('hcp-harmonics', help='Compute and validate 256 sparse symmetric graph harmonics for the verified 454-node profile')
+    hh.add_argument('--connectome', type=Path, required=True)
+    hh.add_argument('--artifact-manifest', type=Path, required=True)
+    hh.add_argument('--output', type=Path, required=True)
+    hh.add_argument('--cortical-nodes', type=int, default=hcp_connectome.SUPER_BRAIN_PDF_CORTICAL_NODES)
+    hh.add_argument('--subcortical-nodes', type=int, default=hcp_connectome.HCP_SUBCORTICAL_NODES)
+    hh.add_argument('--harmonics', type=int, default=hcp_connectome.HCP_HARMONICS)
+    hh.add_argument('--tolerance', type=float, default=1e-9)
+    hh.add_argument('--max-edges', type=int, default=hcp_connectome.MAX_CONNECTOME_EDGES)
+    dc = sub.add_parser('dint-calibrate', help='Fit the explicit 64x260 DINT Server-v1 coefficient interface from supervised local data')
+    dc.add_argument('--dataset', type=Path, required=True)
+    dc.add_argument('--output', type=Path, required=True)
+    dc.add_argument('--regularization', type=float, default=1e-4)
     run = sub.add_parser('run-local', help='Call a verified local llama-server ID and audit output')
     run.add_argument('--prompt-file', type=Path, required=True)
     run.add_argument('--output', type=Path, required=True)
@@ -266,6 +355,56 @@ def main(argv: list[str] | None = None) -> int:
             result = hcp_connectome.connectome_report(connectome)
             if args.output:
                 _write_json(args.output, result)
+        elif args.command == 'hcp-artifact-requirements':
+            result = hcp_artifacts.artifact_requirements_manifest()
+            if args.output:
+                _write_json(args.output, result)
+        elif args.command == 'hcp-artifact-set':
+            result = _verify_hcp_artifact_manifest(args.manifest)
+            _write_json(args.output, result)
+        elif args.command == 'hcp-harmonics':
+            if args.cortical_nodes != hcp_connectome.SUPER_BRAIN_PDF_CORTICAL_NODES:
+                raise ValueError('This production command requires 407 cortical nodes: 360 standard + 47 custom')
+            if args.subcortical_nodes != hcp_connectome.HCP_SUBCORTICAL_NODES:
+                raise ValueError('This production command requires exactly 47 subcortical nodes')
+            artifact_profile = _verify_hcp_artifact_manifest(args.artifact_manifest)
+            if artifact_profile.get('total_regions') != hcp_connectome.HCP_NODE_COUNT:
+                raise ValueError('Verified artifact profile does not match the 454-node Super-Brain graph')
+            connectome = hcp_connectome.load_hcp_connectome_document(
+                _read_json(args.connectome, max_bytes=64 * 1024 * 1024),
+                expected_cortical_nodes=args.cortical_nodes,
+                expected_subcortical_nodes=args.subcortical_nodes,
+                max_edges=args.max_edges,
+            )
+            binding_report = hcp_artifacts.verify_connectome_artifact_binding(
+                connectome, artifact_profile
+            )
+            components = hcp_connectome.connected_components(connectome)
+            if len(components) != 1:
+                raise ValueError('Production harmonic generation requires one connected component')
+            solver = hcp_spectral.create_scipy_eigsh_solver(tolerance=args.tolerance)
+            basis, report = hcp_spectral.build_production_harmonic_basis(
+                connectome, solver=solver, harmonic_count=args.harmonics
+            )
+            result = {
+                'schema': 'omega.hcp_harmonics_run.v1',
+                **report,
+                'profile': artifact_profile,
+                'connectome_source_binding': binding_report,
+                'connectome_sha256': connectome.payload_sha256,
+                'connectome_components': len(components),
+                'basis': {
+                    'eigenvalues': list(basis.eigenvalues),
+                    'eigenvectors': [list(row) for row in basis.eigenvectors],
+                },
+            }
+            _write_json(args.output, result)
+        elif args.command == 'dint-calibrate':
+            result = dint_calibration.calibrate_dint_coefficients(
+                _read_json(args.dataset, max_bytes=64 * 1024 * 1024),
+                regularization=args.regularization,
+            )
+            _write_json(args.output, result)
         elif args.command == 'manifest':
             result = merkle.make_manifest(args.source, chunk_size=args.chunk_mib * 1024 * 1024)
             _write_json(args.output, result)

@@ -69,6 +69,7 @@ def make_document(
         "provenance": {
             "atlas_id": "HCP-MMP1.0",
             "atlas_version": "1.0",
+            "atlas_core_sha256": hashlib.sha256(b"HCP-MMP1.0-core-fixture").hexdigest(),
             "cortical_extension": "Super-Brain-custom-cortical-extension-fixture",
             "cortical_extension_sha256": hashlib.sha256(b"cortical-extension-fixture").hexdigest(),
             "subcortical_extension": "HCP-subcortical-47-v1",
@@ -127,6 +128,13 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
             )
         document["provenance"].pop("cortical_extension")
         document["provenance"].pop("cortical_extension_sha256")
+        missing_core_pin = dict(document)
+        missing_core_pin["provenance"] = dict(document["provenance"])
+        missing_core_pin["provenance"].pop("atlas_core_sha256")
+        with self.assertRaises(HCPConnectomeError):
+            load_hcp_connectome_document(
+                missing_core_pin, expected_cortical_nodes=360, expected_subcortical_nodes=47
+            )
         connectome = load_hcp_connectome_document(
             document, expected_cortical_nodes=360, expected_subcortical_nodes=47
         )
@@ -137,6 +145,11 @@ class HCPConnectomeIngestionTests(unittest.TestCase):
         self.assertEqual(connectome.nodes[360].source_group, "subcortical_extension")
         report = connectome_report(connectome)
         self.assertEqual(report["atlas"]["profile"], "HCP-MMP1.0-360")
+        self.assertEqual(
+            report["atlas"]["atlas_core_sha256"],
+            document["provenance"]["atlas_core_sha256"],
+        )
+        self.assertFalse(report["atlas"]["atlas_core_hash_verified"])
         self.assertEqual(
             report["atlas"]["internal_node_id_layout"]["standard_hcp_mmp1"], [0, 359]
         )

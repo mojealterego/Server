@@ -110,7 +110,7 @@ class HCPConnectomeCliTests(unittest.TestCase):
             with redirect_stderr(stderr):
                 code = main(["hcp-preflight", "--connectome", str(input_path)])
             self.assertEqual(code, 1)
-            self.assertIn("Expected 454 atlas nodes", stderr.getvalue())
+            self.assertIn("Expected 407 atlas nodes", stderr.getvalue())
 
 
 if __name__ == "__main__":

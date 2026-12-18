@@ -1,0 +1,59 @@
+{
+  "schema": "omega.hcp_artifact_requirements.v1",
+  "status": "BLOCKED_ARTIFACTS_NOT_STAGED",
+  "download_policy": "MANUAL_OR_AUTHORIZED_STAGING_ONLY",
+  "artifacts": [
+    {
+      "artifact_id": "hcp-mmp1.0-cortical-core",
+      "role": "cortical_core",
+      "expected_region_count": 360,
+      "source_family": "HCP-MMP1.0",
+      "required": true,
+      "standard_atlas": true,
+      "hemisphere_counts": {"L": 180, "R": 180},
+      "expected_sha256": null,
+      "staged_path": null,
+      "status": "NOT_STAGED"
+    },
+    {
+      "artifact_id": "super-brain-custom-cortical-extension",
+      "role": "custom_cortical_extension",
+      "expected_region_count": 47,
+      "source_family": "Super-Brain custom extension",
+      "required": false,
+      "standard_atlas": false,
+      "expected_sha256": null,
+      "staged_path": null,
+      "status": "NOT_STAGED"
+    },
+    {
+      "artifact_id": "super-brain-subcortical-extension",
+      "role": "subcortical_extension",
+      "expected_region_count": 47,
+      "source_family": "Operator-supplied subcortical extension",
+      "required": true,
+      "standard_atlas": false,
+      "expected_sha256": null,
+      "staged_path": null,
+      "status": "NOT_STAGED"
+    },
+    {
+      "artifact_id": "hcp-tractography-454-connectome",
+      "role": "tractography_source",
+      "expected_region_count": 454,
+      "source_family": "Operator-supplied HCP tractography",
+      "required": true,
+      "standard_atlas": false,
+      "expected_sha256": null,
+      "staged_path": null,
+      "status": "NOT_STAGED"
+    }
+  ],
+  "limitations": [
+    "No atlas or tractography bytes are bundled by this repository.",
+    "The 47 custom cortical nodes are not part of standard HCP-MMP1.0.",
+    "The subcortical extension is a distinct source and must be pinned independently.",
+    "Region-index sidecars must be separately pinned and structurally validated.",
+    "Structural sidecar validation does not independently attest source-label correspondence."
+  ]
+}
