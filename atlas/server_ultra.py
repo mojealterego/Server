@@ -103,7 +103,9 @@ def plan_compute(workloads_document: Any, resources_document: Any) -> dict:
                 continue
             if w["zero_cost_only"] and not r["zero_cost"]:
                 continue
-            if w["privacy"] == "local_only" and r["kind"] == "remote_llm":
+            # local_only is a trust-boundary requirement, not a provider-name heuristic.
+            # A resource may be remote even when its kind is "gpu", "llm" or "simulator".
+            if w["privacy"] == "local_only" and r["trust_domain"] != "local":
                 continue
             if w["privacy"] == "trusted_only" and r["trust_domain"] == "untrusted":
                 continue
