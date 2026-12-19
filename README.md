@@ -4,7 +4,7 @@ Server Ultra introduces the shared control/compute/data architecture, a determin
 
 The repository catalog now contains 17 records: 15 GitHub repository metadata/HEAD snapshots verified on 2026-12-19 and 2 unresolved targets (Omega-X-Evolution and NewGPT on GitLab). Metadata verification does not mean API integration or runtime access. Provider names remain adapter contracts, not proof of live connectivity.
 
-The scheduler privacy boundary now enforces local trust for `local_only`, fail-closed trusted domains for `trusted_only`, and strict string validation for policy inputs. The focused Server Ultra suite has 19 tests; 22/22 passed in a local isolated harness reconstructed from current GitHub source blobs. Full clean-checkout regression remains NOT_RUN and U0 is not closed.
+The scheduler privacy boundary now enforces local trust for `local_only`, fail-closed trusted domains for `trusted_only`, and strict string validation for policy inputs. The focused Server Ultra suite has 22 tests; 22/22 passed in a local isolated harness reconstructed from current GitHub source blobs. Full clean-checkout regression remains NOT_RUN and U0 is not closed.
 
 Full findings: [Server Ultra audit 2026-12-19](docs/SERVER_ULTRA_AUDIT_2026-12-19.md). The stage-by-stage implementation and exit criteria are in [Server Ultra roadmap](docs/ROADMAP_SERVER_ULTRA.md).
 
