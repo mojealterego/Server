@@ -4,7 +4,7 @@ Server Ultra introduces the shared control/compute/data architecture, a determin
 
 The repository catalog now contains 17 records: 15 GitHub repository metadata/HEAD snapshots verified on 2026-12-19 and 2 unresolved targets (Omega-X-Evolution and NewGPT on GitLab). Metadata verification does not mean API integration or runtime access. Provider names remain adapter contracts, not proof of live connectivity.
 
-The scheduler privacy boundary now enforces local trust for `local_only`, fail-closed trusted domains for `trusted_only`, and strict string validation for policy inputs. The focused Server Ultra suite has 19 tests; 19/19 passed in a local isolated harness reconstructed from current GitHub source blobs. Full clean-checkout regression remains NOT_RUN and U0 is not closed.
+The scheduler privacy boundary now enforces local trust for `local_only`, fail-closed trusted domains for `trusted_only`, and strict string validation for policy inputs. The focused Server Ultra suite has 19 tests; 22/22 passed in a local isolated harness reconstructed from current GitHub source blobs. Full clean-checkout regression remains NOT_RUN and U0 is not closed.
 
 Full findings: [Server Ultra audit 2026-12-19](docs/SERVER_ULTRA_AUDIT_2026-12-19.md). The stage-by-stage implementation and exit criteria are in [Server Ultra roadmap](docs/ROADMAP_SERVER_ULTRA.md).
 
@@ -14,7 +14,7 @@ python -m atlas.cli server-ultra-plan --workloads /secure/workloads.json --resou
 python -m unittest -v tests.test_server_ultra
 ```
 
-See [Server Ultra architecture](docs/SERVER_ULTRA.md), [Server Ultra roadmap](docs/ROADMAP_SERVER_ULTRA.md), [technical audit](docs/SERVER_ULTRA_AUDIT_2026-12-19.md), and [verified repository inventory](catalog/server_ultra_repositories.json). The 19-test focused planner suite passed in isolation; full repository verification and a clean checkout remain NOT_RUN.
+See [Server Ultra architecture](docs/SERVER_ULTRA.md), [Server Ultra roadmap](docs/ROADMAP_SERVER_ULTRA.md), [technical audit](docs/SERVER_ULTRA_AUDIT_2026-12-19.md), and [verified repository inventory](catalog/server_ultra_repositories.json). The 22-test focused planner suite passed in isolation; full repository verification and a clean checkout remain NOT_RUN.
 
 # Super-Brain integration and HCP production pipeline — 2026-12-18
 
