@@ -11,10 +11,11 @@
 - [x] Deterministyczny planer CPU/GPU/NPU/LLM z limitami pamięci, współbieżności, prywatności i kosztu.
 - [x] Plan SMBv (Server Multi-Backend Volume) nad SMB3.1.1 + CAS; tylko plan, pełne kopie w niezależnych domenach awarii.
 - [x] Kalkulator shardowania wag Super-Brain z wyrównaniem i bez generowania wag.
-- [x] Wzmocnienie granicy `local_only`: kwalifikacja wyłącznie zasobów w lokalnej domenie zaufania, niezależnie od deklarowanego rodzaju CPU/GPU/LLM.
+- [x] Wzmocnienie granicy `local_only`: wymagaj `trust_domain=local` i blokuj `remote_llm`, niezależnie od deklarowanego rodzaju pozostałych zasobów.
 - [x] Fail-closed dla `trusted_only`: dopuszczalne są wyłącznie jawne domeny `local` i `trusted`; nieznane etykiety są blokowane.
 - [x] Walidacja typów wejściowych `kind` i `privacy`; błędne tablice/obiekty kończą się `UltraError`.
-- [x] Dodanie regresyjnych testów granic zaufania, trybu offline i polityki kosztowej (19 testów focused: 19/19 PASS w lokalnym wyodrębnionym harnessie).
+- [x] Usprawnienie planera SMBv: pełna walidacja inventory przed wyborem, pomijanie niewystarczającej pojemności/niezgodnego transportu i jawny raport przyczyn pominięcia.
+- [x] Dodanie regresyjnych testów granic zaufania, trybu offline, polityki kosztowej i wyboru celów SMBv (22 testy focused: 22/22 PASS w lokalnym wyodrębnionym harnessie).
 - [ ] Pełna regresja aktualnego `main` przez `tools/verify.sh` i czysty checkout (blokada środowiskowa w audycie; nie uznawać wąskiego testu za pełną weryfikację).
 - [ ] Uruchomienie testów w czystym checkout i pełnej regresji (testy dodane, wykonanie nadal niepotwierdzone).
 
