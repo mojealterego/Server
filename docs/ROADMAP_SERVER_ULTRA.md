@@ -1,62 +1,112 @@
-# Server Ultra roadmap — 2026-12-18
+# Server Ultra roadmap — 2026-12-19
+
+> Źródło statusu: [audyt techniczny 2026-12-19](SERVER_ULTRA_AUDIT_2026-12-19.md). Ten plik jest główną roadmapą etapów U0–U7. Pozycja oznacza wdrożony kod, a nie automatycznie wykonany test lub kwalifikację produkcyjną.
 
 ## U0 — wspólna warstwa planowania i architektury (wdrożone źródłowo)
 - [x] Manifest Server Ultra i podział na płaszczyzny control/compute/data/observability.
 - [x] Seed rejestru repozytoriów GitHub/GitLab z polityką bez kasowania i bez tworzenia gałęzi.
+- [x] Snapshot metadanych i HEAD dla 15 repozytoriów GitHub; 2 wpisy pozostają nierozstrzygnięte (Omega-X-Evolution 404, NewGPT GitLab lookup 404). Snapshot nie oznacza integracji API.
+- [x] Rozdzielenie rzeczywistego OMEGA-X/NeuroMesh od nierozstrzygniętego wpisu Omega-X-Evolution; brak automatycznego podstawiania podobnych nazw.
 - [x] Kontrakt adapterów modeli i runtime'ów; statusy nie udają aktywnego połączenia.
 - [x] Deterministyczny planer CPU/GPU/NPU/LLM z limitami pamięci, współbieżności, prywatności i kosztu.
 - [x] Plan SMBv (Server Multi-Backend Volume) nad SMB3.1.1 + CAS; tylko plan, pełne kopie w niezależnych domenach awarii.
 - [x] Kalkulator shardowania wag Super-Brain z wyrównaniem i bez generowania wag.
 - [x] Wzmocnienie granicy `local_only`: kwalifikacja wyłącznie zasobów w lokalnej domenie zaufania, niezależnie od deklarowanego rodzaju CPU/GPU/LLM.
-- [x] Dodanie regresyjnych testów granic zaufania, trybu offline i polityki kosztowej.
+- [x] Fail-closed dla `trusted_only`: dopuszczalne są wyłącznie jawne domeny `local` i `trusted`; nieznane etykiety są blokowane.
+- [x] Walidacja typów wejściowych `kind` i `privacy`; błędne tablice/obiekty kończą się `UltraError`.
+- [x] Dodanie regresyjnych testów granic zaufania, trybu offline i polityki kosztowej (19 testów focused: 19/19 PASS w lokalnym wyodrębnionym harnessie).
+- [ ] Pełna regresja aktualnego `main` przez `tools/verify.sh` i czysty checkout (blokada środowiskowa w audycie; nie uznawać wąskiego testu za pełną weryfikację).
 - [ ] Uruchomienie testów w czystym checkout i pełnej regresji (testy dodane, wykonanie nadal niepotwierdzone).
 
 ## U1 — Model Mesh
-- [ ] Adaptery wykonawcze dla llama.cpp, Ollama, vLLM, Transformers, ONNX Runtime, OpenAI-compatible, Hugging Face Hub, MLX, ExecuTorch, QNN i Lava.
-- [ ] Capability probing, zdrowie endpointów, limity, retry z idempotency key, circuit breaker.
-- [ ] Bezpieczny katalog modeli: SHA-256/Merkle, licencja, źródło, format, kwantyzacja, wymagania pamięci, zgodność runtime.
-- [ ] Offline-first i jawne rozróżnienie darmowych, lokalnych, płatnych oraz nieznanych kosztów.
+- [ ] Wersjonowany kontrakt domenowy adaptera: provider/model/runtime ID, API version, capability set, locality, trust domain, cost class, privacy class, limits, timeout, cancellation i idempotency support.
+- [ ] Wspólny Model Manifest: canonical source, immutable revision, SHA-256/Merkle, license/SPDX, lineage, tokenizer, format, quantization, tensor layout, context limit, memory estimate i allowed use.
+- [ ] Adapter llama.cpp: local HTTP/CLI, health/capability probe, model pin, stop/cancel, token streaming, bounded context i deterministic simulator.
+- [ ] Adapter Ollama z lokalnym inventory, tag/digest pinning, health, queue state i testami offline.
+- [ ] Adapter vLLM / OpenAI-compatible z allowlistą endpointów, TLS, timeoutami, auth redaction, usage/cost limits i explicit remote privacy consent.
+- [ ] Adapter Transformers + Hugging Face Hub: cache lokalny, revision commit pin, gated-license checks, offline mode i no implicit download.
+- [ ] Adapter ONNX Runtime z provider selection, operator coverage, execution provider diagnostics i bounded tensor shapes.
+- [ ] Adaptery MLX, ExecuTorch, Qualcomm QNN i Intel Lava jako osobne, sprzętowo kwalifikowane pluginy; brak deklaracji dostępności na podstawie samej nazwy.
+- [ ] Capability probing i health state machine: UNKNOWN/READY/DEGRADED/OFFLINE/BLOCKED/ERROR; brak fail-open.
+- [ ] Retry tylko dla operacji bezpiecznych/idempotentnych; idempotency key, exponential backoff+jitter, deadline propagation, circuit breaker i per-provider concurrency budgets.
+- [ ] Cache modeli i rezultatów oparty na CAS, checksum, licencji, rozmiarze i polityce TTL; atomowe staging/rollback.
+- [ ] Offline-first: lokalne modele bez sieci, provider offline simulation, jawne klasy FREE_LOCAL/FREE_TIER/PAID/UNKNOWN; zero-cost nie może być domyślną wartością.
+- [ ] Testy kontraktowe i fault injection per adapter: offline, timeout, 429/5xx, invalid response, cancellation, stale model pin, corrupted artifact i credential leak.
+- [ ] U1 exit gate: co najmniej dwa rzeczywiście działające adaptery lokalne oraz jeden adapter remote opt-in, wszystkie przechodzące kontrakty; reszta pozostaje jawnie NOT_IMPLEMENTED.
 
 ## U2 — Compute Fabric
-- [ ] Rzeczywista telemetria CPU/RAM/GPU/NPU/temperatur i dostępnej pamięci.
-- [ ] Scheduler z preemption, kolejką, affinity, NUMA, batching i memory pressure.
-- [ ] Benchmarki p50/p95/p99, token/s, tokens/J, cold/warm start i stabilność sustained.
-- [ ] Testy symulacyjne awarii, offline, timeout, przeciążenia i konfliktu rezerwacji.
+- [ ] Adaptery telemetrii z timestampem, źródłem, TTL i confidence: CPU core/topology/load, RAM/swap/cgroup, GPU VRAM/utilization/temperature, NPU availability, battery/power i disk I/O.
+- [ ] Rozdzielenie REAL_MEASUREMENT / OS_ESTIMATE / DECLARED_CAPACITY / SIMULATED; scheduler nie może traktować deklaracji jako pomiaru.
+- [ ] Normalizacja topologii NUMA/CPU affinity, GPU UUID/CUDA-visible index, NPU backend i współdzielonego RAM/VRAM.
+- [ ] Reservation ledger z lease, fencing epoch, TTL, compare-and-swap i conflict detection; ponowna próba tylko po zwolnieniu rezerwacji.
+- [ ] Kolejka z priorytetami, aging, per-tenant quotas, admission control, preemption, cancellation, backpressure i fairness.
+- [ ] Memory-aware placement: peak allocation, KV-cache budget, fragmentation, model residency, cold/warm cache i spill/offload tiers.
+- [ ] Thermal/power guard, sustained throughput, throttling detection i bezpieczne stop/degrade; brak wymuszania pracy ponad granice urządzenia.
+- [ ] Batch scheduler i affinity tylko wtedy, gdy benchmark potwierdza poprawę P95 bez pogorszenia fairness i stabilności.
+- [ ] Benchmarki p50/p95/p99, TTFT, tokens/s, tokens/J, cold/warm start, queue wait, peak RAM/VRAM, temp/power i sustained 30–60 min.
+- [ ] Fault simulations: node offline, stale telemetry, timeout, memory pressure, OOM, temperature throttle, duplicate lease, lost ACK, cancellation race i provider overload.
+- [ ] U2 exit gate: telemetry snapshot signed/pinned, deterministic plan, correct resource reservations, concurrency/fault suites and measured device profiles; hardware-specific claims require real device evidence.
 
 ## U3 — SMBv i pamięć masowa
-- [ ] Produkcyjny manifest wolumenów i polityka failure-domain placement.
-- [ ] Integracja z istniejącym CAS/Merkle, replication mesh, receipts i storage recovery.
-- [ ] Rzeczywisty SMB3.1.1 negotiate/sign/encrypt E2E, read-back i integrity audit.
-- [ ] Testy odłączenia, utraty ACK, częściowego zapisu, pełnego wolumenu i odtwarzania.
-- [ ] Opcjonalne profile erasure coding dopiero po osobnej walidacji; nie mieszać z kopiami.
+- [ ] Produkcyjny manifest wolumenów: volume UUID, backend identity, dialect, encryption/signing policy, failure domain, capacity, free space, mount/session state i version.
+- [ ] Integracja z CAS/Merkle, replication mesh, immutable receipts, snapshots, retention i storage recovery.
+- [ ] Wirtualny namespace i routing chunków, content-addressed keys, atomic publish/commit i read-after-write verification.
+- [ ] Rzeczywisty SMB3.1.1 negotiate/sign/encrypt E2E z przypiętym peer identity; osobne testy SMB channel simulation nie zastępują tego etapu.
+- [ ] Recovery matrix: utrata węzła, domeny, sesji, klucza, ACK, częściowego chunku, manifestu, pełnego wolumenu i konfliktu replik.
+- [ ] Idempotentny write protocol: operation ID, lease/fencing, transaction journal, retry-safe commit, repair queue i conflict quarantine.
+- [ ] Testy niezależności failure domains; trzy nazwy udziałów na jednym storage pool nie liczą się jako trzy domeny awarii.
+- [ ] Benchmark throughput/latency/read-amplification/repair time i integrity scan na realnym SMB oraz symulatorze (raporty rozdzielone).
+- [ ] Opcjonalne profile erasure coding dopiero po osobnej walidacji; nie mieszać z full-copy replication.
+- [ ] U3 exit gate: real write+read-back+hash proof, injected-fault recovery, replication receipts and repeatable RPO/RTO report.
 
 ## U4 — Super-Brain weights
-- [ ] Zamrożony spec modelu: parametry, architektura, tokenizer, konteksty, licencje i dane treningowe.
-- [ ] Trening/finetuning pipeline z checkpointami, resume, deterministycznymi manifestami i eval.
-- [ ] Format shardów, alignment, checksum, podpisy, delta-download i cache.
-- [ ] Testy jakości po kwantyzacji BF16/FP8/INT8/INT4/MXFP4 i selektywnych aktywacjach.
-- [ ] Brak automatycznej akceptacji wag bez held-out evaluation i niezależnej reprodukcji.
+- [ ] Zamrożony, podpisany spec: warianty, parametry, architektura, tensor groups, tokenizer, context window, modality streams, licenses, dataset provenance i training objectives.
+- [ ] Weryfikacja rzeczywistych plików wag: header parser, tensor names/shapes/dtypes, shard map, total parameter count, byte count, SHA-256/Merkle i lineage.
+- [ ] Provenance/License gate przed stagingiem; zakaz komercyjnego użycia wag bez potwierdzonej licencji; kwarantanna plików bez pochodzenia.
+- [ ] Reprodukowalny training/finetuning pipeline: data manifest, split isolation, deterministic seed, optimizer config, checkpoint/resume, crash recovery i audit log.
+- [ ] Shard format z alignment, per-shard checksums, signed manifest, chunked delta-download, CAS cache i atomic installation.
+- [ ] Kwalifikacja BF16/FP8/INT8/INT4/MXFP4: model quality, numerical drift, memory peak, throughput, energy and hardware compatibility.
+- [ ] Held-out evaluation bez leakage, independent reproduction, regression against baseline, safety/robustness and approval ledger.
+- [ ] U4 exit gate: verified weight set with legal provenance, reproducible training/evaluation evidence and independently checked manifest; no invented/fake checkpoints.
 
 ## U5 — Super-Brain runtime
-- [ ] Model parallelism, tensor/expert/pipeline parallelism i KV-cache manager.
-- [ ] CPU/GPU/NPU routing, speculative decoding i batch scheduler.
-- [ ] Multi-node inference, failover i memory tiering.
-- [ ] E2E dla długiego kontekstu, multimodalności, narzędzi i agentów.
+- [ ] Runtime lifecycle: load/validate/warmup/serve/drain/unload/restore with signed model pin and resource lease.
+- [ ] Model, tensor, expert and pipeline parallelism with topology-aware placement and communication budget.
+- [ ] KV-cache manager with per-tenant isolation, paging, admission, eviction, prefix reuse and memory accounting.
+- [ ] CPU/GPU/NPU routing, speculative decoding, continuous batching, streaming, cancellation and backpressure.
+- [ ] Multi-node inference, checkpointed session recovery, node failover, memory tiering and degraded mode.
+- [ ] Multimodal preprocess/postprocess, tool permission model, agent sandbox and durable trace/audit.
+- [ ] E2E: long context, concurrent tenants, modality failures, tool injection, network partition, node restart, OOM and failover.
+- [ ] U5 exit gate: approved weight set, reproducible tokens/s and P95, memory/thermal envelope, fault recovery and quality non-regression.
 
 ## U6 — APEX-TWIN v2
-- [ ] Odtwarzalny model VCMA/VGSOT i statystyczna kalibracja floty.
-- [ ] HZO-FeFET/ECRAM + rzadki solver KCL i dryft.
-- [ ] Conformal-CBF z formalnymi założeniami i sprawdzonymi granicami.
-- [ ] MXFP4 E2M1/E8M0 zgodne z formatem i testami referencyjnymi.
-- [ ] SpikySSM/Sigma-Delta QAT z benchmarkiem jakości/energii.
-- [ ] Raporty oddzielające model analityczny, symulację, emulator i pomiar krzemowy.
+- [ ] Zdefiniować problem, jednostki, zakres parametrów, źródła i uncertainty budget dla VCMA/VGSOT.
+- [ ] Odtwarzalny model VCMA/VGSOT, kalibracja floty i testy wrażliwości/Monte Carlo.
+- [ ] HZO-FeFET/ECRAM: model przełączania, drift, noise, retention, endurance i rzadki solver KCL.
+- [ ] Conformal-CBF z jawnymi założeniami, regionem ważności, coverage guarantees i formal tests.
+- [ ] MXFP4 E2M1/E8M0: reference encode/decode, rounding, saturation, NaN/Inf, golden vectors i porównanie błędu.
+- [ ] SpikySSM/Sigma-Delta QAT z kontrolą jakości, energii, stabilności numerycznej i sustained throughput.
+- [ ] Testy graniczne i niezależne implementacje referencyjne; jawne oznaczenia ANALYTICAL/SIMULATED/EMULATED/SILICON_MEASURED.
+- [ ] U6 exit gate: reprodukowalne benchmarki z wersją solvera, seed, parametrami i źródłem każdego pomiaru; brak twierdzeń o układach fizycznych bez danych krzemowych.
 
 ## U7 — integracja repozytoriów i release
-- [ ] Weryfikacja canonical URL, branch, access, commit pin i zależności każdego repozytorium.
-- [ ] Kontrakty API/eventów i adaptery między repozytoriami.
-- [ ] Testy kontraktowe, integracyjne i E2E; offline/fault injection.
-- [ ] SBOM, podpisy artefaktów, skan sekretów, rollback i release gates.
-- [ ] Wydanie tylko po pełnym clean-checkout verification.
+- [ ] Dla każdego repo: canonical URL, host, default branch, visibility/access, HEAD SHA, license, dependency list, version and owner.
+- [ ] Rozdzielić REPOSITORY_DISCOVERED / METADATA_VERIFIED / SOURCE_VERIFIED / CONTRACT_TESTED / INTEGRATED / RELEASE_QUALIFIED; nie przeskakiwać statusów.
+- [ ] Wersjonowane API/event contracts, schemas, auth scopes, idempotency, retries, deadlines, error model and deprecation policy.
+- [ ] Adaptery repozytoriów i test doubles; brak dowolnego wykonania skryptów i brak automatycznych zapisów bez approval scope.
+- [ ] Testy kontraktowe, integracyjne i E2E w izolowanych środowiskach; offline, timeout, auth expiry, corrupted response, duplicate request and rollback.
+- [ ] SBOM, dependency/license scan, secret scan, artifact attestations/signatures, provenance, immutable release notes and rollback rehearsal.
+- [ ] Release gates wiążące commit SHA, test reports, source fingerprint, package checksum and approval record.
+- [ ] U7 exit gate: każdy zintegrowany komponent ma przypięty commit i przechodzi testy kontraktowe; cała paczka przechodzi clean-checkout verification.
+
+## Zależności i kolejność
+
+- U0 musi przejść pełną regresję przed uznaniem fundamentu za zamknięty.
+- U1 kontraktuje modele i endpointy, z których U2 korzysta przy planowaniu wykonania; adaptery modelowe nie mogą omijać Compute Fabric.
+- U3 dostarcza trwały CAS/SMBv dla shardów U4; nie wdrażać dużych artefaktów wag bez read-back i integrity proof.
+- U4 musi dostarczyć legalnie i technicznie zweryfikowany zestaw wag przed U5.
+- U6 jest osobnym torem badawczym i nie blokuje podstawowego runtime'u; jego wyniki nie mogą być użyte jako pomiary sprzętowe bez dowodów.
+- U7 spina etapy i stanowi końcową bramę release, a nie zastępuje testów poszczególnych etapów.
 
 ## Niezmienniki
 - Pracujemy na main; nie tworzymy gałęzi i niczego nie kasujemy.
