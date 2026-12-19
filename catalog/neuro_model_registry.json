@@ -72,7 +72,7 @@
     "model.safetensors"
   ],
   "local_only": true,
-  "runtime_status": "PRECHECK_ONLY_NOT_EXECUTOR",
+  "runtime_status": "LOCAL_EXECUTOR_IMPLEMENTED_NOT_HARDWARE_QUALIFIED",
   "allowed_purposes": [
     "research",
     "benchmark"
@@ -138,5 +138,11 @@
     "required": true,
     "unique_per_node": true,
     "bound_to_executor": true
-  }
+  },
+  "planner_status": "ADVISORY_PRECHECK_ONLY",
+  "notes": [
+    "The local Universal Brain executor is implemented in atlas/neuro_executor.py but has not been hardware-qualified on the target device.",
+    "Planner placement remains advisory precheck only; no automatic remote dispatch is authorized.",
+    "The synthetic executor tests are source coverage, not real checkpoint, target-device, GPU/NPU or clinical validation."
+  ]
 }
