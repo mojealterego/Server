@@ -7,18 +7,249 @@
     "branch_creation_allowed": false
   },
   "repositories": [
-    {"id":"server","host":"github.com","path":"mojealterego/Server","role":"core_runtime","status":"active"},
-    {"id":"digital-life","host":"github.com","path":"mojealterego/Digital-Life","role":"super_brain_and_agents","status":"integration_target"},
-    {"id":"knowledge-projects","host":"github.com","path":"mojealterego/Knowledge-and-Projects","role":"knowledge_and_model_catalog","status":"integration_target"},
-    {"id":"ocaf-runtime","host":"github.com","path":"mojealterego/OCAF-Runtime","role":"runtime","status":"integration_target"},
-    {"id":"omnitemporal-memory","host":"github.com","path":"mojealterego/Omnitemporal-memory","role":"memory","status":"integration_target"},
-    {"id":"omega-x-evolution","host":"github.com","path":"mojealterego/Omega-X-Evolution","role":"evolution_engine","status":"integration_target"},
-    {"id":"new-math-engine","host":"github.com","path":"mojealterego/New-Math-Engine","role":"mathematics","status":"integration_target"},
-    {"id":"synapse","host":"github.com","path":"mojealterego/Synapse","role":"game_and_agent_platform","status":"integration_target"},
-    {"id":"cisza","host":"github.com","path":"mojealterego/Cisza","role":"application","status":"integration_target"},
-    {"id":"nem-master","host":"github.com","path":"mojealterego/Nem-master","role":"application","status":"integration_target"},
-    {"id":"adultcam-omega","host":"github.com","path":"mojealterego/AdultCam-Omega-","role":"streaming_platform","status":"integration_target"},
-    {"id":"newgpt","host":"gitlab.com","path":"mojealterego/NewGPT","role":"agent_platform","status":"integration_target"}
+    {
+      "id": "digital-life",
+      "host": "github.com",
+      "path": "mojealterego/Digital-Life",
+      "role": "super_brain_and_agents",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "private",
+        "head_sha": "aa2a6e035fd9439dfdcaba0f163c22713b39023b"
+      }
+    },
+    {
+      "id": "knowledge-projects",
+      "host": "github.com",
+      "path": "mojealterego/Knowledge-projects",
+      "role": "knowledge_and_model_catalog",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "private",
+        "head_sha": "d26fb174ca6e56678b331e34dc8e2187cc98c2c9"
+      }
+    },
+    {
+      "id": "ocaf-runtime",
+      "host": "github.com",
+      "path": "mojealterego/ocaf-runtime",
+      "role": "runtime",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "public",
+        "head_sha": "0e4775c2bd759c53cdd48abbe0fb11b195707e8d"
+      }
+    },
+    {
+      "id": "omnitemporal-memory",
+      "host": "github.com",
+      "path": "mojealterego/Omnitemporal-memory",
+      "role": "memory",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "private",
+        "head_sha": "6b06e8a14f8697041fab0c503cc34d4c706aca79"
+      }
+    },
+    {
+      "id": "omega-x-evolution",
+      "host": "github.com",
+      "path": "mojealterego/Omega-X-Evolution",
+      "role": "evolution_engine",
+      "status": "unresolved_404",
+      "verification": {
+        "result": "NOT_FOUND_404",
+        "checked_at": "2026-12-19",
+        "note": "Adres repozytorium zwrócił 404. Nie zastępować przez omega-x-neuromesh bez potwierdzenia tożsamości projektu."
+      }
+    },
+    {
+      "id": "new-math-engine",
+      "host": "github.com",
+      "path": "mojealterego/New-Math-Engine",
+      "role": "mathematics",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "private",
+        "head_sha": "d8674e8e916f75400f724d66001ec678874e38b7"
+      }
+    },
+    {
+      "id": "synapse",
+      "host": "github.com",
+      "path": "mojealterego/Synapse",
+      "role": "game_and_agent_platform",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "public",
+        "head_sha": "424847f102499129ca5ce2c2cde7775a2f5a549a"
+      }
+    },
+    {
+      "id": "cisza",
+      "host": "github.com",
+      "path": "mojealterego/Cisza",
+      "role": "application",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "public",
+        "head_sha": "362b22c8afadd538940005437e5774ab12653417"
+      }
+    },
+    {
+      "id": "nem-master",
+      "host": "github.com",
+      "path": "mojealterego/Nem-master",
+      "role": "application",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "public",
+        "head_sha": "a809d318ddf4d66c62b3daed0896924916bcd36d"
+      }
+    },
+    {
+      "id": "adultcam-omega",
+      "host": "github.com",
+      "path": "mojealterego/AdultCam-Omega-",
+      "role": "streaming_platform",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "public",
+        "head_sha": "cd8471d96a650ac0b1d284a58733bca1539e8c58"
+      }
+    },
+    {
+      "id": "newgpt",
+      "host": "gitlab.com",
+      "path": "mojealterego/NewGPT",
+      "role": "agent_platform",
+      "status": "access_unverified",
+      "verification": {
+        "result": "GITLAB_PROJECT_LOOKUP_404",
+        "checked_at": "2026-12-19",
+        "note": "GitLab connector nie potwierdził projektu pod tym path; wymaga poprawnego URL lub uprawnień. Repozytorium GitHub o tej samej nazwie nie jest substytutem."
+      }
+    },
+    {
+      "id": "omega-x-neuromesh",
+      "host": "github.com",
+      "path": "mojealterego/omega-x-neuromesh",
+      "role": "verification_first_ai_automation_control_plane",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "public",
+        "head_sha": "11651780a96eac458eaae3113f439bfe14b80e05",
+        "note": "Odrębne repo OMEGA-X/NeuroMesh; nie utożsamiać z Omega-X-Evolution."
+      }
+    },
+    {
+      "id": "problemy-milenijne",
+      "host": "github.com",
+      "path": "mojealterego/Problemy-milenijne",
+      "role": "mathematical_research",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "private",
+        "head_sha": "065abe9797d5b4327c7a9c19f8facbfcc8a3631e"
+      }
+    },
+    {
+      "id": "matematyka",
+      "host": "github.com",
+      "path": "mojealterego/Matematyka",
+      "role": "mathematics_and_msc2020",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "private",
+        "head_sha": "23c8990184d41e28b69e52bcc851e13512b5f92c"
+      }
+    },
+    {
+      "id": "toolneuron",
+      "host": "github.com",
+      "path": "mojealterego/ToolNeuron",
+      "role": "neural_processor_research",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "re-write",
+        "visibility": "public",
+        "head_sha": "5df5f8eaa1f199d6920ebe5cdd30cdf0db37f290",
+        "note": "Zachować branch domyślny re-write; nie tworzyć main ani nowej gałęzi."
+      }
+    },
+    {
+      "id": "agent-god-level-omega",
+      "host": "github.com",
+      "path": "mojealterego/Agent-God-Level-Omega",
+      "role": "agent_platform",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "public",
+        "head_sha": "2e57235f0df11ef6027582f352cd90fc2905c23d"
+      }
+    },
+    {
+      "id": "mcp-server-eleven-labs",
+      "host": "github.com",
+      "path": "mojealterego/MCP-Server-Eleven-Labs",
+      "role": "mcp_voice_provider_integration",
+      "status": "metadata_verified",
+      "verification": {
+        "result": "METADATA_AND_HEAD_VERIFIED",
+        "checked_at": "2026-12-19",
+        "default_branch": "main",
+        "visibility": "private",
+        "head_sha": "8931ed955b5d3d6d3b3c628cf28a872ea95a4e96"
+      }
+    }
   ],
-  "note": "Seed inventory only. Verify canonical URL, existence, branch and access before enabling sync."
+  "note": "Verified inventory snapshot, not an enabled synchronization list. Metadata checks are not integration acceptance. GitLab NewGPT and Omega-X-Evolution remain unresolved. Never substitute similarly named repositories without identity confirmation.",
+  "verification": {
+    "snapshot_date": "2026-12-19",
+    "method": "GitHub repository metadata and HEAD commit API lookups; GitLab path lookup via connected GitLab integration",
+    "meaning": "Metadata/head verification only. Does not verify repository contents, API compatibility, test status, access token scopes for runtime adapters, or cross-repository integration.",
+    "verified_count": 14,
+    "unresolved_count": 2
+  }
 }
