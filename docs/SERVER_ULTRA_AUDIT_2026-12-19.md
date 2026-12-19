@@ -47,9 +47,13 @@ Liczba plików testowych nie jest równoznaczna z pokryciem logiki krytycznej. P
 1. `local_only` wymaga `trust_domain == "local"`; nie opiera już granicy prywatności na nazwie typu CPU/GPU/LLM.
 2. `trusted_only` dopuszcza wyłącznie jawnie rozpoznane domeny `local` i `trusted`; nieznane etykiety są odrzucane.
 3. `kind` i `privacy` muszą być łańcuchami tekstowymi, dzięki czemu błędne listy/obiekty kończą się kontrolowanym `UltraError`, a nie surowym `TypeError`.
-4. Dodano testy regresyjne tych granic oraz polityki offline/kosztu.
+4. `local_only` blokuje też typ `remote_llm`, nawet jeżeli wejściowy dokument omyłkowo deklaruje domenę `local`.
+5. SMBv waliduje wszystkie rekordy wejściowe przed wyborem, pomija cele offline/niezgodne/zbyt małe i wybiera kopie wyłącznie z różnych domen awarii; raportuje powody pominięcia.
+6. Dodano testy regresyjne tych granic, polityki offline/kosztu oraz doboru celów SMBv.
 
-**Weryfikacja:** uruchomiono lokalny, wyodrębniony zestaw 19 testów dla aktualnych blobów modułu planera i odpowiadających im przypadków testowych: **19/19 PASS**. To nie jest pełna regresja repozytorium ani czysty checkout. Pełne `tools/verify.sh` nie zostało uruchomione, ponieważ środowisko audytu nie mogło rozwiązać hosta GitHub przy próbie pobrania checkoutu. U0 pozostaje otwarte do czasu pełnej weryfikacji.
+**Ograniczenie zaufania:** `trust_domain` w JSON nadal jest deklaracją wejściową, nie kryptograficznym poświadczeniem lokalizacji ani tożsamości węzła. Ponieważ planer nie uruchamia zadań, nie jest samodzielną bramą autoryzacji. Przed execution wymagane są podpisane/zweryfikowane inventory, pochodzenie telemetrii i ponowna decyzja istniejącego runtime gate.
+
+**Weryfikacja:** uruchomiono lokalny, wyodrębniony zestaw 22 testów dla aktualnej logiki planera i odpowiadających im przypadków testowych: **22/22 PASS**. To nie jest pełna regresja repozytorium ani czysty checkout. Pełne `tools/verify.sh` nie zostało uruchomione, ponieważ środowisko audytu nie mogło rozwiązać hosta GitHub przy próbie pobrania checkoutu. U0 pozostaje otwarte do czasu pełnej weryfikacji.
 
 ### U1 — Model Mesh
 
