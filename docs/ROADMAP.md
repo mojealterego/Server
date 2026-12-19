@@ -1,4 +1,736 @@
-> **Status 2026-12-19:** ten plik zachowuje historyczne checkpointy i stare wpisy. Aktualna roadmapa etapów U0–U7 znajduje się w [ROADMAP_SERVER_ULTRA.md](ROADMAP_SERVER_ULTRA.md), a pełny audyt w [SERVER_ULTRA_AUDIT_2026-12-19.md](SERVER_ULTRA_AUDIT_2026-12-19.md). Katalog repozytoriów ma 15 potwierdzonych snapshotów metadanych/HEAD i 2 wpisy nierozstrzygnięte; nie oznacza to integracji API. Raport pełnej regresji z 2026-11-15 jest nieaktualny dla obecnego drzewa.
+# SERVER ULTRA — NADRZĘDNA ROADMAPA ROZWOJU CAŁEGO EKOSYSTEMU
+
+**Wersja:** 2.0 — nadrzędny plan inżynieryjny  
+**Data snapshotu repozytorium:** 2026-12-19  
+**Repozytorium:** \`mojealterego/Server\`  
+**Gałąź docelowa:** \`main\`  
+**Status dokumentu:** ROADMAP / plan docelowy; wpis nie oznacza automatycznie implementacji ani zaliczenia testów.
+
+> Ten dokument jest nadrzędnym planem rozwoju całego Server i Server Ultra. Nie ogranicza projektu do U0–U7, nie zastępuje OMEGA-X/ATLAS i nie oznacza rozpoczęcia od zera. Rozbudowujemy istniejący system, zachowując jego moduły, historię, kontrakty i kompatybilność. Szczegółowa [roadmapa etapów Server Ultra U0–U7](ROADMAP_SERVER_ULTRA.md) jest dokumentem podrzędnym i musi być zgodna z tym planem. [Audyt techniczny z 2026-12-19](SERVER_ULTRA_AUDIT_2026-12-19.md) opisuje stan rozpoznany w tamtym snapshotcie.
+
+## 0. Misja i definicja Server Ultra
+
+Server Ultra ma stać się centralną, uniwersalną, rozproszoną platformą obliczeniową, pamięciową, modelową i agentową całego ekosystemu. Ma koordynować własne repozytoria, aplikacje, modele LLM i multimodalne, urządzenia lokalne, serwery VPS, klastry GPU/NPU/CPU, pamięć masową oraz autonomiczne procesy inżynieryjne.
+
+Nie jest to wyłącznie:
+- serwer HTTP ani zestaw endpointów;
+- katalog providerów i modeli;
+- planer, który tylko zwraca rekomendacje;
+- cienki wrapper na llama.cpp, Ollama, vLLM lub zewnętrzne API;
+- magazyn plików bez spójności, replikacji i odzyskiwania;
+- demonstrator Super-Brain bez wag i rzeczywistego runtime'u;
+- zbiór niezależnych repozytoriów połączonych samymi linkami.
+
+Docelowy Server Ultra ma łączyć **control plane, compute plane, model plane, data plane, storage plane, agent plane, memory plane, security plane i observability plane** w jeden spójny system. Warstwy mogą pracować na wielu urządzeniach i w wielu lokalizacjach, ale muszą korzystać z wersjonowanych kontraktów, wspólnej tożsamości zadań, wspólnej polityki bezpieczeństwa, spójnego rejestru zasobów oraz audytowalnych dowodów wykonania.
+
+### 0.1. Cele nadrzędne
+
+1. **Maksymalna wydajność:** minimalizacja opóźnienia, narzutu dispatchu, kopiowania danych, zimnego startu i niepotrzebnych transferów; pomiar p50/p95/p99, przepustowości, tokens/s, pamięci, energii i kosztu jednostkowego.
+2. **Skalowanie poziome i pionowe:** od telefonu/Termux i pojedynczego komputera po VPS, wiele serwerów, GPU/NPU oraz rozproszony magazyn.
+3. **Wykorzystanie całego dostępnego sprzętu:** CPU, RAM, GPU, VRAM, NPU, dyski, sieć i cache — tylko na podstawie rzeczywistych pomiarów albo jawnie oznaczonych deklaracji.
+4. **Obsługa modeli:** lokalne i zdalne LLM, VLM, embedding, rerankery, ASR/TTS, generowanie obrazu/wideo, modele naukowe i modele własne; bez fałszywych deklaracji aktywnej integracji.
+5. **Super-Brain:** infrastruktura dla bardzo dużych wag, ich pozyskiwania, walidacji, shardowania, przechowywania, aktualizacji, odtwarzania i rozproszonego wykonania.
+6. **SMBv:** autorska warstwa wielodyskowego i wielowęzłowego magazynu, a nie tylko planer pojemności lub nowy protokół sieciowy.
+7. **Odporność:** offline-first, idempotencja, retry z ograniczeniami, fencing, quorum tam, gdzie jest wymagane, replikacja, naprawa, snapshoty, backup i kontrolowany failover.
+8. **Bezpieczeństwo:** zero-trust, najmniejsze uprawnienia, izolacja tenantów i zadań, poufność danych, kontrola egressu, podpisy, audyt i bezpieczne odzyskiwanie.
+9. **Ekonomia:** priorytet dla open source, lokalnych zasobów i legalnie dostępnych bezpłatnych planów; twarde limity kosztów i brak domyślnego uruchamiania operacji płatnych.
+10. **Integracja ekosystemu:** Server jako wspólna infrastruktura dla repozytoriów, bez przejmowania ich domenowej odpowiedzialności i bez kopiowania ich kodu.
+11. **Autorskie technologie:** rozwój własnych rozwiązań ponad obecne ograniczenia wydajności i skali, ale wyłącznie z mierzalną przewagą, powtarzalnymi benchmarkami i uczciwym opisem ograniczeń.
+12. **Samodoskonalenie pod kontrolą:** agenci mogą analizować, proponować, testować i przygotowywać zmiany; publikacja, migracje danych i operacje destrukcyjne pozostają objęte jawnymi bramkami.
+
+### 0.2. Kryterium „absolutnego maksimum”
+
+„Przekraczać granice” oznacza maksymalizować mierzalne właściwości systemu, a nie obiecywać niemożliwą wydajność, darmową infrastrukturę lub nieistniejące wagi. Każda autorska optymalizacja musi mieć:
+- hipotezę i model kosztu;
+- punkt odniesienia (baseline);
+- implementację referencyjną;
+- testy poprawności i bezpieczeństwa;
+- benchmark na zdefiniowanym sprzęcie;
+- analizę pamięci, CPU/GPU/NPU, transferu i energii;
+- wynik p50/p95/p99 oraz throughput;
+- regresję jakości i kompatybilności;
+- możliwość wycofania zmiany.
+
+Optymalizacja, która poprawia średnią, ale pogarsza ogon p99, bezpieczeństwo, trwałość danych lub poprawność, nie jest automatycznie ulepszeniem.
+
+## 1. Stan bazowy i zasady interpretacji postępu
+
+### 1.1. Potwierdzony snapshot drzewa
+
+Dla migawki \`main\` o HEAD \`1ca21920600ca796782908b1e15ce80ffb9ef482\` drzewo GitHub zawierało **382 wpisy**: 64 ścieżki w \`atlas/\`, 72 w \`docs/\`, 128 w \`tests/\`, 28 w \`reports/\`, 26 w \`tools/\`, 21 w \`vps/\`, 15 w \`termux/\`, 8 w \`catalog/\`, 4 w \`cloud/\`, 6 w \`examples/\`, 2 w \`samples/\`, dwa pliki wymagań HCP/Universal Brain, główny \`requirements.txt\`, \`README.md\`, \`SHA256SUMS\`, \`.gitignore\` i katalog skryptów. Są to liczby wpisów w konkretnym snapshotcie źródłowym, nie pomiar pokrycia funkcjonalnego.
+
+Repozytorium zawiera już istotne moduły, w szczególności:
+- OMEGA-X / ATLAS: \`atlas/cli.py\`, \`planner.py\`, \`scheduler.py\`, \`dispatch.py\`, \`dispatch_worker.py\`, \`execution.py\`, \`runner.py\`;
+- bezpieczeństwo i autorytet: \`distributed_authority.py\`, \`authority_checkpoint.py\`, \`edge_enrollment.py\`, \`egress_gate.py\`, \`export_policy.py\`, \`secure_fabric.py\`, \`runtime_gate.py\`;
+- zasoby i obliczenia: \`capacity_fabric.py\`, \`gpu_fabric.py\`, \`workload_opt.py\`, \`locality_advisor.py\`, \`provider_registry.py\`, \`mesh.py\`;
+- dane: \`merkle.py\`, \`replication.py\`, \`replication_mesh.py\`, \`replication_queue.py\`, \`replication_worker.py\`, \`replication_receipt.py\`, \`replica_gateway.py\`, \`storage_fabric.py\`, \`storage_cache.py\`, \`storage_recovery.py\`, \`storage_snapshot.py\`, \`global_namespace.py\`, \`erasure_archive.py\`, \`pooled_archive.py\`, \`reed_solomon.py\`;
+- modele i mózg: \`super_brain.py\`, \`neuro_model.py\`, \`neuro_executor.py\`, \`dint_calibration.py\`, \`dint_routing.py\`, \`modality_contracts.py\`, \`multimodal.py\`, \`virtual_model.py\`, \`llama_job.py\`, \`hcp_connectome.py\`, \`hcp_spectral.py\`, \`hcp_artifacts.py\`;
+- operacje: \`failover.py\`, \`ha_authority.py\`, \`ha_checkpoint.py\`, \`phaselease.py\`, \`phaseshift.py\`, \`recovery.py\`, \`ransomware_recovery.py\`, \`quota_ledger.py\`.
+
+To jest istniejąca baza do audytu i rozbudowy. Samo występowanie modułu nie dowodzi jego kompletności, gotowości produkcyjnej ani przejścia testów. Wszelkie historyczne wyniki należy wiązać z konkretnym commit SHA, poleceniem, środowiskiem i artefaktem raportu.
+
+### 1.2. Jednoznaczne statusy
+
+Każdy element roadmapy, moduł, adapter, wdrożenie i dowód musi używać następujących statusów:
+
+| Status | Znaczenie |
+|---|---|
+| \`IMPLEMENTED_SOURCE\` | Kod znajduje się w repozytorium; nie przesądza o testach. |
+| \`TESTED_LOCAL\` | Test wykonano lokalnie na wskazanym commicie i zapisano wynik. |
+| \`INTEGRATION_TESTED\` | Potwierdzono współpracę co najmniej dwóch rzeczywistych modułów/adapterów. |
+| \`SIMULATED\` | Przeszła symulacja; nie jest to dowód działania fizycznego runtime'u. |
+| \`HARDWARE_QUALIFIED\` | Test na wskazanym, zidentyfikowanym urządzeniu i stosie sterowników. |
+| \`PRODUCTION_QUALIFIED\` | Przeszły wszystkie bramki operacyjne, bezpieczeństwa, odtwarzania i obciążenia. |
+| \`RESEARCH_ONLY\` | Koncepcja lub eksperymentalna implementacja bez kwalifikacji produkcyjnej. |
+| \`BLOCKED\` | Brak danych, sprzętu, licencji, uprawnień, źródła, środowiska lub zależności. |
+| \`NOT_RUN\` | Test lub procedura istnieje, ale nie została wykonana. |
+| \`DEPRECATED\` | Element wycofany formalnie z planem migracji; nie oznacza usunięcia bez autoryzacji. |
+
+Nie wolno zamieniać \`SIMULATED\` na \`TESTED_LOCAL\`, \`TESTED_LOCAL\` na \`HARDWARE_QUALIFIED\` ani deklaracji operatora na atestację. Każda zmiana statusu wymaga dowodu.
+
+### 1.3. Niezmienne ograniczenia repozytorium
+
+- Pracować na istniejącej gałęzi \`main\`; nie tworzyć nowych branchy.
+- Nie wykonywać force-push, resetów, czyszczenia historii ani nieautoryzowanych merge.
+- Nie usuwać istniejących plików, danych, historii, modułów ani kontraktów.
+- Przed zmianą odczytać istniejący plik, sprawdzić SHA i zależności; zmiany aktualizować sekwencyjnie.
+- Zachować zgodność wsteczną albo dostarczyć wersjonowany adapter i ścieżkę migracji.
+- Nie wprowadzać APK do repozytorium Server. Budowanie APK należy do właściwych projektów aplikacyjnych.
+- Nie kopiować całych implementacji z innych repozytoriów; używać stabilnych API, CLI, adapterów i przypiętych wersji.
+- Nie podłączać zdalnego modelu ani nie wysyłać danych bez jawnej polityki prywatności, egressu i zgody.
+- Nie uruchamiać płatnych zasobów lub transferów bez budżetu, limitu i potwierdzonej autoryzacji.
+- Nie ogłaszać ukończenia na podstawie dokumentacji, liczby plików, testów samych w sobie lub pojedynczego benchmarku.
+
+## 2. Docelowa architektura logiczna
+
+### 2.1. Warstwy platformy
+
+| Warstwa | Odpowiedzialność | Główne istniejące/planowane elementy |
+|---|---|---|
+| Control Plane | Tożsamość węzłów, rejestry, polityki, konfiguracja, wersje, tenanty i workflow | OMEGA-X, ATLAS, Distributed Authority |
+| Compute Plane | CPU/GPU/NPU, zasoby, kolejki, rezerwacje i dispatch | GPU Fabric, Capacity Fabric, Scheduler, Hybrid Dispatch |
+| Model Plane | Modele, wagi, runtime'y, API i manifesty | Model Mesh, Provider Registry, llama.cpp/Ollama/vLLM adapters |
+| Weight Plane | Wielkie wagi, shardy, checkpointy, cache i rozmieszczenie tensorów | Super-Brain Weight Fabric |
+| Data Plane | Zadania, strumienie, wyniki, DAG, kolejki i transfery | Dispatch, Workers, Multimodal, CAS |
+| Storage Plane | Wolumeny, namespace, CAS, replikacja, cache, odzyskiwanie i backup | SMBv, Storage Fabric, OMEGA-X Storage |
+| Agent Plane | Agenci, narzędzia, uprawnienia, sandbox, pamięć i orkiestracja | Agent Runtime, Tool Registry, Workflow Engine |
+| Memory Plane | Pamięć konwersacyjna, epizodyczna, semantyczna i temporalna | Omnitemporal Memory adapter, CAS, indexes |
+| Security Plane | mTLS, polityki, sekrety, podpisy, izolacja i audyt | Secure Fabric, Egress Gate, Export Policy, PHASESHIFT |
+| Observability Plane | Metryki, logi, ślady, zdarzenia, alerty i SLO | Telemetry, Audit, Reports, Benchmark Harness |
+
+Warstwy komunikują się przez wersjonowane kontrakty i zdarzenia. Każde zadanie ma stabilny \`request_id\`, \`tenant_id\`, \`idempotency_key\`, \`trace_id\`, klasę prywatności, budżet zasobów, deadline, wymagania lokalizacji, wymagania integralności i wersję kontraktu.
+
+### 2.2. Płaszczyzna sterowania i orkiestracji
+
+Docelowe komponenty:
+- **Server Control API:** stabilne API do rejestracji, planowania, uruchamiania, anulowania, statusu i pobierania wyników.
+- **Node Identity & Enrollment:** kryptograficzna tożsamość każdego hosta i urządzenia, rotacja certyfikatów, odwołanie i re-enrollment.
+- **Resource Registry:** jedno źródło prawdy o zasobach, lokalizacji, wieku pomiaru, dostępności, ograniczeniach, licencji i domenie awarii.
+- **Policy Engine:** reguły prywatności, zaufania, kosztu, retencji, priorytetów i dopuszczalnych modeli.
+- **Workflow/DAG Engine:** zależności, checkpointy, wznowienie, anulowanie, kompensacja i ślad wykonania.
+- **Queue Manager:** priorytety, tenant fairness, backpressure, dead-letter queue, retry i ograniczenia współbieżności.
+- **Scheduler/Dispatcher:** wybór lokalnego lub zdalnego węzła, rezerwacja, lease, fencing i finalny receipt.
+- **Configuration/Feature Registry:** wersjonowane konfiguracje, kill-switch, canary i rollback.
+- **Audit Ledger:** podpisany rejestr decyzji polityk, operacji na danych i wyników zadań.
+
+Planowanie i wykonanie muszą być rozdzielone typami oraz uprawnieniami. Plan jest propozycją, rezerwacja jest osobną operacją, uruchomienie wymaga admission gate, a wynik wymaga zweryfikowanego receipt.
+
+## 3. Główne tory rozwoju i kolejność realizacji
+
+Poniższe tory opisują cały Server. Etapów nie wolno przeskakiwać, jeśli istnieje zależność bezpieczeństwa, integralności danych lub poprawności. Równoległe prace są dopuszczalne wyłącznie dla niezależnych komponentów i nie mogą omijać bramek poprzedzających.
+
+### TOR A — Zachowanie i pełna integracja istniejącego OMEGA-X / ATLAS
+
+**Cel:** przekształcić istniejące, rozbudowane moduły w jedną kwalifikowaną platformę wykonawczą, bez przepisywania ich od zera.
+
+Zakres:
+- zinwentaryzować wszystkie moduły \`atlas/\`, CLI, konfiguracje, narzędzia, runbooki, raporty i testy;
+- odtworzyć graf zależności: importy, publiczne API, CLI, storage, kolejki, formaty danych, kontrakty i wersje;
+- utworzyć macierz wymaganie → moduł → kontrakt → test → dowód → ograniczenie;
+- ujednolicić identyfikatory węzłów, zadania, artefaktu, manifestu, lease i receipt;
+- spiąć planner, scheduler, dispatch, worker, runtime gate, authority, checkpoint i recovery;
+- wprowadzić wspólny lifecycle zadania: \`CREATED → VALIDATED → ADMITTED → RESERVED → RUNNING → CHECKPOINTED → SUCCEEDED/FAILED/CANCELLED\`;
+- dodać deterministyczne odzyskiwanie stanu po restarcie i ochronę przed podwójnym wykonaniem;
+- zachować odrębne kontrakty OMEGA-X v4.7/v5.x, storage track, PHASESHIFT i istniejące interfejsy;
+- uporządkować wersjonowanie API i deprecations bez kasowania kompatybilnych ścieżek;
+- połączyć audyt, podpisy, metryki i tracing przez wszystkie ścieżki wykonania.
+
+**Bramka A:** pełny graf zależności, kontrakty publiczne i macierz śledzenia wymagań; brak niekontrolowanego podwójnego wykonania; wszystkie dotychczasowe krytyczne scenariusze regresji przechodzą na czystym checkout; dowody zawierają commit SHA i środowisko.
+
+### TOR B — Universal Model Mesh (U1)
+
+**Cel:** jedna bezpieczna, rozszerzalna warstwa dla wszystkich modeli i runtime'ów, zamiast listy nazw providerów.
+
+#### B1. Kontrakt adaptera i Model Manifest
+- Wersjonowany kontrakt: provider/model/runtime ID, API version, capabilities, locality, trust domain, privacy class, cost class, limity, timeout, cancellation, streaming, idempotency i retry semantics.
+- Kanoniczny Model Manifest: źródło, immutable revision, SHA-256/Merkle, license/SPDX, lineage, tokenizer, format, quantization, tensor layout, context limit, wymagania RAM/VRAM/dysku, backend i dozwolone zastosowanie.
+- Weryfikacja integralności przed załadowaniem i po cache fill; pinowanie digestów zamiast ruchomych tagów.
+- Rozdzielenie modelu, wag, tokenizerów, adapterów LoRA, processorów i runtime'u.
+- Jawne klasy: \`FREE_LOCAL\`, \`FREE_TIER\`, \`PAID\`, \`UNKNOWN\`, \`LICENSE_BLOCKED\`.
+
+#### B2. Adaptery runtime — kolejność
+1. llama.cpp / llama-server: lokalny HTTP i CLI, mmap, model pin, capabilities, streaming tokenów, cancel, health, bounded context i symulator.
+2. Ollama: inventory, digest/tag pinning, lifecycle modelu, kolejka, concurrency, health i offline testy.
+3. vLLM / OpenAI-compatible: allowlista endpointów, TLS/mTLS, auth redaction, limity tokenów, usage/cost, timeout, retry i jawna zgoda na remote data.
+4. Hugging Face Transformers/Hub: lokalny cache, revision commit pin, gated-license checks, offline mode, blokada niejawnego downloadu, weryfikacja model card.
+5. ONNX Runtime: dobór Execution Provider, pokrycie operatorów, diagnostyka fallbacków i ograniczenia tensorów.
+6. Dalsze pluginy sprzętowe: MLX, ExecuTorch, Qualcomm QNN/Hexagon, Intel OpenVINO/Lava i inne — każde jako niezależny adapter kwalifikowany na rzeczywistym sprzęcie.
+7. Multimodalne runtime'y: VLM, image, video, ASR, TTS, embedding, reranking i modele naukowe jako jawnie typowane zadania.
+
+#### B3. Niezawodność adapterów
+- State machine: \`UNKNOWN/PROBING/READY/DEGRADED/OFFLINE/BLOCKED/ERROR\`.
+- Deadline propagation, bounded retries, exponential backoff+jitter, circuit breaker, rate limit i bulkhead.
+- Retry wyłącznie dla operacji bezpiecznych lub z kluczem idempotencji.
+- Streaming z backpressure i poprawnym anulowaniem.
+- Cache modeli i rezultatów w CAS z TTL/licencją/pinem; atomowe staging i rollback.
+- Ochrona przed SSRF, DNS rebinding, nieautoryzowanymi endpointami i wyciekiem kluczy.
+- Testy adaptera dla offline, timeout, 429/5xx, błędnej odpowiedzi, cancel, stale pin, uszkodzonego artefaktu, wycieku sekretu i limitów kontekstu.
+
+**Bramka B:** co najmniej dwa działające adaptery lokalne i jeden adapter remote opt-in przechodzące wspólny contract suite; pozostałe jawnie \`NOT_IMPLEMENTED\`. Działanie adaptera musi być poparte rzeczywistym uruchomieniem, nie samym mockiem.
+
+### TOR C — Universal Compute Fabric i autonomiczny scheduler (U2)
+
+**Cel:** połączyć zasoby telefonów, stacji roboczych, serwerów i chmur w kontrolowaną, mierzoną pulę obliczeniową.
+
+#### C1. Resource Inventory
+- CPU: architektura, rdzenie/wątki, NUMA, governor, obciążenie i dostępne limity.
+- RAM: MemAvailable, cgroup limit, presja pamięci, swap/zram i rezerwa systemowa.
+- GPU: vendor, model, PCI/UUID, VRAM, compute capability, MIG/vGPU/passthrough, driver/runtime i aktywna licencja.
+- NPU: Qualcomm Hexagon/QNN, Apple Neural Engine, Intel NPU i inne — tylko przez wykryte SDK/driver i pomiary.
+- Storage: typ dysku, mount, free/usable bytes, IOPS, throughput, latency, wear/health gdzie dostępne.
+- Network: RTT, jitter, throughput, packet loss, MTU, bandwidth budget i zaufanie.
+- Każde pole ma źródło i klasę dowodu: \`REAL_MEASUREMENT\`, \`OS_ESTIMATE\`, \`DECLARED_CAPACITY\`, \`SIMULATED\`.
+
+#### C2. Planowanie i wykonanie
+- Scheduler świadomy pamięci, VRAM, NUMA, lokalności danych, licencji, temperatury, energii i kosztu.
+- Rezerwacje z lease i fencing; plan nie może być traktowany jako rezerwacja.
+- Przydziały per tenant, weighted fair queuing, priorytety i preemption z checkpointem.
+- Deadline-aware scheduling, batching, dynamiczne limity concurrency, load shedding i backpressure.
+- Rozdział CPU/GPU/NPU i możliwość fallbacku bez naruszania polityki prywatności.
+- Topologia klastra i odległość NUMA/PCIe/NVLink/InfiniBand/Ethernet; transfer ma być kosztem planu.
+- Job DAG: lokalne kroki, zdalne kroki, dane wejściowe/wyjściowe, retry, checkpoint i wznowienie.
+- Resource Arbiter: centralne rozstrzyganie konfliktów między LLM, multimodalnym generowaniem, storage, backupem i agentami.
+
+#### C3. Benchmarki i metryki
+- p50/p95/p99 czasu kolejki, admission, cold start, time-to-first-token i end-to-end.
+- tokens/s, requests/s, jobs/s, batch efficiency i utilization.
+- RAM/VRAM peak, fragmentation, OOM, transfer bytes, disk IOPS/latency i network throughput.
+- Energia/temperatura/throttling na urządzeniach, jeśli istnieją wiarygodne czujniki.
+- Koszt na zadanie/token/GB, wraz z jawnie oznaczoną klasą kosztu.
+- Porównanie planu z wykonaniem: predicted vs observed, błąd kalibracji oraz automatyczne odrzucanie niewiarygodnych inventory.
+
+**Bramka C:** podpisany/pinned snapshot telemetry, poprawne rezerwacje, testy współbieżności, preemption, crash recovery i fault injection; profile urządzeń oparte na pomiarach. Samo wskazanie GPU/NPU w JSON nie kwalifikuje urządzenia.
+
+### TOR D — SMBv Distributed Storage i OMEGA-X Storage (U3)
+
+**Cel:** rozwinąć istniejące CAS/SMB/replication/storage moduły w rozproszony, wielodyskowy i wielowęzłowy system danych oraz wag.
+
+#### D1. Warstwa logiczna SMBv
+- Jedna globalna przestrzeń nazw, niezależna od fizycznych ścieżek i dostawców.
+- Wirtualne wolumeny łączące SSD/HDD/NVMe/USB, dyski serwerów, lokalny storage i legalnie używane storage backends.
+- Rejestr urządzeń, pojemności, failure domains, regionów, właściciela, szyfrowania i health.
+- Automatyczne tiering: hot (VRAM/RAM/NVMe), warm (SSD), cold (HDD/archive), remote (autoryzowany provider).
+- Placement i rebalancing z uwzględnieniem dostępnej pojemności, rezerwy, kosztów transferu, opóźnienia i ryzyka.
+- Separacja przestrzeni użytkowników, projektów, tenantów, modeli i sekretów.
+
+#### D2. Silnik danych
+- CAS content-addressed, deduplikacja, chunking, manifesty i immutable objects.
+- SHA-256/BLAKE3 tam, gdzie uzasadnione, Merkle tree, read-after-write verification.
+- Replikacja synchroniczna/asynchroniczna w jawnie określonych trybach spójności.
+- Ed25519 signed receipts, monotoniczne epoch, lease, fencing i anty-replay.
+- Repair missing/corrupt replicas, scrub, anti-entropy i audyt integralności.
+- Erasure coding (np. Reed–Solomon) tylko jako jawny profil z policzonym overheadem i testami rekonstrukcji.
+- Snapshoty, wersjonowanie, retention, backup/restore drills i immutable recovery points.
+- Katalog danych i lineage: skąd pochodzi obiekt, kto go zapisał, jak zweryfikowano i gdzie jest replika.
+
+#### D3. Protokoły i dostęp
+- Zachować istniejące SMB2/3, preferować SMB3.1.1 z szyfrowaniem dla danych wrażliwych.
+- Zachować SFTP, FTPS, WebDAV i Rclone jako oddzielne adaptery/transporty, nie utożsamiać ich z CAS.
+- SMB1, guest i słabe mechanizmy uwierzytelniania pozostają zablokowane.
+- Wymuszać private/VPN bind; nie wystawiać publicznego TCP 445.
+- Oddzielić współdzielone pliki od wewnętrznych CAS, DB i katalogów sekretów.
+- ACL, quotas, per-tenant limits, audit i lifecycle credentialów.
+
+#### D4. Spójność i awarie
+- Testy utraty dysku/węzła, split brain, stale lease, duplikacji, przerwanego zapisu, pełnego wolumenu i utraty łączności.
+- Weryfikacja RPO/RTO, quorum policy, zachowania read-only podczas degradacji i ochrony przed rollback.
+- Konkurencyjne zapisy wymagają rezerwacji/ledger; sam planer pojemności nie zapobiega overbooking.
+- Rozdzielić awarię storage od awarii scheduler/authority; procedury recovery muszą być idempotentne.
+- GC pozostaje dry-run/read-only do czasu niezależnego audytu referencji i ochrony przed kasowaniem jedynych kopii.
+
+**Bramka D:** rzeczywisty zapis, read-back i hash proof; potwierdzona replikacja i signed receipts; test utraty domeny awarii; odtworzenie z niezależnej kopii; powtarzalny raport RPO/RTO. Symulacja nie zastępuje testu na rzeczywistym backendzie.
+
+### TOR E — Super-Brain Weight Fabric (U4)
+
+**Cel:** zbudować pełną infrastrukturę wielkich wag Super-Brain — od legalnego i zweryfikowanego źródła do shardów rozłożonych na storage i urządzeniach.
+
+#### E1. Prawda o wagach i pochodzeniu
+- Rozdzielić specyfikację architektury, parametry teoretyczne, tensor inventory, checkpoint, adaptery i rzeczywiste pliki wag.
+- Wymagać źródła, licencji, revision, provenance, SHA-256/Merkle, konfiguracji modelu, tokenizerów i wersji preprocessingu.
+- Nie generować fikcyjnych wag ani nie przedstawiać szacunków pamięci jako realnego checkpointu.
+- Dla wag bez legalnego źródła lub nieznanej licencji status \`BLOCKED\`.
+- Wagi eksperymentalne i komercyjne muszą być rozdzielone polityką licencji i użycia.
+
+#### E2. Autorski format wag — projekt i implementacja
+- Opracować wersjonowany kontener **OWF (Omega Weight Format)**, z nagłówkiem, manifestem, tabelą tensorów, indeksami shardów, typem danych, quantization metadata, alignment, endianness, digestami i podpisem.
+- Format ma obsługiwać FP16/BF16/FP8/INT8/INT4 oraz przyszłe formaty niskiej precyzji wyłącznie po walidacji dokładności.
+- Indeks tensorów musi mapować nazwę, kształt, dtype, layout, offset, shard, checksum, alignment i wymagane kernely.
+- Każdy shard ma być niezależnie weryfikowalny; manifest główny wiąże wszystkie shardy i ich kolejność.
+- Format musi wspierać losowy odczyt, streaming, mmap/zero-copy tam, gdzie backend pozwala, oraz odczyt częściowy bez pobierania całego modelu.
+- Kompatybilność ma być jawna: major version dla niezgodnych zmian; migrator tylko z testem round-trip.
+- Zewnętrzny format (GGUF, safetensors, ONNX itd.) jest źródłem/importem; nie wolno bez strat nazywać go OWF.
+
+#### E3. Weight Sharding Engine
+- Shardowanie po tensorach, warstwach, blokach, expertach i segmentach, z geometrycznymi granicami.
+- Strategie tensor-parallel, pipeline-parallel, expert-parallel i storage-only placement.
+- Dobór wielkości chunków do urządzeń, wielkości page, I/O i ograniczeń VRAM/RAM.
+- Obsługa niepełnych ostatnich shardów, wyrównania, paddingu, kwantyzacji i skal.
+- Manifest podpisany, checksum per tensor/shard, deterministic reassembly i kontrola kompletności.
+- Dynamic re-sharding i rebalancing jako osobna, atomowa operacja z rollbackiem.
+- Delta updates z pełnym pinem bazowego checkpointu i sprawdzeniem końcowego digestu.
+
+#### E4. Loader i pamięć wag
+- Dynamic Weight Loader z lazy loading, mmap, prefetch, bounded read-ahead i eviction.
+- Cache hierarchiczny: VRAM → RAM → local NVMe → SSD/HDD → remote SMBv/CAS.
+- Memory Tiering z polityką hot/warm/cold, priorytetem warstw i przewidywaniem następnych tensorów.
+- Ochrona przed OOM przez admission, limit working set, eviction i cancel.
+- Sprawdzanie sum przed mapowaniem tensorów; nie ładować częściowego lub niezweryfikowanego shardu.
+- Obsługa rozłączenia storage i awarii węzła bez cichego użycia uszkodzonej pamięci.
+- Checkpoint Manager dla wag, optimizer state, RNG, scheduler, progress i provenance.
+
+#### E5. Kompresja i optymalizacja
+- Kompresja blokowa, deduplikacja, delta encoding, quantization-aware packing i opcjonalne kodowanie redundancji.
+- Pomiary ratio, throughput, CPU/GPU cost, latency i jakości modelu.
+- Brak stosowania kompresji stratnej bez raportu jakości i porównania na ustalonym benchmarku.
+- Szyfrowanie danych w spoczynku i transferze; klucze odseparowane od storage metadata.
+- Umożliwić odtworzenie oryginalnego checkpointu albo jasno oznaczyć profil jako nieodwracalny.
+
+**Bramka E:** legalny checkpoint, odtwarzalny import i eksport, OWF spec + parser, pełna weryfikacja shardów, test przerwanego transferu, reassembly hash-identical i niezależnie sprawdzony manifest. Brak wag nie blokuje implementacji formatu na fixture; blokuje kwalifikację produkcyjnych wag Super-Brain.
+
+### TOR F — Super-Brain Distributed Runtime (U5)
+
+**Cel:** przejść od specyfikacji i małych operatorów referencyjnych do rzeczywistego inferencyjnego/treningowego runtime'u rozproszonego.
+
+Komponenty:
+- Universal Tensor Engine: jednolity opis tensorów, layoutów, urządzeń, streamów, dtype i transferów.
+- Execution Graph Compiler: optymalizacja DAG, fusion, memory planning, kernel selection i fallback.
+- Tensor Parallel Runtime: podział macierzy i komunikacja collectives.
+- Pipeline Parallel Runtime: rozmieszczenie warstw, micro-batching i schedule.
+- Expert Routing: dynamiczny routing expertów, load balancing, overflow policy i deterministyczne odtwarzanie.
+- Distributed KV Cache: partycjonowanie po warstwach/heads/sequence, eviction, prefix reuse, cache pin i spójność.
+- Memory Manager: VRAM/RAM/CPU offload, page cache, pinned memory, spill-to-disk i telemetry.
+- Dynamic Weight Loader: ładowanie warstw/ekspertów na żądanie z OWF/SMBv.
+- Batching i continuous batching z limitem fairness i backpressure.
+- Token streaming, cancel, graceful shutdown, checkpoint/restart i migracja sesji.
+- Mixed precision i quant kernels, z testami tolerancji numerycznej.
+- Fault-aware runtime: utrata urządzenia, worker restart, brak sharda, timeout komunikacji i odtworzenie z checkpointu.
+- Quality/Eval Engine: benchmarki zadaniowe, regresja odpowiedzi i porównanie precyzji.
+- Runtime Adapter API do llama.cpp/vLLM/Transformers oraz docelowego runtime'u natywnego.
+
+Kolejność:
+1. Referencyjny CPU runtime na małym modelu fixture.
+2. Pojedynczy rzeczywisty GPU i porównanie z referencją.
+3. Dwa urządzenia z prostym tensor/pipeline parallel.
+4. Distributed KV cache i dynamiczny loader.
+5. Expert routing i większe modele.
+6. Fault recovery, HA, benchmarki i kwalifikacja.
+7. Dopiero potem deklarowanie obsługi skali odpowiadającej pełnemu Super-Brain.
+
+**Bramka F:** zatwierdzony checkpoint, rzeczywiste tokens/s i p95, memory/thermal envelope, fault recovery, deterministyczne odtwarzanie i brak regresji jakości względem zatwierdzonego baseline. Nie używać nazwy „pełny Super-Brain runtime” przed przejściem całej bramki.
+
+### TOR G — Universal Brain, DINT i warstwa naukowa
+
+**Cel:** zachować odrębność modeli badawczych, operatorów referencyjnych i uruchamialnych systemów; doprowadzić pipeline od walidacji źródła do reprodukowalnych eksperymentów.
+
+Zakres:
+- Utrzymać rozdzielenie Meta FAIR Universal Brain i autorskiego Super-Brain; nie mieszać wag, licencji ani checkpointów.
+- Zachować lokalny, offline-only tryb dla wrażliwych danych mózgowych i zakaz nieautoryzowanego eksportu.
+- Dokończyć wersjonowane kontrakty dziewięciu grup wejściowych i jedenastu strumieni; pozyskać autorytatywne kształty, timebase, geometry, channel layout i źródłowe digesty.
+- HCP-MMP1.0 core 360 regionów oddzielić od dodatkowego custom cortical extension 47 i subcortical extension 47; nie przypisywać custom regionów standardowemu atlasowi.
+- Dostarczyć surowe, autoryzowane i hash-pinned connectome/tractography; wygenerować 256 harmonicznych solverem o pinned wersji, z kontrolą residual/orthogonality.
+- Zamrozić mapowanie 64×260 DINT Server-v1 jako odrębną konwencję, dopóki źródło nie dostarczy autorytatywnego mapowania; utrzymać default route \`disabled\` do zatwierdzenia ablation.
+- Kalibracja DINT: train/validation/held-out na odrębnych grupach źródłowych; brak leakage; ocena held-out tylko raz; niezależna kontrola wyników.
+- Dokończyć differentiable training integration i pełną topologię modelu dopiero po uzyskaniu danych i wag.
+- Wersjonować eksperymenty, seed, solver, preprocessing, source digests, parametry, metryki i środowisko.
+- Rozdzielić wyniki analityczne, symulowane, emulowane i zmierzone na krzemie.
+
+**Bramka G:** autoryzowane źródła, niezależnie sprawdzone digesty, reprodukowalne solver outputs, prawidłowe rozdzielenie danych i niezależna ocena held-out. Żaden wynik źródłowego PDF nie jest automatycznie wynikiem zreprodukowanym przez Server.
+
+### TOR H — Universal Agent Infrastructure
+
+**Cel:** wspólna infrastruktura agentów, którzy mogą korzystać z narzędzi i modeli ekosystemu, ale nie mogą omijać polityk platformy.
+
+Moduły:
+- Agent Registry: identity, version, capability, tool scopes, model pin, owner, license i lifecycle.
+- Agent Runtime: izolowane procesy/kontenery, limity CPU/RAM/GPU, deadline, cancel i watchdog.
+- Task Planner: DAG, zależności, checkpoints, retries, human approval gates i provenance.
+- Tool Registry: wersjonowane definicje narzędzi, schema validation, trust domain, side-effect class i audit.
+- Permission Broker: krótkotrwałe capability tokens, least privilege, per-project scopes i revocation.
+- Memory Adapter: pamięć krótkotrwała, epizodyczna, semantyczna i omnitemporal z kontrolą retencji.
+- Agent Collaboration: delegowanie zadań, role, message contract, rate limits, conflict detection i wspólne wyniki.
+- Evaluation: testy agentów, adversarial prompts, prompt injection, tool abuse, data exfiltration i policy adherence.
+- HITL: zatwierdzenie publikacji, wydatków, usuwania danych, zmian uprawnień i działań nieodwracalnych.
+- Agent observability: model/tool/version, latency, token usage, budget, outcome, retries i redacted trace.
+
+Role docelowe obejmują agentów od badań, kodowania, testowania, bezpieczeństwa, danych, modeli, infrastruktury, produkcji multimediów, gier i utrzymania systemów. Role nie oznaczają niezależnego dostępu — każdy agent dostaje minimalny scope.
+
+### TOR I — Omnitemporal Memory i Knowledge Fabric
+
+**Cel:** dostarczyć spójną, wersjonowaną pamięć dla agentów i repozytoriów.
+
+- Adapter do Omnitemporal Memory / OCTM / OTCM przez stabilny, wersjonowany kontrakt.
+- Oddzielić zapis faktów, zdarzeń, źródeł, hipotez, podsumowań i embeddingów.
+- Bitemporal/omnitemporal semantics: czas zdarzenia, czas poznania, wersja, źródło i korekta.
+- CAS jako trwały magazyn źródłowych artefaktów; indeksy są odtwarzalne.
+- Deduplication, conflict resolution, provenance, source ranking i stale knowledge invalidation.
+- Retencja, prawo do usunięcia, izolacja tenantów i export policy.
+- Offline outbox/inbox, idempotent sync, conflict ledger i reprocessing.
+- Testy temporal ordering, clock skew, duplicate events, late arrivals, corrections, rollback i restore.
+
+**Bramka I:** deterministyczna synchronizacja, identyfikowalność źródła każdego rekordu i brak utraty/duplikacji przy awariach.
+
+### TOR J — Mobile Edge / Mobile Agent Supreme
+
+**Cel:** uczynić urządzenia Android i inne urządzenia edge pełnoprawnymi, ale ograniczonymi węzłami OMEGA-X.
+
+- Adapter Termux/Android z lokalnym inventory CPU/RAM/storage/GPU/NPU i baterii/temperatury tam, gdzie API pozwala.
+- Bezpieczny kanał mTLS, enrollment, node identity i odwoływanie urządzenia.
+- Lokalne llama.cpp/GGUF, mmap, cache i kontrolowane offload do VPS/serwera.
+- OmegaResourceArbiter: kolizje modeli, mediów, background jobs i zasobów systemowych.
+- Tryb offline i lokalne kolejki; synchronizacja po odzyskaniu sieci.
+- Polityka \`local_only\` wymusza wykonanie lokalne i blokuje zdalny model niezależnie od innych deklaracji.
+- Uprawnienia Android rozdzielone na zakresy; brak automatycznego rootowania, obchodzenia zabezpieczeń lub eskalacji bez świadomej zgody użytkownika i bezpiecznej, wspieranej procedury.
+- Telemetria prywatna, redakcja ścieżek/sekretów, kontrola temperatury i baterii.
+- Testy na emulatorze i realnych modelach urządzeń, oddzielone w raportach.
+
+**Bramka J:** rzeczywisty test na urządzeniu, potwierdzona lokalność, limity termiczne/pamięciowe, bezpieczne odwołanie węzła i poprawne działanie offline. Nie budować APK w repozytorium Server.
+
+### TOR K — Game Mind Server i infrastruktura produkcji gier
+
+**Cel:** udostępnić projektem gier całą infrastrukturę Server bez duplikacji jej modułów.
+
+- Integracja Unity Adapter, Game Mind Server, Synapse i pozostałych repozytoriów gier przez API/CLI i pinned commits.
+- Rejestr engine/tool adapters: Unity, Unreal Engine, Godot oraz kolejne silniki, wersje, pluginy i wymagania sprzętowe.
+- Orkiestracja agentów: game director, narrative designer, gameplay, level design, 2D/3D art, animation, audio, dubbing, localization, cinematic/cutscene, QA, build/release i security.
+- Asset pipeline: wersjonowanie źródeł, DCC tools, modele, tekstury, dźwięk, animacje, sceny, import/export i asset validation.
+- Pipeline buildów: desktop/mobile/console/web/VR tylko gdy licencje i toolchain pozwalają; dystrybucja artefaktów w CAS.
+- E2E testy: input, gameplay state, save/load, network, performance, memory, crash i platform compliance.
+- Serwer zarządza compute, storage, modele, agentów i repozytoria; nie zastępuje właściwych silników gier.
+- Pliki instalacyjne i duże artefakty dzielić na partie do 100 MB, jeśli wymagany kanał dystrybucyjny ma taki limit.
+
+**Bramka K:** co najmniej jeden pełny pipeline gry przechodzi od źródeł/specyfikacji do builda i E2E na wybranej platformie, a każdy użyty tool/engine jest przypięty i licencyjnie sprawdzony. To integracja z ekosystemem gier, nie APK Server.
+
+### TOR L — Integracja wszystkich repozytoriów
+
+**Cel:** zapewnić, by Server obsługiwał cały ekosystem bez zgadywania nazw, bez fałszywych rekordów i bez synchronizacji poza zakresem.
+
+#### L1. Kandydaci integracji z dotychczasowych ustaleń
+
+| Repozytorium / system | Oczekiwana relacja z Server |
+|---|---|
+| NewGPT (GitLab) | Model/tool orchestration, mobile agent, workspace i kontrolowane API |
+| Digital-Life | Runtime platformy i integracja modułów, w tym ImandraX |
+| ImandraX | Wersjonowane wykonanie formalne i dowody |
+| Omnitemporal Memory | Pamięć i temporal event store |
+| Omega X Evolution | OMEGA-X evolution / runtime adapter; tożsamość repo wymaga potwierdzenia |
+| OCAF Runtime | Runtime i orchestration adapter |
+| Knowledge & Projects | Knowledge ingestion, repo/agent/project registry |
+| New Math Engine | Engine matematyczny przez kontrakt, CLI i model execution |
+| Matematyka | Repozytorium materiału i obliczeń matematycznych |
+| Problemy milenijne | Długie, reprodukowalne zadania obliczeniowe i eksperymenty |
+| Synapse | Game/agent pipeline integration |
+| Unity Adapter | Unity editor/build/test adapter |
+| Game Mind Server | Zarządzanie produkcją gier i agentami |
+| Nem-master / Newmaster | Integracja usług i automatyzacji projektu |
+| Agent God Level Omega | Agent/runtime integration |
+| Server / OMEGA-X | Wspólny control, compute, model, storage i security foundation |
+
+Lista jest punktem startowym, nie zamkniętym katalogiem. Dalsze pozycje mają być dopisywane po zweryfikowaniu dokładnej nazwy, hostingu, repo URL, default branch, licencji, ownera i aktualnego HEAD. Podobne nazwy nie mogą być automatycznie utożsamiane.
+
+#### L2. Kontrakt integracyjny każdego repo
+- Stable repository ID, canonical URL, host, default branch i pinned commit.
+- Owner/access state, license, permitted operations i trust domain.
+- Adapter version, API/CLI schema, auth mode, timeout, retry i idempotency.
+- Capabilities: read, search, build, test, execute, publish — osobno i niezależnie.
+- Data classification, export boundary, retention i secrets boundary.
+- Health state, last verified timestamp, HEAD drift i compatibility matrix.
+- Contract tests, mock service i offline simulation.
+- Audit receipt dla każdej mutacji.
+- Brak automatycznego push/merge; publikacja jest osobną bramką.
+
+**Bramka L:** każdy zintegrowany komponent ma przypięty commit, sprawdzoną licencję, kontrakt, testy, jawne uprawnienia i rollback. Metadata snapshot nie jest integracją.
+
+### TOR M — APEX-TWIN v2 i autorskie technologie
+
+**Cel:** prowadzić oddzielny tor R&D dla nowych koncepcji obliczeniowych i architektonicznych, nie zakłócając stabilnej platformy.
+
+Zakres badawczy z dotychczasowych tematów:
+- APEX-TWIN v2 i formalne modele współpracy obliczeń heterogenicznych.
+- VCMA, HZO-FeFET, ECRAM i inne koncepcje pamięci nieulotnej/neuromorficznej.
+- Conformal-CBF i bounded safety envelopes.
+- MXFP4 i formaty niskiej precyzji.
+- SpikySSM, SSM i architektury sekwencyjne.
+- Dynamika pamięci i adaptacyjne algorytmy routingu.
+- Autorskie kernel fusion, scheduling, compression, KV cache i storage layouts.
+- Algorytmy predykcji lokalności i prefetching.
+
+Każde badanie zawiera: formalne założenia, równania, implementację referencyjną, niezależny test, benchmark, analizę złożoności, failure modes, granice zastosowania i porównanie z baseline. Wynik musi być oznaczony jako \`ANALYTICAL\`, \`SIMULATED\`, \`EMULATED\` lub \`SILICON_MEASURED\`. Nie przypisywać fizycznej skuteczności układom bez pomiarów krzemowych.
+
+**Bramka M:** powtarzalne benchmarki z seed, parametrami, wersją solvera, źródłem danych i porównaniem niezależnym; eksperymentalne rozwiązania nie mogą domyślnie sterować produkcją.
+
+### TOR N — Zero-Cost / Open Infrastructure
+
+**Cel:** maksymalnie wykorzystywać legalnie dostępne zasoby, przy braku ukrytych kosztów i automatycznych zobowiązań.
+
+- Preferować lokalny sprzęt, open-source runtime'y, self-hosted usługi i dane pozostające u właściciela.
+- Katalogować darmowe plany i limity jako obserwacje z datą; dostępność i warunki mogą się zmieniać.
+- Rozdzielić \`FREE_LOCAL\`, \`FREE_TIER\`, \`PAID\`, \`UNKNOWN\`; brak ceny nie oznacza darmowości.
+- Budżetować storage, request quotas, egress, inference, GPU-hours i API.
+- Twardy egress/cost gate przed transferem lub płatnym zadaniem.
+- Brak obchodzenia limitów, scraping cookies, nadużywania kont, ukrywania billable usage lub niezgodnego użycia platform.
+- Deduplikować artefakty i cache'ować modele z pinami/licencją; publiczne wagi nie zastępują trwałego storage prywatnych danych.
+- Dla bezpłatnej chmury mierzyć rzeczywistą pojemność i eligibility; deklarowane limity nie są dostępnością konta.
+
+**Bramka N:** brak operacji kosztowej bez jawnego budżetu, limitu, policy decision i receipt; każda usługa ma aktualną klasę kosztową.
+
+## 4. Przekrojowe wymagania jakościowe dla wszystkich torów
+
+### 4.1. Clean Architecture i kontrakty
+- Warstwa domeny nie może zależeć od GitHuba, chmury, konkretnego runtime'u ani SDK dostawcy.
+- Porty/adapters dla storage, model runtime, compute provider, secrets, telemetry i repository clients.
+- DTO/schema wersjonowane i walidowane na granicach.
+- Brak dynamicznego wykonywania niezaufanych danych jako kodu.
+- Każda migracja ma plan kompatybilności, dual-read/dual-write wyłącznie jeśli bezpieczny, rollback i wersję.
+- Stabilne API nie może zmieniać semantyki bez major version.
+
+### 4.2. Offline-first i niezawodność
+- Lokalny cache i kolejka outbox; operacje są powtarzalne i idempotentne.
+- Idempotency key z zakresem tenant/request/operation.
+- Konflikty zapisu rozwiązywane przez jawny policy resolver, nie przez last-write-wins bez analizy.
+- Lease + fencing epoch chronią przed starym workerem.
+- Bounded retry, jitter, deadline, circuit breaker i dead-letter queue.
+- Recovery po restarcie z durable journal; brak cichego utracenia joba.
+- W trybie offline nie wykonywać niejawnych remote fallbacków.
+
+### 4.3. Bezpieczeństwo / Blue Team
+- TLS 1.3/mTLS, identity per node, rotacja i revocation certyfikatów.
+- Zero trust i deny-by-default; jawne domeny local/trusted/untrusted.
+- Secrets manager/short-lived credentials; redakcja tokenów, kluczy, ścieżek prywatnych i payloadów.
+- Ochrona SSRF, DNS rebinding, path traversal, symlink/TOCTOU, command injection, prompt injection, deserialization i unsafe archive extraction.
+- Izolacja procesów, kontenerów, tenantów, wolumenów i GPU.
+- Limits: CPU, RAM, VRAM, storage, PID, file descriptors, network egress, timeouts i queue depth.
+- SBOM, dependency pinning, vulnerability scanning, artifact signing, provenance i release attestations.
+- Testy równoczesności, TOCTOU, replay, stale lease, race conditions, privilege escalation i data exfiltration.
+- Bezpieczny tryb recovery i ochrona przed ransomware; backupy odizolowane od kont operatora.
+
+### 4.4. Testy i dowody
+Każdy moduł krytyczny musi mieć:
+- unit tests logiki domenowej i granic;
+- property-based/fuzz tests dla parserów, manifestów, API i polityk;
+- integration tests z rzeczywistymi lokalnymi adapterami, gdy są dostępne;
+- deterministyczne symulacje offline, awarii, latency, timeout, loss, corrupt data i restart;
+- concurrency tests, idempotency tests i race tests;
+- E2E dla pełnych ścieżek krytycznych;
+- testy bezpieczeństwa wejść, sekretów, egressu i izolacji;
+- testy migracji, restore i rollback;
+- benchmarki i testy soak dla długiego obciążenia.
+
+Cel: 100% śledzalności wymagań krytycznych do testów i dowodów; 100% krytycznych invariants musi być sprawdzonych pozytywnie i negatywnie. Nie deklarować 100% pokrycia całego kodu na podstawie samego line coverage. Raportować line/branch coverage osobno od pokrycia wymagań.
+
+### 4.5. Observability i SLO
+- Logi strukturalne z redakcją sekretów.
+- Trace ID propagowany przez API, queue, model, storage i worker.
+- Metryki p50/p95/p99, throughput, queue lag, retry, failure, cost, memory, disk, network i GPU/NPU utilization.
+- SLO dla dostępności, opóźnień, trwałości, RPO/RTO i poprawności.
+- Alerty na pogarszające się ogony p99, storage integrity, replikację, temperaturę, OOM i budżet.
+- Raporty maszynowe z commit SHA, environment fingerprint, wersją zależności, seedem i raw result.
+- Dane wrażliwe nie mogą być częścią domyślnych logów ani traces.
+
+### 4.6. CI/CD i release
+- Pierwszeństwo ma lokalny, samodzielny runner repo: \`python tools/verify.py\` / \`tools/verify.sh\`, rozszerzany o wszystkie nowe krytyczne suites.
+- GitHub Actions jest opcjonalnym kanałem, nie jedynym źródłem prawdy ani warunkiem wykonania testów lokalnych.
+- Pipeline: lint → type/static checks → unit → integration → simulation → security → build → package → SBOM/signature → release gate.
+- Testy i release muszą działać z czystego checkoutu oraz bez dostępu do zewnętrznej sieci, poza jawnie wydzielonymi testami adapterów.
+- Artefakty nie większe niż 100 MB na pojedynczą część dystrybucyjną; większe paczki dzielić na części z manifestem, checksum i instrukcją składania.
+- Release manifest pinning, podpis, provenance, rollback i możliwość odtworzenia poprzedniej wersji.
+- Nie aktualizować \`SHA256SUMS\` ręcznie na podstawie domysłów; generować go wyłącznie z oficjalnej allowlisty po przejściu verification gate.
+- Każdy release ma changelog, migration notes, threat summary, test evidence i znane ograniczenia.
+
+### 4.7. Wydajność i optymalizacja
+- Microbenchmarks i end-to-end benchmarks oddzielnie.
+- Baseline per hardware profile i per model revision.
+- Pomiary warm/cold start, memory peak, throughput, tail latency, context size, batch size, transfer overhead i energy.
+- Profilowanie bottlenecków przed optymalizacją.
+- Canary i porównanie A/B; regresja krytyczna blokuje release.
+- Optymalizacje CUDA/ROCm/Metal/QNN/NPU są warunkowe wobec obecności odpowiednich toolchainów i sprzętu.
+- Brak ogólnych deklaracji „najszybszy”; wyniki muszą wskazywać sprzęt, wersję, dataset, parametry i benchmark.
+
+## 5. Kolejność wdrażania — główny program Server Ultra
+
+| Kolejność | Program | Główny rezultat | Zależność |
+|---:|---|---|---|
+| 0 | Audyt i konsolidacja fundamentu | kompletna macierz modułów/kontraktów/testów; zamknięcie krytycznych regresji | istniejący main |
+| 1 | OMEGA-X/ATLAS control & execution | spójne API, lifecycle, queue, authority, dispatcher, receipts | 0 |
+| 2 | Storage integrity + SMBv engine | trwały CAS/namespace, wolumeny, replikacja, recovery | 0–1 |
+| 3 | Universal Model Mesh | rzeczywiste adaptery lokalne i remote opt-in | 0–1 |
+| 4 | Universal Compute Fabric | telemetry, reservations, scheduler, resource arbiter | 1–3 |
+| 5 | Super-Brain Weight Fabric / OWF | format wag, importer, sharder, loader, manifest | 2–4 |
+| 6 | Super-Brain Distributed Runtime | tensor engine, KV cache, parallelism, fault recovery | 3–5 |
+| 7 | Universal Agent + Memory Plane | runtime agentów, tool broker, Omnitemporal Memory | 1–6 |
+| 8 | Mobile Edge i Game Mind Server | rzeczywiste adaptery urządzeń i pipeline gamedev | 1–7 |
+| 9 | Wszystkie repozytoria ekosystemu | przypięte, przetestowane adaptery i umowy integracyjne | 1–8 |
+| 10 | APEX-TWIN / autorskie R&D | eksperymentalne technologie z niezależnymi wynikami | osobny tor; stabilne API |
+| 11 | Global qualification i release | full regression, security, HA, performance, restore, rollback | 0–10 |
+
+To jest kolejność nadrzędna. Szczegółowa roadmapa U0–U7 rozwija część etapów 0, 3, 4, 2, 5, 6, 10 i 9; nie ogranicza wymagań dodatkowych torów A–N.
+
+## 6. Kamienie milowe i warunki zamknięcia
+
+### M0 — Baseline i architektura
+- [ ] Pełna inwentaryzacja plików, modułów, publicznych funkcji, CLI, API, testów i dokumentów.
+- [ ] Graf zależności i macierz wymaganie → implementacja → test → dowód.
+- [ ] Wykaz kontraktów, formatów i wersji; identyfikacja duplikatów i rozbieżności bez usuwania.
+- [ ] Wykonanie aktualnego \`tools/verify.py\` na czystym checkout; wszystkie błędy sklasyfikowane i naprawione.
+- [ ] Aktualny raport verification i świeży fingerprint zgodny z allowlistą.
+- [ ] Threat model i risk register odzwierciedlają aktualny kod, nie historyczne deklaracje.
+
+### M1 — Core Execution
+- [ ] Jednolity lifecycle jobów, lease/fencing, idempotency i durable queue.
+- [ ] Pełna ścieżka API/CLI → policy → planner → reservation → worker → result receipt.
+- [ ] Crash/restart/duplicate/cancel/timeout i offline resume.
+- [ ] Testy multi-process i concurrency.
+
+### M2 — Data & Storage
+- [ ] Global namespace i stabilne logical volumes.
+- [ ] OWF-ready CAS chunk layer z integrity proof.
+- [ ] Replikacja, receipts, anti-entropy, scrub i repair.
+- [ ] Storage fault matrix i restore drills.
+- [ ] SMB/SFTP/FTPS/WebDAV rzeczywiste E2E osobno od symulacji.
+
+### M3 — Model Mesh
+- [ ] Kontrakt i manifest modelu.
+- [ ] llama.cpp lokalny adapter — rzeczywisty round-trip.
+- [ ] Ollama lokalny adapter — rzeczywisty round-trip.
+- [ ] vLLM/OpenAI-compatible remote adapter — opt-in, test TLS/auth, cost limits i egress.
+- [ ] HF/Transformers offline import, license gate, revision + digest pin.
+- [ ] ONNX i kolejne runtime'y jako niezależne pluginy.
+- [ ] Wspólny contract suite i fault matrix.
+
+### M4 — Compute Fabric
+- [ ] Inventory mierzone i kwalifikowane.
+- [ ] CPU/GPU/NPU scheduler i resource reservations.
+- [ ] Topology-aware placement i data locality.
+- [ ] Fairness, preemption, backpressure i load shedding.
+- [ ] Benchmarki p50/p95/p99, memory, utilization, cost i energy.
+- [ ] Hardware qualification dla każdego wspieranego profilu.
+
+### M5 — Super-Brain Weight Fabric
+- [ ] OWF specification i versioned schema.
+- [ ] Importer z GGUF/safetensors/pozostałych uzgodnionych formatów.
+- [ ] Manifest i podpisane shard digests.
+- [ ] Weight Sharding Engine i deterministyczne reassembly.
+- [ ] Tiered cache i Dynamic Weight Loader.
+- [ ] Checkpoint manager i interrupted transfer recovery.
+- [ ] Realny checkpoint z legalną provenance, jeśli został dostarczony/pozyskany.
+
+### M6 — Super-Brain Runtime
+- [ ] CPU reference runtime.
+- [ ] Single GPU runtime.
+- [ ] Tensor/pipeline parallel na co najmniej dwóch urządzeniach.
+- [ ] KV cache i expert routing.
+- [ ] Memory tiering i offload.
+- [ ] Failover/checkpoint/restart.
+- [ ] Niezależny benchmark jakości i wydajności.
+
+### M7 — Agent & Memory
+- [ ] Agent registry, identity, permission broker i sandbox.
+- [ ] Versioned tool contracts, validation i audit.
+- [ ] Task DAG, memory, retries i checkpoint.
+- [ ] Omnitemporal adapter i conflict semantics.
+- [ ] Adversarial tool/prompt-injection tests.
+
+### M8 — Edge & Game
+- [ ] Termux/Android local node adapter.
+- [ ] Bezpieczny offload i local-only gate.
+- [ ] Mobile resource arbitration i offline queue.
+- [ ] Game Mind Server adapter do Unity/Unreal/Godot.
+- [ ] Co najmniej jeden rzeczywisty pipeline projektu gier od źródeł do testowanego builda.
+
+### M9 — Ecosystem
+- [ ] Kanoniczny registry wszystkich repozytoriów.
+- [ ] Zweryfikowany właściciel, URL, branch, HEAD i license.
+- [ ] Wersjonowane API/CLI adapters dla repo.
+- [ ] Contract tests i pinned integration commits.
+- [ ] CI/test evidence i rollback dla każdego adaptera.
+- [ ] Brak fałszywych statusów „integrated” opartych wyłącznie na metadata.
+
+### M10 — R&D i global release
+- [ ] APEX-TWIN i inne technologie mają formalny model, fixture, benchmark i independent reference.
+- [ ] Pełna regresja clean checkout i soak/fault suites.
+- [ ] Security review, SBOM, signatures i release provenance.
+- [ ] RPO/RTO, HA/failover i odtworzenie danych.
+- [ ] Benchmarki p50/p95/p99, memory, throughput, cost i quality.
+- [ ] Canary, rollback i komplet dokumentacji operacyjnej.
+
+Nie zamykać kolejnego kamienia milowego, gdy wcześniejszy ma otwarte krytyczne zależności. Brak sprzętu lub danych nie powoduje fikcyjnego sukcesu — etap pozostaje \`BLOCKED\` albo przechodzi wyłącznie w tryb badań/symulacji z takim oznaczeniem.
+
+## 7. Macierz ryzyk i zabezpieczeń
+
+| Ryzyko | Skutek | Kontrola |
+|---|---|---|
+| Planner przedstawiony jako executor | fałszywa gotowość systemu | odrębne typy i receipts |
+| Deklarowana pojemność zamiast pomiaru | utrata danych/OOM | evidence class i re-probe |
+| Split brain / stale worker | duplikaty lub konflikt zapisu | lease, fencing, epoch i quorum policy |
+| Błędne lub nielegalne wagi | ryzyko prawne i awaria runtime | license gate, manifest, digest i provenance |
+| Ciche remote fallback | wyciek danych | local-only deny, egress gate i testy |
+| Overbooking darmowych zasobów | nieoczekiwany koszt | ledger, hard budget i free/paid state |
+| Niezweryfikowane repozytorium | błędny kod/kontrakt | canonical URL, pinned commit, license check |
+| Symulacja uznana za produkcję | fałszywa kwalifikacja | rozdzielone statusy evidence |
+| Niepoprawny checksum release | uszkodzony artefakt | allowlist, clean verification, signature |
+| OOM/thermal throttling | przerwane zadania i degradacja urządzenia | resource arbiter, limits, preemption |
+| Agent prompt/tool injection | eskalacja/wyciek | scoped capability, sandbox, input validation |
+| Uszkodzenie/wymazanie danych | utrata nieodwracalna | immutable backup, read-only GC i restore drill |
+| Zbyt szeroki scope równoległych prac | niezgodność kontraktów | główna kolejność i macierz zależności |
+
+## 8. Zasady raportowania postępu
+
+Każdy etap raportować w stałym formacie:
+1. **Zakres:** konkretny punkt roadmapy i wymagania.
+2. **Stan przed zmianą:** commit, pliki, moduły, API i testy.
+3. **Zmiany:** dokładna lista plików/kontraktów i uzasadnienie.
+4. **Testy:** polecenia, liczby, środowisko, commit SHA, PASS/FAIL/NOT_RUN.
+5. **Symulacje:** scenariusze i wyniki, wyraźnie oddzielone od testów rzeczywistych.
+6. **Bezpieczeństwo:** Blue Team findings, poprawki i otwarte ryzyka.
+7. **Wydajność:** baseline vs new result, p50/p95/p99, memory/throughput/cost.
+8. **Status:** IMPLEMENTED_SOURCE / TESTED_LOCAL / SIMULATED / BLOCKED / NOT_RUN.
+9. **Następny punkt:** dokładnie kolejny niezależny krok, bez omijania bramek.
+
+Każda zmiana kodu musi mieć test regresyjny. Każdy nowy kontrakt — test zgodności. Każdy nowy storage path — test przerwanego zapisu, integralności i odzyskania. Każdy nowy adapter — test offline, auth, timeout, cancel, retry i redakcji sekretów.
+
+## 9. Warunki końcowe: czym będzie ukończony Server Ultra
+
+Server Ultra można uznać za gotowy dopiero wtedy, gdy:
+- istniejący OMEGA-X/ATLAS działa jako wspólny control/execution plane;
+- modele mają działające, kwalifikowane adaptery i wspólne manifesty;
+- compute scheduler rzeczywiście rezerwuje i uruchamia zasoby, nie tylko je opisuje;
+- SMBv jest działającym, odpornym magazynem, a nie planem pojemności;
+- Super-Brain ma legalne i zweryfikowane wagi, format, sharding, loader i rzeczywisty rozproszony runtime;
+- Universal Brain, DINT i pozostałe systemy naukowe mają jawne granice danych, licencji i reprodukowalności;
+- agenci wykonują zadania poprzez kontrolowany runtime i uprawnienia;
+- Mobile Edge oraz Game Mind Server są podłączone rzeczywistymi adapterami;
+- repozytoria ekosystemu są zintegrowane kontraktowo i testowo;
+- platforma przechodzi testy offline, integracyjne, E2E, fault, security, concurrency, restore i performance;
+- istnieją aktualne SLO, raporty, SBOM, podpisane artefakty, procedura rollback i dowody kwalifikacji.
+
+**Definicja sukcesu:** Server ma nie tylko znać zasoby i możliwości ekosystemu — ma je bezpiecznie, mierzalnie i powtarzalnie wykorzystywać, zachowując pełną kontrolę nad danymi, kosztami, integralnością i wykonaniem.
+
+---
+
+# HISTORIA I CHECKPOINTY WCZEŚNIEJSZYCH PRAC
+
+Poniżej zachowano wcześniejsze wpisy, checkpointy i historię zmian. Są one dokumentacją historyczną, a nie automatycznym potwierdzeniem aktualnej gotowości.
+
+> **Archiwum checkpointów 2026-12-19:** poniższe wpisy zachowują poprzednie etapy, wyniki i ograniczenia. Nadrzędny plan całego Server znajduje się na początku tego dokumentu; szczegółowa roadmapa U0–U7 w [ROADMAP_SERVER_ULTRA.md](ROADMAP_SERVER_ULTRA.md) jest jego uzupełnieniem. Audyt snapshotu: [SERVER_ULTRA_AUDIT_2026-12-19.md](SERVER_ULTRA_AUDIT_2026-12-19.md). Liczby i wyniki historyczne należy interpretować wyłącznie w kontekście wskazanego commita, środowiska i testów.
 
 # Server Ultra — foundation U0 (2026-12-18)
 
