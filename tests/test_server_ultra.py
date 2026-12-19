@@ -104,5 +104,25 @@ class ServerUltraTests(unittest.TestCase):
         plan=server_ultra.plan_compute(workloads(),r)
         self.assertNotIn("remote0",[p["resource_id"] for p in plan["placements"]])
 
+
+    def test_trusted_only_rejects_unknown_trust_domain(self):
+        r=resources()
+        r["resources"][0]["trust_domain"]="private-cluster"
+        plan=server_ultra.plan_compute(workloads(),r)
+        self.assertNotIn("cpu0",[p["resource_id"] for p in plan["placements"]])
+        self.assertEqual(plan["unplaced"][0]["workload_id"],"cpu-task")
+
+    def test_unknown_resource_kind_type_returns_contract_error(self):
+        r=resources()
+        r["resources"][0]["kind"]=["cpu"]
+        with self.assertRaises(server_ultra.UltraError):
+            server_ultra.plan_compute(workloads(),r)
+
+    def test_unknown_workload_privacy_type_returns_contract_error(self):
+        w=workloads()
+        w["workloads"][0]["privacy"]=["local_only"]
+        with self.assertRaises(server_ultra.UltraError):
+            server_ultra.plan_compute(w,resources())
+
 if __name__ == "__main__":
     unittest.main()
