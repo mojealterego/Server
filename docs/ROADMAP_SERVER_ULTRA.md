@@ -7,7 +7,9 @@
 - [x] Deterministyczny planer CPU/GPU/NPU/LLM z limitami pamięci, współbieżności, prywatności i kosztu.
 - [x] Plan SMBv (Server Multi-Backend Volume) nad SMB3.1.1 + CAS; tylko plan, pełne kopie w niezależnych domenach awarii.
 - [x] Kalkulator shardowania wag Super-Brain z wyrównaniem i bez generowania wag.
-- [ ] Uruchomienie testów w czystym checkout i pełnej regresji.
+- [x] Wzmocnienie granicy `local_only`: kwalifikacja wyłącznie zasobów w lokalnej domenie zaufania, niezależnie od deklarowanego rodzaju CPU/GPU/LLM.
+- [x] Dodanie regresyjnych testów granic zaufania, trybu offline i polityki kosztowej.
+- [ ] Uruchomienie testów w czystym checkout i pełnej regresji (testy dodane, wykonanie nadal niepotwierdzone).
 
 ## U1 — Model Mesh
 - [ ] Adaptery wykonawcze dla llama.cpp, Ollama, vLLM, Transformers, ONNX Runtime, OpenAI-compatible, Hugging Face Hub, MLX, ExecuTorch, QNN i Lava.
