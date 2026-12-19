@@ -69,5 +69,40 @@ class ServerUltraTests(unittest.TestCase):
         self.assertEqual(r["super_brain"]["weights_status"],"NOT_PRESENT")
         self.assertFalse(r["execution"]["automatic_execution"])
 
+
+    def test_local_only_rejects_remote_gpu_even_when_kind_is_not_remote_llm(self):
+        r=resources()
+        r["resources"][1]["trust_domain"]="remote-datacenter"
+        plan=server_ultra.plan_compute(workloads(),r)
+        self.assertNotIn("gpu0",[p["resource_id"] for p in plan["placements"]])
+        self.assertEqual(plan["unplaced"][0]["workload_id"],"llm")
+
+    def test_local_only_rejects_untrusted_generic_llm_resource(self):
+        r=resources()
+        r["resources"][0]["kind"]="llm"
+        r["resources"][0]["trust_domain"]="untrusted"
+        r["resources"][0]["compute_units"]=900
+        plan=server_ultra.plan_compute(workloads(),r)
+        self.assertNotIn("cpu0",[p["resource_id"] for p in plan["placements"]])
+
+    def test_trusted_only_rejects_untrusted_non_remote_kind(self):
+        r=resources()
+        r["resources"][0]["trust_domain"]="untrusted"
+        plan=server_ultra.plan_compute(workloads(),r)
+        self.assertNotIn("cpu0",[p["resource_id"] for p in plan["placements"]])
+
+    def test_offline_resource_is_never_selected(self):
+        r=resources()
+        r["resources"][1]["online"]=False
+        plan=server_ultra.plan_compute(workloads(),r)
+        self.assertNotIn("gpu0",[p["resource_id"] for p in plan["placements"]])
+
+    def test_zero_cost_policy_is_independent_of_resource_kind(self):
+        r=resources()
+        r["resources"][2]["kind"]="gpu"
+        r["resources"][2]["trust_domain"]="local"
+        plan=server_ultra.plan_compute(workloads(),r)
+        self.assertNotIn("remote0",[p["resource_id"] for p in plan["placements"]])
+
 if __name__ == "__main__":
     unittest.main()
