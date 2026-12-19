@@ -148,7 +148,7 @@ To rozróżnienie jest istotne: kod lokalnego executora istnieje, ale nie oznacz
 - Repo ma własny hostowy runner `tools/verify.sh` / `tools/verify.py`; nie wymaga GitHub Actions do lokalnej weryfikacji.
 - `reports/verification.json` podaje czas 2026-11-15 i 168 testów. `reports/unittest.txt` zawiera ten sam dawny wynik. Raport nie jest dowodem dla aktualnego drzewa po zmianach grudniowych.
 - `SHA256SUMS` ma 264 wpisy i nie zawiera nowo dodanych ścieżek Server Ultra. `tools/package.py` generuje sumy według allowlisty po przejściu pełnej weryfikacji; do czasu świeżego uruchomienia raport, manifest sum i paczka nie powinny być traktowane jako aktualne.
-- Pełny checkout i `tools/verify.sh` nie zostały uruchomione w ramach tej sesji z powodu niedostępności rozwiązywania DNS GitHub w środowisku roboczym. 19/19 lokalnych testów wyodrębnionego planera to węższy dowód, nie zamiennik pełnej regresji.
+- Pełny checkout i `tools/verify.sh` nie zostały uruchomione w ramach tej sesji z powodu niedostępności rozwiązywania DNS GitHub w środowisku roboczym. 22/22 lokalnych testów wyodrębnionego planera to węższy dowód, nie zamiennik pełnej regresji.
 
 **Gate wydania:** najpierw świeży checkout i `python tools/verify.py`, potem przegląd `reports/verification.json`, kontrola `verified_sources`, odświeżenie `SHA256SUMS` oraz `python tools/package.py`. Żaden stary raport nie może automatycznie odblokować wydania.
 
