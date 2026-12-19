@@ -219,6 +219,16 @@ Zakres:
 - Koszt na zadanie/token/GB, wraz z jawnie oznaczoną klasą kosztu.
 - Porównanie planu z wykonaniem: predicted vs observed, błąd kalibracji oraz automatyczne odrzucanie niewiarygodnych inventory.
 
+#### C4. Neuromorphic Compute Nodes i heterogeniczne domeny energii/temperatury
+- Dodać neuromorphic/SNN/CiM jako osobny typ węzła Compute Fabric, z capability manifestem opisującym typ pamięci, modele neuronów, precision, AER, przepustowość, thermal envelope, power states, endurance i wersję kalibracji.
+- Rozdzielić rzeczywisty sprzęt, emulację i symulację: `HARDWARE_MEASURED`, `EMULATED`, `SIMULATED`, `DECLARED`. Scheduler nie może traktować profilu symulowanego jak dostępnego urządzenia.
+- Resource Arbiter ma uwzględniać energię per inference/update/checkpoint, brownout risk, temperaturę, throttling, wear budget, lokalność danych i koszt transferu.
+- Wprowadzić trzy niezależne domeny termiczne: analog/ultra-low-power (orientacyjny target do +105°C), kwalifikowana domena cyfrowa (target +150/+175°C zależny od procesu) oraz odseparowany AlScN/SiC extreme vault (target do +600°C wyłącznie dla właściwego chipa i materiałów). Temperatury te są celami badawczymi, nie gwarancją pracy całego systemu.
+- Obsłużyć energy harvesting (RF, piezo/TENG, termoelektryczny, PV) tylko wtedy, gdy źródło jest realnie dostępne i zmierzone dla urządzenia; przy niedoborze energii ograniczać QoS i bezpiecznie checkpointować.
+- Utrata sensora temperatury/energii, przekroczenie limitu, wyczerpanie endurance lub brak wiarygodnej telemetrii muszą prowadzić do fail-safe/odrzucenia admission.
+- Symulatory mają modelować PVT, Monte Carlo, szum, dryft, brownout, link faults, NoC congestion i awarie urządzeń; wynik pozostaje SIMULATED.
+
+
 **Bramka C:** podpisany/pinned snapshot telemetry, poprawne rezerwacje, testy współbieżności, preemption, crash recovery i fault injection; profile urządzeń oparte na pomiarach. Samo wskazanie GPU/NPU w JSON nie kwalifikuje urządzenia.
 
 ### TOR D — SMBv Distributed Storage i OMEGA-X Storage (U3)
@@ -257,6 +267,14 @@ Zakres:
 - Konkurencyjne zapisy wymagają rezerwacji/ledger; sam planer pojemności nie zapobiega overbooking.
 - Rozdzielić awarię storage od awarii scheduler/authority; procedury recovery muszą być idempotentne.
 - GC pozostaje dry-run/read-only do czasu niezależnego audytu referencji i ochrony przed kasowaniem jedynych kopii.
+
+#### D5. NVM, pamięć lokalna i checkpoint fabric
+- Rozszerzyć model storage o typowane lokalne warstwy NVM: HZO/HZAO FeCAP, OxRAM, FTJ i opcjonalnie FeFET/IWO; nie przypisywać im identycznej semantyki odczytu, zapisu, retencji, endurance ani disturb.
+- Szybkie ślady neuronowe i eligibility traces pozostają w lokalnej warstwie pamięci przy akceleratorze; SMBv/CAS przechowuje checkpointy, manifesty, kalibracje, telemetrię, logi i trwałe artefakty. SMBv nie jest synchroniczną pamięcią neuronów o latencji nanosekundowej.
+- Dodać wear-aware placement, per-bank write accounting, ECC, scrubbing, remapping, bad-cell retirement, retention-aware migration i recovery po utracie zasilania.
+- Checkpoint ma być atomowy, idempotentny, podpisany i powiązany z modelem, wersją IR, profilem sprzętowym, profilem kalibracji, sekwencją zdarzeń i digestem Merkle.
+- Testować brownout w każdym punkcie zapisu, pełny wolumen, uszkodzony shard, przerwaną replikację, utratę węzła i odtworzenie z niezależnej kopii.
+
 
 **Bramka D:** rzeczywisty zapis, read-back i hash proof; potwierdzona replikacja i signed receipts; test utraty domeny awarii; odtworzenie z niezależnej kopii; powtarzalny raport RPO/RTO. Symulacja nie zastępuje testu na rzeczywistym backendzie.
 
@@ -305,6 +323,14 @@ Zakres:
 - Szyfrowanie danych w spoczynku i transferze; klucze odseparowane od storage metadata.
 - Umożliwić odtworzenie oryginalnego checkpointu albo jasno oznaczyć profil jako nieodwracalny.
 
+#### E6. Wear-aware Weight Placement i dwuskalowa plastyczność
+- Rozdzielić szybkie ślady/plastyczność od długoterminowej konsolidacji wag: HZO/HZAO FeCAP może być badanym nośnikiem krótkotrwałych stanów i eligibility traces; OxRAM/FTJ — badanym nośnikiem skonsolidowanych wag. Konkretne mapowanie zależy od pomiarów komórki i makra.
+- Wprowadzić WriteBudgetScheduler z budżetem per komórka/bank/warstwa: W_remaining = W_qualified - W_observed - W_reserved. Uwzględniać temperaturę, duty cycle, write amplification, ECC/remap, rozrzut procesu i rezerwę bezpieczeństwa.
+- EligibilityTraceEngine akumuluje STDP/e-prop; ConsolidationEngine grupuje i progowo zatwierdza zmiany; WearAwareMapper rozkłada obciążenie i wyklucza zużyte komórki; RetentionManager migruje dane zgodnie z retencją i temperaturą.
+- Nie wykonywać każdej aktualizacji uczenia jako trwałego zapisu NVM. Wymagać atomowego commit, journal, rollback i recovery po brownout.
+- Wartości endurance (w tym 10^14–10^15 cykli) i częstotliwości konsolidacji z dokumentu RAMXEED są hipotezami/targetami, dopóki nie zostaną potwierdzone dla konkretnej komórki, procesu, temperatury i profilu zapisu.
+
+
 **Bramka E:** legalny checkpoint, odtwarzalny import i eksport, OWF spec + parser, pełna weryfikacja shardów, test przerwanego transferu, reassembly hash-identical i niezależnie sprawdzony manifest. Brak wag nie blokuje implementacji formatu na fixture; blokuje kwalifikację produkcyjnych wag Super-Brain.
 
 ### TOR F — Super-Brain Distributed Runtime (U5)
@@ -336,6 +362,17 @@ Kolejność:
 6. Fault recovery, HA, benchmarki i kwalifikacja.
 7. Dopiero potem deklarowanie obsługi skali odpowiadającej pełnemu Super-Brain.
 
+#### F1. PyNN-X / NIR-HW Compiler i neuromorphic execution
+- Dodać PyNN-X frontend zgodny z przypiętą wersją PyNN 0.14.x oraz kanoniczny, wersjonowany NIR-HW IR dla populacji, neuronów, synaps, geometrii, parametrów i dynamiki.
+- Backendy rozwijać w kolejności: CPU reference, software SNN/emulator, NEURON/Arbor adapters, a dopiero później RAMXEED hardware backend po kwalifikacji.
+- Lowering obejmuje LIF/IF_curr_exp/IF_cond_exp, AdEx, Izhikevich, Hodgkin–Huxley, SpikeSourceArray/Poisson/Gamma, geometrie Line/Grid2D/Grid3D/RandomStructure/Space; MultiCompartmentNeuron pozostaje eksperymentalny do zaliczenia testów semantycznych.
+- NeuroML v2, LEMS, NineML i SONATA obsługiwać jako osobne adaptery importu/eksportu z testami round-trip.
+- Każdy model ma jawne równania, jednostki, wersję parametrów, integrator, krok czasu, tolerancje, warunki brzegowe i unsupported-feature list. Sam parser nie oznacza obsługi modelu.
+- SNNRuntime, AERRouter, SynapseArrayMapper i CiMPlanner odpowiadają za event scheduling, multicast, backpressure, utratę/duplikację impulsów, mapowanie macierzy, ADC/DAC overhead, noise-aware precision i fallback cyfrowy.
+- Differential tests i golden traces porównują wyniki z CPU/reference oraz co najmniej jednym backendem naukowym. Raportować błąd numeryczny, timing jitter, throughput, spike loss i koszt całego toru, nie tylko szczytowe TOPS/W macierzy.
+- Calix-X dostarcza wersjonowane profile kalibracji per die/tile/bank/neuron/synapse, kompensację mismatch/offset/drift/noise/hysteresis i PVT/Monte Carlo evidence; zmiana profilu wymaga audytu i rollbacku.
+
+
 **Bramka F:** zatwierdzony checkpoint, rzeczywiste tokens/s i p95, memory/thermal envelope, fault recovery, deterministyczne odtwarzanie i brak regresji jakości względem zatwierdzonego baseline. Nie używać nazwy „pełny Super-Brain runtime” przed przejściem całej bramki.
 
 ### TOR G — Universal Brain, DINT i warstwa naukowa
@@ -353,6 +390,13 @@ Zakres:
 - Dokończyć differentiable training integration i pełną topologię modelu dopiero po uzyskaniu danych i wag.
 - Wersjonować eksperymenty, seed, solver, preprocessing, source digests, parametry, metryki i środowisko.
 - Rozdzielić wyniki analityczne, symulowane, emulowane i zmierzone na krzemie.
+
+#### G1. Integracja neuromorficzna z Universal Brain / DINT
+- Wspólny adapter DINTBridge ma korzystać z istniejących neuro_model, neuro_executor, calibration/routing i kontraktów Universal Brain; nie tworzyć równoległej implementacji tych samych funkcji.
+- Rozdzielić SNN software reference, emulację neuromorficzną i fizyczny CiM backend. Każdy wynik ma oznaczać poziom dowodu i wersję backendu.
+- Kalibracja i trening noise-aware/quantization-aware muszą zachować odrębny holdout; nie wolno używać tych samych próbek do strojenia i oceny.
+- Każdy eksperyment zapisuje seed, model/IR revision, źródła, hardware/calibration profile, solver, parametry, metryki i digesty.
+
 
 **Bramka G:** autoryzowane źródła, niezależnie sprawdzone digesty, reprodukowalne solver outputs, prawidłowe rozdzielenie danych i niezależna ocena held-out. Żaden wynik źródłowego PDF nie jest automatycznie wynikiem zreprodukowanym przez Server.
 
@@ -476,6 +520,16 @@ Zakres badawczy z dotychczasowych tematów:
 
 Każde badanie zawiera: formalne założenia, równania, implementację referencyjną, niezależny test, benchmark, analizę złożoności, failure modes, granice zastosowania i porównanie z baseline. Wynik musi być oznaczony jako `ANALYTICAL`, `SIMULATED`, `EMULATED` lub `SILICON_MEASURED`. Nie przypisywać fizycznej skuteczności układom bez pomiarów krzemowych.
 
+#### M1. RAMXEED-X jako program badawczy, nie deklaracja gotowego krzemu
+- Prowadzić osobne modele i eksperymenty dla HZO/HZAO FeCAP, OxRAM, FTJ, FeFET/IWO, 22 nm FD-SOI, TSV/3D-NoC, AlScN/SiC, Dual-PUF i energy harvesting.
+- Każdy parametr klasyfikować jako PUBLISHED_MEASUREMENT, SILICON_MEASURED, SPICE_SIMULATED, SYSTEM_SIMULATED, ANALYTICAL_ESTIMATE, TARGET albo BLOCKED; zapisywać źródło pierwotne, warunki, próbkę, temperaturę, napięcie, cykle, metodę i ograniczenia.
+- Oddzielać wyniki komórki, makra, układu, płytki i całego systemu. Nie utożsamiać retention z endurance ani peak TOPS/W z efektywnością aplikacji.
+- Dual-PUF i post-quantum root of trust badać z uwzględnieniem min-entropy, BER, uniqueness, reliability, aging, replay, side-channel i fault injection. ML-KEM (FIPS 203) służy do uzgadniania klucza, ML-DSA (FIPS 204) do podpisu; PUF nie zastępuje kryptografii ani zarządzania tożsamością.
+- Zero-Key oznacza docelową architekturę ograniczającą ekspozycję sekretów, a nie brak kluczy, tożsamości, revocation lub polityk. Obfuskacja wag nie zastępuje szyfrowania i podpisu.
+- Fazy badawcze: software reference/symulatory; SPICE/RTL i emulacja; prototypy na legalnie dostępnym PDK/sprzęcie; dopiero potem 3D integration i kwalifikacja. Daty 2026–2032 z dokumentu traktować orientacyjnie, nie jako potwierdzony harmonogram foundry.
+- Bez dostępu do PDK, prototypu i pomiarów hardware pozostaje RESEARCH_ONLY/BLOCKED; żaden target temperatury, endurance, energii lub gęstości nie może być prezentowany jako osiągnięty.
+
+
 **Bramka M:** powtarzalne benchmarki z seed, parametrami, wersją solvera, źródłem danych i porównaniem niezależnym; eksperymentalne rozwiązania nie mogą domyślnie sterować produkcją.
 
 ### TOR N — Zero-Cost / Open Infrastructure
@@ -494,174 +548,15 @@ Każde badanie zawiera: formalne założenia, równania, implementację referenc
 **Bramka N:** brak operacji kosztowej bez jawnego budżetu, limitu, policy decision i receipt; każda usługa ma aktualną klasę kosztową.
 
 
-### TOR O — RAMXEED-X / PyNN-X / Neuromorphic Memory & Compute Fabric
-
-**Cel:** rozszerzyć Server Ultra o heterogeniczną, nieulotną warstwę pamięci i obliczeń neuromorficznych dla szybkich śladów uczenia, konsolidacji wag, Compute-in-Memory (CiM), inference SNN i autonomicznych węzłów edge. TOR O rozszerza TOR C (Compute Fabric), TOR D (SMBv), TOR E/F (Super-Brain), TOR G (Universal Brain/DINT) i TOR M (R&D); nie tworzy odizolowanego podsystemu.
-
-**Źródło architektoniczne:** „Ponadlimitowa Architektura RAMXEED i PyNN (1).pdf”, 23 strony, przekazana 2026-12-19. Dokument proponuje RAMXEED-X „eXceed-Max”: hierarchię HZO/HZAO FeCAP, OxRAM/FTJ, opcjonalne FeFET/IWO, 22 nm FD-SOI, 3D-NoC/TSV oraz skarbiec AlScN/SiC, połączoną ze stosem PyNN 0.14.x i NIR. Parametry docelowe i ekstrapolacje nie są wynikami gotowego produktu.
-
-#### O1. Zasady dowodowe i kwalifikacja technologii
-
-Każdy parametr musi mieć jedną klasę dowodu: PUBLISHED_MEASUREMENT, SILICON_MEASURED, SPICE_SIMULATED, SYSTEM_SIMULATED, ANALYTICAL_ESTIMATE, TARGET lub BLOCKED.
-
-- Każda liczba ma jednostkę, zakres, temperaturę, napięcie, warunki cyklu, definicję metryki, źródło, datę i poziom dowodu.
-- Oddzielać pomiar komórki, makra, układu, płytki i całego systemu; nie przenosić wyniku komórki na system.
-- Oddzielać retencję od endurance, write latency od throughput, peak TOPS/W od efektywności aplikacji oraz moc rdzenia od mocy platformy.
-- Weryfikować źródła pierwotne i sprzeczne wartości; agregatory i marketingowe streszczenia nie są dowodem kwalifikacji.
-- Nie przypisywać RAMXEED-X statusu produktu RAMXEED ani nie sugerować partnerstwa, licencji, PDK lub dostępu do foundry bez potwierdzenia.
-- Nie zamawiać masek, wafli, ASIC ani usług foundry bez osobnej decyzji, budżetu i legalnego dostępu.
-
-**Bramka O1:** rejestr twierdzeń technicznych z provenance, warunkami i klasą dowodu. Niezweryfikowane wartości pozostają TARGET lub ANALYTICAL_ESTIMATE.
-
-#### O2. RAMXEED-X 3D Heterogeneous Memory Fabric
-
-| Warstwa / domena | Proponowana technologia | Rola | Status wejściowy |
-|---|---|---|---|
-| Logic base | 22 nm FD-SOI lub kwalifikowany proces alternatywny | sterowanie, PPU/RISC-V, routery AER, kalibracja, secure island | RESEARCH_ONLY |
-| Fast plasticity | HZO/HZAO FeCAP, opcjonalnie IWO-FeFET | stan neuronów, eligibility traces, STDP/e-prop | RESEARCH_ONLY |
-| Consolidated weights | BEOL OxRAM / FTJ | skonsolidowane wagi i CiM | wymaga kwalifikacji komórki i makra |
-| 3D interconnect | TSV, 3D-NoC, chiplet/interposer | transport AER, połączenia kafelków, redundancja | model przed hardware |
-| Extreme vault | AlScN + SiC driver | odrębna rejestracja parametrów w wysokiej temperaturze | RESEARCH_ONLY |
-| External interface | xSPI/Octal DDR lub inny kwalifikowany interfejs | transfer, boot, staging, telemetria | dobór z pomiarów |
-
-Podmoduły: device catalog; memory topology; memory controller; NVM physics model; thermal domain manager; energy manager; AER interconnect; reliability manager. Każdy typ pamięci musi deklarować własną semantykę odczytu/zapisu, retencji, endurance, disturb, drift i ECC. Nie wolno sprowadzać FeRAM, ReRAM, FTJ i FeFET do jednej abstrakcji o identycznych właściwościach.
-
-Wymagane funkcje: ECC, scrubbing, remapping, bad-cell retirement, wear-leveling, telemetry, atomowe staging, fault-tolerant routing i odzyskiwanie danych.
-
-**Bramka O2:** executable reference model topologii i kontrolera, fault injection oraz walidacja semantyki każdego typu pamięci. Kwalifikacja fizyczna dopiero na rzeczywistym prototypie.
-
-#### O3. Dwuskalowa plastyczność i Write-Budget Scheduler
-
-Zasada: nie zapisywać każdego impulsu ani każdej aktualizacji bezpośrednio do komórek o ograniczonej wytrzymałości. Rozdzielić szybki stan roboczy, akumulację śladów, progową konsolidację wag i trwałe checkpointy.
-
-Podmoduły:
-- WriteBudgetScheduler — prognoza zapisów per synapsa/bank/warstwa, hot spots, pozostały endurance i zapas bezpieczeństwa.
-- EligibilityTraceEngine — ślady STDP/e-prop, okna czasowe, saturacja i precyzja.
-- ConsolidationEngine — progowa konsolidacja, kwantyzacja, grupowanie zapisów i atomowy commit.
-- WearAwareMapper — lokalizacja danych, rotacja banków i wykluczanie zużytych komórek.
-- RetentionManager — temperatura, retencja, odświeżanie i migracja między warstwami.
-- PowerFailCheckpoint — atomowy checkpoint przy brownout i recovery journal.
-
-Model budżetu zapisów: W_remaining = W_qualified - W_observed - W_reserved. Prognoza musi uwzględniać workload, duty cycle, temperaturę, write amplification, ECC/remap i rozrzut procesu. Retencję modelować oddzielnie od endurance; ekstrapolację Arrheniusa stosować wyłącznie po walidacji mechanizmu degradacji. Bez kwalifikowanego modelu scheduler ma działać konserwatywnie i fail-closed.
-
-Wartości z PDF, m.in. 10^14–10^15 cykli HZO/HZAO i konsolidacja OxRAM w okolicy 10^-3 Hz, są hipotezami do walidacji, a nie stałymi uniwersalnymi.
-
-**Bramka O3:** symulator zapisów i zużycia, property-based tests, awarie w trakcie konsolidacji oraz porównanie baseline z wear-aware mapping.
-
-#### O4. PyNN-X / NIR-HW Compiler Stack
-
-**Cel:** kompatybilna warstwa pośrednia między PyNN, NIR, solverami i przyszłymi akceleratorami Server.
-
-Komponenty: frontend PyNN 0.14.x; kanoniczny NIR IR; parser i normalizacja morfologii; backend CPU reference, NEURON, Arbor, software SNN i emulation; lowering do DPI/AdEx/LIF, PPU/RISC-V, RC-FeCAP, AER i CiM; kalibracja PVT; profiler kosztu pamięci, operacji, komunikacji i błędu kwantyzacji.
-
-Zakres zgodności: LIF/IF_curr_exp/IF_cond_exp, alpha/beta synapses, AdEx, Izhikevich, Hodgkin–Huxley, SpikeSourceArray/Poisson/Gamma, geometrie Line/Grid2D/Grid3D/RandomStructure/Space. MultiCompartmentNeuron pozostaje eksperymentalny do czasu zgodności i walidacji. NeuroML v2, LEMS, NineML i SONATA są osobnymi adapterami importu/eksportu.
-
-Każdy model wymaga równań i jednostek, wersji parametrów upstream, integratora, kroku czasu, tolerancji, warunków brzegowych, golden traces i porównania z backendem referencyjnym. Nie deklarować obsługi PyNN na podstawie samego parsowania. Nieobsługiwane funkcje muszą być jawnie odrzucane, a nie cicho aproksymowane.
-
-**Bramka O4:** testy semantyczne IR, round-trip, golden traces, differential tests i raport pokrycia funkcji/unsupported.
-
-#### O5. Neuromorphic CiM / SNN Execution Fabric
-
-- SNNRuntime: populacje, synapsy, synchronizacja, event scheduling, deterministic replay i checkpoint.
-- AERRouter: adresowanie, multicast, agregacja, backpressure, routing oraz detekcja utraty/duplikacji impulsów.
-- CiMPlanner: wybór binary/impulse/low-bit analog compute z uwzględnieniem ADC/DAC, szumu, rozrzutu i kalibracji.
-- SynapseArrayMapper: mapowanie macierzy na banki, sparsity, precision, endurance i thermal envelope.
-- NoiseAwareTrainer: noise-aware i quantization-aware training, surrogate gradients i kompensacja dryftu.
-- DINTBridge: integracja z istniejącymi neuro_model, neuro_executor, DINT calibration/routing i Universal Brain; bez duplikacji implementacji.
-- SuperBrainBridge: backend dla kwalifikowanych warstw/ekspertów, z jawnie określoną precyzją i fallbackiem cyfrowym.
-
-Benchmark obejmuje cały tor: pamięć, sterowanie, ADC/DAC, NoC, kalibrację, komunikację, host i zasilanie. Szczytowa wydajność macierzy nie może być raportowana jako wydajność kompletnego systemu.
-
-**Bramka O5:** end-to-end workload SNN, referencja CPU, dokładność, opóźnienie, przepustowość, utrata impulsów i energia, jeśli jest mierzalna. Wyniki emulatora mają status SIMULATED.
-
-#### O6. Calix-X — kalibracja, kompensacja i stabilność
-
-- Kalibracja per die/tile/bank/neuron/synapse, wersjonowane profile i kontekst temperatury.
-- Kompensacja mismatch, offset, drift, noise, hysteresis, conductance variation i aging.
-- PVT sweeps, Monte Carlo i worst-case corners.
-- Kalibracja okresowa lub event-triggered z limitem energii/czasu.
-- Atomowy zapis profili kalibracji, rollback i audyt.
-- Noise-aware surrogate training z odrębnym holdoutem.
-- Raport błędu przed/po kalibracji, rozkładu błędu, stabilności i kosztu.
-
-**Bramka O6:** reprodukowalne PVT/Monte Carlo, testy dryftu i kryteria akceptacji dla każdego workloadu.
-
-#### O7. Trzy domeny termiczne
-
-- **Domena A — analog/ultra-low-power:** projektowany zakres do około +105°C, zależny od procesu i walidacji; DPI/AdEx, HZO FeCAP, OxRAM/FTJ i energy harvesting.
-- **Domena B — cyfrowa/niezawodnościowa:** projektowany zakres do +150°C/+175°C wyłącznie dla kwalifikowanej logiki/pamięci; PPU/RISC-V, ECC, logowanie i wyłączone bloki analogowe. AEC-Q100 Grade 0 jest celem, nie automatycznym statusem.
-- **Domena C — extreme vault:** odrębny chiplet AlScN + SiC, docelowo do +600°C, wyłącznie dla nieulotnej rejestracji/telemetrii po kwalifikacji materiału i elektrod. Nie przenosić tej temperatury na CMOS/22FDX ani cały system.
-
-Wymagane są osobne czujniki, limity, kontrolery, thermal isolation, shutdown/safe mode, checkpoint, testy gradientów temperatury, cykli termicznych, retencji, imprintingu i awarii sensora.
-
-**Bramka O7:** model termiczny i symulacje awarii; kwalifikacja fizyczna tylko na docelowym prototypie.
-
-#### O8. Zero-Key Post-Quantum Root of Trust
-
-- Dual-PUF: niezależne źródła entropii; testy uniqueness, reliability, bias, BER, aging i odporności na modelowanie.
-- Fuzzy extractor/helper data: ocena min-entropy, korekcji błędów i wycieku informacji.
-- ML-KEM (FIPS 203) do uzgadniania klucza i ML-DSA (FIPS 204) do podpisu; pinowanie wersji implementacji.
-- Klucze efemeryczne w secure island; brak długoterminowych sekretów w zwykłym NVM.
-- Maskowanie, constant-time, SCA/fault countermeasures, secure boot i replay protection.
-- PUF nie zastępuje kryptografii, a „keyless” nie oznacza braku zarządzania tożsamością.
-- Obfuskacja wag jest dodatkową ochroną IP, nie zamiennikiem szyfrowania, podpisu i kontroli dostępu.
-
-**Bramka O8:** model zagrożeń, testy replay/SCA/fault, walidacja PUF i audyt kryptografii. Bez prototypu status RESEARCH_ONLY.
-
-#### O9. Energy Harvesting / Normally-Off, Instantly-On Edge AI
-
-- Hybrydowy PMU: RF, piezo/TENG, termoelektryczny i opcjonalnie PV, zależnie od realnego środowiska urządzenia.
-- Budżet energii per inference, update, checkpoint, radio i idle.
-- Cold-start, brownout detection, power-fail interrupt i atomowe wznowienie.
-- Zachowanie wag/stanu po odłączeniu zasilania oraz ochrona przed przerwaniem zapisu.
-- Duty-cycle i QoS zależne od energii.
-- Lokalna inferencja bez domyślnego remote fallbacku; egress zgodny z polityką prywatności.
-- Pomiar energii całego systemu, nie tylko operacji synaptycznej.
-
-**Bramka O9:** symulator profili zasilania, brownout w dowolnym punkcie zapisu, recovery i pomiar prototypu, gdy będzie dostępny.
-
-#### O10. Integracja z Server Ultra, SMBv i Super-Brain
-
-| Komponent Server | Integracja |
-|---|---|
-| TOR C — Compute Fabric | neuromorphic node jako osobny typ zasobu z capability, thermal/energy envelope i dowodem pomiaru |
-| TOR D — SMBv | CAS dla checkpointów, kalibracji, trace'ów, manifestów i telemetrii |
-| TOR E — Weight Fabric | szybka pamięć śladów, skonsolidowane shardy wag, wear-aware placement i integralność |
-| TOR F — Super-Brain Runtime | backend SNN/CiM dla kwalifikowanych warstw, z fallbackiem cyfrowym |
-| TOR G — Universal Brain/DINT | wspólny neuro model, kalibracja, spatial routing, SNN executor i walidacja |
-| TOR H — Agent Infrastructure | agenci profilują i proponują mapowania; firmware wymaga release gate |
-| TOR I — Omnitemporal Memory | temporal event log aktualizacji, konsolidacji, kalibracji, awarii i wag |
-| TOR J — Mobile Edge | profil tylko po wykryciu wspieranego akceleratora; nie zakładać obecności RAMXEED-X |
-| TOR M — R&D | eksperymentalne algorytmy i modele oddzielone od produkcji |
-
-Każdy checkpoint i profil kalibracji ma model/revision, IR version, hardware profile, monotonic sequence, event/ingest time, SHA-256/Merkle, schema version, lineage, podpisany receipt, tenant/privacy label i idempotency key.
-
-SMBv nie jest synchroniczną pamięcią neuronów o latencji nanosekundowej. Lokalna NVM obsługuje szybkie operacje; SMBv przechowuje checkpointy, modele, logi i dane trwałe.
-
-#### O11. Benchmarki, symulacje i testy
-
-Minimalne testy: cell/device (retention, endurance, read/write disturb, imprint, fatigue, drift, variation); circuit (PVT, Monte Carlo, noise, leakage, energy, latency); memory (bandwidth, IOPS, ECC overhead, write amplification, wear distribution); compiler (semantic equivalence, differential tests, golden traces); SNN (spike loss/duplication, jitter, convergence, accuracy); NoC/TSV (congestion, link faults, rerouting, deadlock/livelock); PQC/PUF (BER, uniqueness, min-entropy, replay, SCA); power (cold start, brownout, starvation, atomic checkpoint); system (thermal transitions, recovery, storage integrity i tenant isolation).
-
-Każdy wynik ma seed, wersję modelu, wejścia, parametry, expected range, surowe dane, commit SHA, środowisko i klasę dowodu. Symulacja nie zastępuje pomiaru krzemowego.
-
-#### O12. Fazy wdrożenia RAMXEED-X
-
-| Faza | Zakres | Kryterium przejścia |
-|---|---|---|
-| O-Phase 0 — 2026/2027 | audyt źródeł, modele NVM, PyNN/NIR frontend, WriteBudgetScheduler software, symulator wear/thermal/power, kontrakty Server | reprodukowalne modele, testy referencyjne, brak niezweryfikowanych parametrów jako faktów |
-| O-Phase 1 — 2027/2028 | software emulation, SPICE/RTL exploration, SNN runtime, CiM planner, Calix-X, PQC/PUF threat model | differential validation, PVT/Monte Carlo, write budget i testy bezpieczeństwa |
-| O-Phase 2 — 2028/2029 | prototypy na dostępnych platformach/PDK, HZO FeCAP/OxRAM makra i pomiary | powtarzalne pomiary endurance/retention/energy/thermal i bramka kwalifikacyjna |
-| O-Phase 3 — 2030/2032 | 3D integration, TSV/NoC, AlScN/SiC vault, RHBD i kwalifikacje sektorowe | prototyp systemowy, testy środowiskowe, reliability evidence i kwalifikacja rynku |
-
-Terminy są orientacyjną mapą badań, nie zobowiązaniem dostawcy ani potwierdzonym harmonogramem foundry.
-
-#### O13. Kryteria akceptacji i stan wejściowy
-
-Nie zamykać TOR O, dopóki nie ma rejestru źródeł i dowodów, software reference model, testów semantycznych PyNN-X/NIR-HW, symulacji konsolidacji i wear-aware mapping, testów brownout/impulsów/storage, thermal envelope/fail-safe, threat model i testów kryptograficznych. Status HARDWARE_QUALIFIED wymaga rzeczywistych pomiarów prototypu.
-
-**Stan wejściowy TOR O:** RESEARCH_ONLY / NOT_IMPLEMENTED_IN_SERVER. PDF jest specyfikacją wejściową, nie dowodem implementacji sprzętu. Pierwszym krokiem jest software reference architecture, symulatory i kontrakty; hardware pozostaje BLOCKED do czasu dostępności PDK, procesu, prototypu i pomiarów.
-
 ## 4. Przekrojowe wymagania jakościowe dla wszystkich torów
+
+### 4.0. Dowody i kwalifikacja heterogenicznego sprzętu
+- Każda metryka sprzętowa/neuromorficzna ma klasę dowodu: PUBLISHED_MEASUREMENT, SILICON_MEASURED, SPICE_SIMULATED, SYSTEM_SIMULATED, ANALYTICAL_ESTIMATE, TARGET lub BLOCKED.
+- Każdy pomiar zawiera jednostkę, zakres, warunki PVT, temperaturę, napięcie, metodę, próbkę, wersję sprzętu, źródło i surowy artefakt.
+- Nie mieszać pomiarów komórki, makra, układu i całego systemu. Symulacja/emulacja nie jest pomiarem krzemowym.
+- Nie kwalifikować sprzętu bez modelu niezawodności, wear/retention, thermal envelope, ECC/recovery, power-fail safety i testów bezpieczeństwa.
+- Wyniki PyNN/NIR mają mieć golden traces, differential tests, seed, pinned backend i jawne unsupported features.
+
 
 ### 4.1. Clean Architecture i kontrakty
 - Warstwa domeny nie może zależeć od GitHuba, chmury, konkretnego runtime'u ani SDK dostawcy.
