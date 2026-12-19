@@ -249,7 +249,7 @@
     "snapshot_date": "2026-12-19",
     "method": "GitHub repository metadata and HEAD commit API lookups; GitLab path lookup via connected GitLab integration",
     "meaning": "Metadata/head verification only. Does not verify repository contents, API compatibility, test status, access token scopes for runtime adapters, or cross-repository integration.",
-    "verified_count": 14,
+    "verified_count": 15,
     "unresolved_count": 2
   }
 }
