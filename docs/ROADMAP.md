@@ -2,8 +2,8 @@
 
 **Wersja:** 2.0 — nadrzędny plan inżynieryjny  
 **Data snapshotu repozytorium:** 2026-12-19  
-**Repozytorium:** \`mojealterego/Server\`  
-**Gałąź docelowa:** \`main\`  
+**Repozytorium:** `mojealterego/Server`  
+**Gałąź docelowa:** `main`  
 **Status dokumentu:** ROADMAP / plan docelowy; wpis nie oznacza automatycznie implementacji ani zaliczenia testów.
 
 > Ten dokument jest nadrzędnym planem rozwoju całego Server i Server Ultra. Nie ogranicza projektu do U0–U7, nie zastępuje OMEGA-X/ATLAS i nie oznacza rozpoczęcia od zera. Rozbudowujemy istniejący system, zachowując jego moduły, historię, kontrakty i kompatybilność. Szczegółowa [roadmapa etapów Server Ultra U0–U7](ROADMAP_SERVER_ULTRA.md) jest dokumentem podrzędnym i musi być zgodna z tym planem. [Audyt techniczny z 2026-12-19](SERVER_ULTRA_AUDIT_2026-12-19.md) opisuje stan rozpoznany w tamtym snapshotcie.
@@ -57,15 +57,15 @@ Optymalizacja, która poprawia średnią, ale pogarsza ogon p99, bezpieczeństwo
 
 ### 1.1. Potwierdzony snapshot drzewa
 
-Dla migawki \`main\` o HEAD \`1ca21920600ca796782908b1e15ce80ffb9ef482\` drzewo GitHub zawierało **382 wpisy**: 64 ścieżki w \`atlas/\`, 72 w \`docs/\`, 128 w \`tests/\`, 28 w \`reports/\`, 26 w \`tools/\`, 21 w \`vps/\`, 15 w \`termux/\`, 8 w \`catalog/\`, 4 w \`cloud/\`, 6 w \`examples/\`, 2 w \`samples/\`, dwa pliki wymagań HCP/Universal Brain, główny \`requirements.txt\`, \`README.md\`, \`SHA256SUMS\`, \`.gitignore\` i katalog skryptów. Są to liczby wpisów w konkretnym snapshotcie źródłowym, nie pomiar pokrycia funkcjonalnego.
+Dla migawki `main` o HEAD `1ca21920600ca796782908b1e15ce80ffb9ef482` drzewo GitHub zawierało **382 wpisy**: 64 ścieżki w `atlas/`, 72 w `docs/`, 128 w `tests/`, 28 w `reports/`, 26 w `tools/`, 21 w `vps/`, 15 w `termux/`, 8 w `catalog/`, 4 w `cloud/`, 6 w `examples/`, 2 w `samples/`, dwa pliki wymagań HCP/Universal Brain, główny `requirements.txt`, `README.md`, `SHA256SUMS`, `.gitignore` i katalog skryptów. Są to liczby wpisów w konkretnym snapshotcie źródłowym, nie pomiar pokrycia funkcjonalnego.
 
 Repozytorium zawiera już istotne moduły, w szczególności:
-- OMEGA-X / ATLAS: \`atlas/cli.py\`, \`planner.py\`, \`scheduler.py\`, \`dispatch.py\`, \`dispatch_worker.py\`, \`execution.py\`, \`runner.py\`;
-- bezpieczeństwo i autorytet: \`distributed_authority.py\`, \`authority_checkpoint.py\`, \`edge_enrollment.py\`, \`egress_gate.py\`, \`export_policy.py\`, \`secure_fabric.py\`, \`runtime_gate.py\`;
-- zasoby i obliczenia: \`capacity_fabric.py\`, \`gpu_fabric.py\`, \`workload_opt.py\`, \`locality_advisor.py\`, \`provider_registry.py\`, \`mesh.py\`;
-- dane: \`merkle.py\`, \`replication.py\`, \`replication_mesh.py\`, \`replication_queue.py\`, \`replication_worker.py\`, \`replication_receipt.py\`, \`replica_gateway.py\`, \`storage_fabric.py\`, \`storage_cache.py\`, \`storage_recovery.py\`, \`storage_snapshot.py\`, \`global_namespace.py\`, \`erasure_archive.py\`, \`pooled_archive.py\`, \`reed_solomon.py\`;
-- modele i mózg: \`super_brain.py\`, \`neuro_model.py\`, \`neuro_executor.py\`, \`dint_calibration.py\`, \`dint_routing.py\`, \`modality_contracts.py\`, \`multimodal.py\`, \`virtual_model.py\`, \`llama_job.py\`, \`hcp_connectome.py\`, \`hcp_spectral.py\`, \`hcp_artifacts.py\`;
-- operacje: \`failover.py\`, \`ha_authority.py\`, \`ha_checkpoint.py\`, \`phaselease.py\`, \`phaseshift.py\`, \`recovery.py\`, \`ransomware_recovery.py\`, \`quota_ledger.py\`.
+- OMEGA-X / ATLAS: `atlas/cli.py`, `planner.py`, `scheduler.py`, `dispatch.py`, `dispatch_worker.py`, `execution.py`, `runner.py`;
+- bezpieczeństwo i autorytet: `distributed_authority.py`, `authority_checkpoint.py`, `edge_enrollment.py`, `egress_gate.py`, `export_policy.py`, `secure_fabric.py`, `runtime_gate.py`;
+- zasoby i obliczenia: `capacity_fabric.py`, `gpu_fabric.py`, `workload_opt.py`, `locality_advisor.py`, `provider_registry.py`, `mesh.py`;
+- dane: `merkle.py`, `replication.py`, `replication_mesh.py`, `replication_queue.py`, `replication_worker.py`, `replication_receipt.py`, `replica_gateway.py`, `storage_fabric.py`, `storage_cache.py`, `storage_recovery.py`, `storage_snapshot.py`, `global_namespace.py`, `erasure_archive.py`, `pooled_archive.py`, `reed_solomon.py`;
+- modele i mózg: `super_brain.py`, `neuro_model.py`, `neuro_executor.py`, `dint_calibration.py`, `dint_routing.py`, `modality_contracts.py`, `multimodal.py`, `virtual_model.py`, `llama_job.py`, `hcp_connectome.py`, `hcp_spectral.py`, `hcp_artifacts.py`;
+- operacje: `failover.py`, `ha_authority.py`, `ha_checkpoint.py`, `phaselease.py`, `phaseshift.py`, `recovery.py`, `ransomware_recovery.py`, `quota_ledger.py`.
 
 To jest istniejąca baza do audytu i rozbudowy. Samo występowanie modułu nie dowodzi jego kompletności, gotowości produkcyjnej ani przejścia testów. Wszelkie historyczne wyniki należy wiązać z konkretnym commit SHA, poleceniem, środowiskiem i artefaktem raportu.
 
@@ -75,22 +75,22 @@ Każdy element roadmapy, moduł, adapter, wdrożenie i dowód musi używać nast
 
 | Status | Znaczenie |
 |---|---|
-| \`IMPLEMENTED_SOURCE\` | Kod znajduje się w repozytorium; nie przesądza o testach. |
-| \`TESTED_LOCAL\` | Test wykonano lokalnie na wskazanym commicie i zapisano wynik. |
-| \`INTEGRATION_TESTED\` | Potwierdzono współpracę co najmniej dwóch rzeczywistych modułów/adapterów. |
-| \`SIMULATED\` | Przeszła symulacja; nie jest to dowód działania fizycznego runtime'u. |
-| \`HARDWARE_QUALIFIED\` | Test na wskazanym, zidentyfikowanym urządzeniu i stosie sterowników. |
-| \`PRODUCTION_QUALIFIED\` | Przeszły wszystkie bramki operacyjne, bezpieczeństwa, odtwarzania i obciążenia. |
-| \`RESEARCH_ONLY\` | Koncepcja lub eksperymentalna implementacja bez kwalifikacji produkcyjnej. |
-| \`BLOCKED\` | Brak danych, sprzętu, licencji, uprawnień, źródła, środowiska lub zależności. |
-| \`NOT_RUN\` | Test lub procedura istnieje, ale nie została wykonana. |
-| \`DEPRECATED\` | Element wycofany formalnie z planem migracji; nie oznacza usunięcia bez autoryzacji. |
+| `IMPLEMENTED_SOURCE` | Kod znajduje się w repozytorium; nie przesądza o testach. |
+| `TESTED_LOCAL` | Test wykonano lokalnie na wskazanym commicie i zapisano wynik. |
+| `INTEGRATION_TESTED` | Potwierdzono współpracę co najmniej dwóch rzeczywistych modułów/adapterów. |
+| `SIMULATED` | Przeszła symulacja; nie jest to dowód działania fizycznego runtime'u. |
+| `HARDWARE_QUALIFIED` | Test na wskazanym, zidentyfikowanym urządzeniu i stosie sterowników. |
+| `PRODUCTION_QUALIFIED` | Przeszły wszystkie bramki operacyjne, bezpieczeństwa, odtwarzania i obciążenia. |
+| `RESEARCH_ONLY` | Koncepcja lub eksperymentalna implementacja bez kwalifikacji produkcyjnej. |
+| `BLOCKED` | Brak danych, sprzętu, licencji, uprawnień, źródła, środowiska lub zależności. |
+| `NOT_RUN` | Test lub procedura istnieje, ale nie została wykonana. |
+| `DEPRECATED` | Element wycofany formalnie z planem migracji; nie oznacza usunięcia bez autoryzacji. |
 
-Nie wolno zamieniać \`SIMULATED\` na \`TESTED_LOCAL\`, \`TESTED_LOCAL\` na \`HARDWARE_QUALIFIED\` ani deklaracji operatora na atestację. Każda zmiana statusu wymaga dowodu.
+Nie wolno zamieniać `SIMULATED` na `TESTED_LOCAL`, `TESTED_LOCAL` na `HARDWARE_QUALIFIED` ani deklaracji operatora na atestację. Każda zmiana statusu wymaga dowodu.
 
 ### 1.3. Niezmienne ograniczenia repozytorium
 
-- Pracować na istniejącej gałęzi \`main\`; nie tworzyć nowych branchy.
+- Pracować na istniejącej gałęzi `main`; nie tworzyć nowych branchy.
 - Nie wykonywać force-push, resetów, czyszczenia historii ani nieautoryzowanych merge.
 - Nie usuwać istniejących plików, danych, historii, modułów ani kontraktów.
 - Przed zmianą odczytać istniejący plik, sprawdzić SHA i zależności; zmiany aktualizować sekwencyjnie.
@@ -118,7 +118,7 @@ Nie wolno zamieniać \`SIMULATED\` na \`TESTED_LOCAL\`, \`TESTED_LOCAL\` na \`HA
 | Security Plane | mTLS, polityki, sekrety, podpisy, izolacja i audyt | Secure Fabric, Egress Gate, Export Policy, PHASESHIFT |
 | Observability Plane | Metryki, logi, ślady, zdarzenia, alerty i SLO | Telemetry, Audit, Reports, Benchmark Harness |
 
-Warstwy komunikują się przez wersjonowane kontrakty i zdarzenia. Każde zadanie ma stabilny \`request_id\`, \`tenant_id\`, \`idempotency_key\`, \`trace_id\`, klasę prywatności, budżet zasobów, deadline, wymagania lokalizacji, wymagania integralności i wersję kontraktu.
+Warstwy komunikują się przez wersjonowane kontrakty i zdarzenia. Każde zadanie ma stabilny `request_id`, `tenant_id`, `idempotency_key`, `trace_id`, klasę prywatności, budżet zasobów, deadline, wymagania lokalizacji, wymagania integralności i wersję kontraktu.
 
 ### 2.2. Płaszczyzna sterowania i orkiestracji
 
@@ -144,12 +144,12 @@ Poniższe tory opisują cały Server. Etapów nie wolno przeskakiwać, jeśli is
 **Cel:** przekształcić istniejące, rozbudowane moduły w jedną kwalifikowaną platformę wykonawczą, bez przepisywania ich od zera.
 
 Zakres:
-- zinwentaryzować wszystkie moduły \`atlas/\`, CLI, konfiguracje, narzędzia, runbooki, raporty i testy;
+- zinwentaryzować wszystkie moduły `atlas/`, CLI, konfiguracje, narzędzia, runbooki, raporty i testy;
 - odtworzyć graf zależności: importy, publiczne API, CLI, storage, kolejki, formaty danych, kontrakty i wersje;
 - utworzyć macierz wymaganie → moduł → kontrakt → test → dowód → ograniczenie;
 - ujednolicić identyfikatory węzłów, zadania, artefaktu, manifestu, lease i receipt;
 - spiąć planner, scheduler, dispatch, worker, runtime gate, authority, checkpoint i recovery;
-- wprowadzić wspólny lifecycle zadania: \`CREATED → VALIDATED → ADMITTED → RESERVED → RUNNING → CHECKPOINTED → SUCCEEDED/FAILED/CANCELLED\`;
+- wprowadzić wspólny lifecycle zadania: `CREATED → VALIDATED → ADMITTED → RESERVED → RUNNING → CHECKPOINTED → SUCCEEDED/FAILED/CANCELLED`;
 - dodać deterministyczne odzyskiwanie stanu po restarcie i ochronę przed podwójnym wykonaniem;
 - zachować odrębne kontrakty OMEGA-X v4.7/v5.x, storage track, PHASESHIFT i istniejące interfejsy;
 - uporządkować wersjonowanie API i deprecations bez kasowania kompatybilnych ścieżek;
@@ -166,7 +166,7 @@ Zakres:
 - Kanoniczny Model Manifest: źródło, immutable revision, SHA-256/Merkle, license/SPDX, lineage, tokenizer, format, quantization, tensor layout, context limit, wymagania RAM/VRAM/dysku, backend i dozwolone zastosowanie.
 - Weryfikacja integralności przed załadowaniem i po cache fill; pinowanie digestów zamiast ruchomych tagów.
 - Rozdzielenie modelu, wag, tokenizerów, adapterów LoRA, processorów i runtime'u.
-- Jawne klasy: \`FREE_LOCAL\`, \`FREE_TIER\`, \`PAID\`, \`UNKNOWN\`, \`LICENSE_BLOCKED\`.
+- Jawne klasy: `FREE_LOCAL`, `FREE_TIER`, `PAID`, `UNKNOWN`, `LICENSE_BLOCKED`.
 
 #### B2. Adaptery runtime — kolejność
 1. llama.cpp / llama-server: lokalny HTTP i CLI, mmap, model pin, capabilities, streaming tokenów, cancel, health, bounded context i symulator.
@@ -178,7 +178,7 @@ Zakres:
 7. Multimodalne runtime'y: VLM, image, video, ASR, TTS, embedding, reranking i modele naukowe jako jawnie typowane zadania.
 
 #### B3. Niezawodność adapterów
-- State machine: \`UNKNOWN/PROBING/READY/DEGRADED/OFFLINE/BLOCKED/ERROR\`.
+- State machine: `UNKNOWN/PROBING/READY/DEGRADED/OFFLINE/BLOCKED/ERROR`.
 - Deadline propagation, bounded retries, exponential backoff+jitter, circuit breaker, rate limit i bulkhead.
 - Retry wyłącznie dla operacji bezpiecznych lub z kluczem idempotencji.
 - Streaming z backpressure i poprawnym anulowaniem.
@@ -186,7 +186,7 @@ Zakres:
 - Ochrona przed SSRF, DNS rebinding, nieautoryzowanymi endpointami i wyciekiem kluczy.
 - Testy adaptera dla offline, timeout, 429/5xx, błędnej odpowiedzi, cancel, stale pin, uszkodzonego artefaktu, wycieku sekretu i limitów kontekstu.
 
-**Bramka B:** co najmniej dwa działające adaptery lokalne i jeden adapter remote opt-in przechodzące wspólny contract suite; pozostałe jawnie \`NOT_IMPLEMENTED\`. Działanie adaptera musi być poparte rzeczywistym uruchomieniem, nie samym mockiem.
+**Bramka B:** co najmniej dwa działające adaptery lokalne i jeden adapter remote opt-in przechodzące wspólny contract suite; pozostałe jawnie `NOT_IMPLEMENTED`. Działanie adaptera musi być poparte rzeczywistym uruchomieniem, nie samym mockiem.
 
 ### TOR C — Universal Compute Fabric i autonomiczny scheduler (U2)
 
@@ -199,7 +199,7 @@ Zakres:
 - NPU: Qualcomm Hexagon/QNN, Apple Neural Engine, Intel NPU i inne — tylko przez wykryte SDK/driver i pomiary.
 - Storage: typ dysku, mount, free/usable bytes, IOPS, throughput, latency, wear/health gdzie dostępne.
 - Network: RTT, jitter, throughput, packet loss, MTU, bandwidth budget i zaufanie.
-- Każde pole ma źródło i klasę dowodu: \`REAL_MEASUREMENT\`, \`OS_ESTIMATE\`, \`DECLARED_CAPACITY\`, \`SIMULATED\`.
+- Każde pole ma źródło i klasę dowodu: `REAL_MEASUREMENT`, `OS_ESTIMATE`, `DECLARED_CAPACITY`, `SIMULATED`.
 
 #### C2. Planowanie i wykonanie
 - Scheduler świadomy pamięci, VRAM, NUMA, lokalności danych, licencji, temperatury, energii i kosztu.
@@ -268,7 +268,7 @@ Zakres:
 - Rozdzielić specyfikację architektury, parametry teoretyczne, tensor inventory, checkpoint, adaptery i rzeczywiste pliki wag.
 - Wymagać źródła, licencji, revision, provenance, SHA-256/Merkle, konfiguracji modelu, tokenizerów i wersji preprocessingu.
 - Nie generować fikcyjnych wag ani nie przedstawiać szacunków pamięci jako realnego checkpointu.
-- Dla wag bez legalnego źródła lub nieznanej licencji status \`BLOCKED\`.
+- Dla wag bez legalnego źródła lub nieznanej licencji status `BLOCKED`.
 - Wagi eksperymentalne i komercyjne muszą być rozdzielone polityką licencji i użycia.
 
 #### E2. Autorski format wag — projekt i implementacja
@@ -348,7 +348,7 @@ Zakres:
 - Dokończyć wersjonowane kontrakty dziewięciu grup wejściowych i jedenastu strumieni; pozyskać autorytatywne kształty, timebase, geometry, channel layout i źródłowe digesty.
 - HCP-MMP1.0 core 360 regionów oddzielić od dodatkowego custom cortical extension 47 i subcortical extension 47; nie przypisywać custom regionów standardowemu atlasowi.
 - Dostarczyć surowe, autoryzowane i hash-pinned connectome/tractography; wygenerować 256 harmonicznych solverem o pinned wersji, z kontrolą residual/orthogonality.
-- Zamrozić mapowanie 64×260 DINT Server-v1 jako odrębną konwencję, dopóki źródło nie dostarczy autorytatywnego mapowania; utrzymać default route \`disabled\` do zatwierdzenia ablation.
+- Zamrozić mapowanie 64×260 DINT Server-v1 jako odrębną konwencję, dopóki źródło nie dostarczy autorytatywnego mapowania; utrzymać default route `disabled` do zatwierdzenia ablation.
 - Kalibracja DINT: train/validation/held-out na odrębnych grupach źródłowych; brak leakage; ocena held-out tylko raz; niezależna kontrola wyników.
 - Dokończyć differentiable training integration i pełną topologię modelu dopiero po uzyskaniu danych i wag.
 - Wersjonować eksperymenty, seed, solver, preprocessing, source digests, parametry, metryki i środowisko.
@@ -398,7 +398,7 @@ Role docelowe obejmują agentów od badań, kodowania, testowania, bezpieczeńst
 - Lokalne llama.cpp/GGUF, mmap, cache i kontrolowane offload do VPS/serwera.
 - OmegaResourceArbiter: kolizje modeli, mediów, background jobs i zasobów systemowych.
 - Tryb offline i lokalne kolejki; synchronizacja po odzyskaniu sieci.
-- Polityka \`local_only\` wymusza wykonanie lokalne i blokuje zdalny model niezależnie od innych deklaracji.
+- Polityka `local_only` wymusza wykonanie lokalne i blokuje zdalny model niezależnie od innych deklaracji.
 - Uprawnienia Android rozdzielone na zakresy; brak automatycznego rootowania, obchodzenia zabezpieczeń lub eskalacji bez świadomej zgody użytkownika i bezpiecznej, wspieranej procedury.
 - Telemetria prywatna, redakcja ścieżek/sekretów, kontrola temperatury i baterii.
 - Testy na emulatorze i realnych modelach urządzeń, oddzielone w raportach.
@@ -474,7 +474,7 @@ Zakres badawczy z dotychczasowych tematów:
 - Autorskie kernel fusion, scheduling, compression, KV cache i storage layouts.
 - Algorytmy predykcji lokalności i prefetching.
 
-Każde badanie zawiera: formalne założenia, równania, implementację referencyjną, niezależny test, benchmark, analizę złożoności, failure modes, granice zastosowania i porównanie z baseline. Wynik musi być oznaczony jako \`ANALYTICAL\`, \`SIMULATED\`, \`EMULATED\` lub \`SILICON_MEASURED\`. Nie przypisywać fizycznej skuteczności układom bez pomiarów krzemowych.
+Każde badanie zawiera: formalne założenia, równania, implementację referencyjną, niezależny test, benchmark, analizę złożoności, failure modes, granice zastosowania i porównanie z baseline. Wynik musi być oznaczony jako `ANALYTICAL`, `SIMULATED`, `EMULATED` lub `SILICON_MEASURED`. Nie przypisywać fizycznej skuteczności układom bez pomiarów krzemowych.
 
 **Bramka M:** powtarzalne benchmarki z seed, parametrami, wersją solvera, źródłem danych i porównaniem niezależnym; eksperymentalne rozwiązania nie mogą domyślnie sterować produkcją.
 
@@ -484,7 +484,7 @@ Każde badanie zawiera: formalne założenia, równania, implementację referenc
 
 - Preferować lokalny sprzęt, open-source runtime'y, self-hosted usługi i dane pozostające u właściciela.
 - Katalogować darmowe plany i limity jako obserwacje z datą; dostępność i warunki mogą się zmieniać.
-- Rozdzielić \`FREE_LOCAL\`, \`FREE_TIER\`, \`PAID\`, \`UNKNOWN\`; brak ceny nie oznacza darmowości.
+- Rozdzielić `FREE_LOCAL`, `FREE_TIER`, `PAID`, `UNKNOWN`; brak ceny nie oznacza darmowości.
 - Budżetować storage, request quotas, egress, inference, GPU-hours i API.
 - Twardy egress/cost gate przed transferem lub płatnym zadaniem.
 - Brak obchodzenia limitów, scraping cookies, nadużywania kont, ukrywania billable usage lub niezgodnego użycia platform.
@@ -547,13 +547,13 @@ Cel: 100% śledzalności wymagań krytycznych do testów i dowodów; 100% krytyc
 - Dane wrażliwe nie mogą być częścią domyślnych logów ani traces.
 
 ### 4.6. CI/CD i release
-- Pierwszeństwo ma lokalny, samodzielny runner repo: \`python tools/verify.py\` / \`tools/verify.sh\`, rozszerzany o wszystkie nowe krytyczne suites.
+- Pierwszeństwo ma lokalny, samodzielny runner repo: `python tools/verify.py` / `tools/verify.sh`, rozszerzany o wszystkie nowe krytyczne suites.
 - GitHub Actions jest opcjonalnym kanałem, nie jedynym źródłem prawdy ani warunkiem wykonania testów lokalnych.
 - Pipeline: lint → type/static checks → unit → integration → simulation → security → build → package → SBOM/signature → release gate.
 - Testy i release muszą działać z czystego checkoutu oraz bez dostępu do zewnętrznej sieci, poza jawnie wydzielonymi testami adapterów.
 - Artefakty nie większe niż 100 MB na pojedynczą część dystrybucyjną; większe paczki dzielić na części z manifestem, checksum i instrukcją składania.
 - Release manifest pinning, podpis, provenance, rollback i możliwość odtworzenia poprzedniej wersji.
-- Nie aktualizować \`SHA256SUMS\` ręcznie na podstawie domysłów; generować go wyłącznie z oficjalnej allowlisty po przejściu verification gate.
+- Nie aktualizować `SHA256SUMS` ręcznie na podstawie domysłów; generować go wyłącznie z oficjalnej allowlisty po przejściu verification gate.
 - Każdy release ma changelog, migration notes, threat summary, test evidence i znane ograniczenia.
 
 ### 4.7. Wydajność i optymalizacja
@@ -590,7 +590,7 @@ To jest kolejność nadrzędna. Szczegółowa roadmapa U0–U7 rozwija część 
 - [ ] Pełna inwentaryzacja plików, modułów, publicznych funkcji, CLI, API, testów i dokumentów.
 - [ ] Graf zależności i macierz wymaganie → implementacja → test → dowód.
 - [ ] Wykaz kontraktów, formatów i wersji; identyfikacja duplikatów i rozbieżności bez usuwania.
-- [ ] Wykonanie aktualnego \`tools/verify.py\` na czystym checkout; wszystkie błędy sklasyfikowane i naprawione.
+- [ ] Wykonanie aktualnego `tools/verify.py` na czystym checkout; wszystkie błędy sklasyfikowane i naprawione.
 - [ ] Aktualny raport verification i świeży fingerprint zgodny z allowlistą.
 - [ ] Threat model i risk register odzwierciedlają aktualny kod, nie historyczne deklaracje.
 
@@ -672,7 +672,7 @@ To jest kolejność nadrzędna. Szczegółowa roadmapa U0–U7 rozwija część 
 - [ ] Benchmarki p50/p95/p99, memory, throughput, cost i quality.
 - [ ] Canary, rollback i komplet dokumentacji operacyjnej.
 
-Nie zamykać kolejnego kamienia milowego, gdy wcześniejszy ma otwarte krytyczne zależności. Brak sprzętu lub danych nie powoduje fikcyjnego sukcesu — etap pozostaje \`BLOCKED\` albo przechodzi wyłącznie w tryb badań/symulacji z takim oznaczeniem.
+Nie zamykać kolejnego kamienia milowego, gdy wcześniejszy ma otwarte krytyczne zależności. Brak sprzętu lub danych nie powoduje fikcyjnego sukcesu — etap pozostaje `BLOCKED` albo przechodzi wyłącznie w tryb badań/symulacji z takim oznaczeniem.
 
 ## 7. Macierz ryzyk i zabezpieczeń
 
