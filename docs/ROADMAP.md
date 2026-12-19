@@ -1,7 +1,9 @@
+> **Status 2026-12-19:** ten plik zachowuje historyczne checkpointy i stare wpisy. Aktualna roadmapa etapów U0–U7 znajduje się w [ROADMAP_SERVER_ULTRA.md](ROADMAP_SERVER_ULTRA.md), a pełny audyt w [SERVER_ULTRA_AUDIT_2026-12-19.md](SERVER_ULTRA_AUDIT_2026-12-19.md). Katalog repozytoriów ma 15 potwierdzonych snapshotów metadanych/HEAD i 2 wpisy nierozstrzygnięte; nie oznacza to integracji API. Raport pełnej regresji z 2026-11-15 jest nieaktualny dla obecnego drzewa.
+
 # Server Ultra — foundation U0 (2026-12-18)
 
 - Added atlas/server_ultra.py: strict resource/workload contracts, deterministic privacy- and cost-aware CPU/GPU/NPU/LLM placement proposals, SMBv full-copy volume planning over encrypted SMB3.1.1 failure domains, aligned Super-Brain weight-shard sizing, and architecture manifest.
-- Added catalog/server_ultra_repositories.json as a seed inventory of known GitHub/GitLab projects. Canonical URLs, existence, branch and access are unverified until individually probed; no sync is performed.
+- Added catalog/server_ultra_repositories.json as an ecosystem inventory. As of 2026-12-19, 15 GitHub repository metadata/HEAD snapshots are verified, while Omega-X-Evolution and NewGPT on GitLab remain unresolved; metadata verification is not integration and no sync is performed.
 - Added provider/runtime adapter inventory as ADAPTER_CONTRACT_ONLY; no false claim of universal live connectivity.
 - Added server-ultra-spec and server-ultra-plan CLI commands and tests/test_server_ultra.py.
 - SMBv means Server Multi-Backend Volume in this repository. It is a logical planning layer over existing SMB3.1.1/CAS/replication, not a new wire protocol, RAID or erasure-code implementation.
