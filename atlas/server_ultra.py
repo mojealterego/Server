@@ -107,7 +107,8 @@ def plan_compute(workloads_document: Any, resources_document: Any) -> dict:
                 continue
             # local_only is a trust-boundary requirement, not a provider-name heuristic.
             # A resource may be remote even when its kind is "gpu", "llm" or "simulator".
-            if w["privacy"] == "local_only" and r["trust_domain"] != "local":
+            if (w["privacy"] == "local_only"
+                    and (r["trust_domain"] != "local" or r["kind"] == "remote_llm")):
                 continue
             # Fail closed: only explicitly recognized trusted zones are eligible.
             # Unknown labels must never inherit trusted status by default.
@@ -139,30 +140,57 @@ def plan_smbv_volume(total_bytes: int, chunk_bytes: int, copies: int, targets: l
     _need(_int(total_bytes, 1), "Volume size must be positive")
     _need(_int(chunk_bytes, 1048576, 67108864), "Chunk size must be 1..64 MiB")
     _need(_int(copies, 2, 3), "SMBv requires 2 or 3 copies")
-    _need(isinstance(targets, list) and len(targets) >= copies, "Insufficient SMBv targets")
-    selected, ids, domains = [], set(), set()
-    for t in targets:
+    _need(isinstance(targets, list) and copies <= len(targets) <= 1024,
+          "Expected enough SMBv targets within the 1024-target limit")
+
+    # Validate the complete inventory before selecting any target. A malformed
+    # trailing row must not be hidden merely because earlier rows filled copies.
+    seen_ids: set[str] = set()
+    for target in targets:
         fields = {"id", "failure_domain", "available_bytes", "dialect", "protection", "online"}
-        _need(isinstance(t, dict) and set(t) == fields, "Invalid SMBv target fields")
-        _need(_id(t["id"]) and _id(t["failure_domain"]) and t["id"] not in ids
-              and t["failure_domain"] not in domains, "Duplicate target or failure domain")
-        _need(_int(t["available_bytes"]) and type(t["online"]) is bool, "Invalid target capacity")
-        _need(t["dialect"] == "SMB3_11" and t["protection"] == "encrypt" and t["online"],
-              "SMBv requires online encrypted SMB3.1.1 targets")
-        ids.add(t["id"]); domains.add(t["failure_domain"]); selected.append(t)
+        _need(isinstance(target, dict) and set(target) == fields, "Invalid SMBv target fields")
+        _need(_id(target["id"]) and target["id"] not in seen_ids
+              and _id(target["failure_domain"]), "Invalid or duplicate SMBv target identity")
+        _need(_int(target["available_bytes"]) and type(target["online"]) is bool
+              and type(target["dialect"]) is str and type(target["protection"]) is str,
+              "Invalid SMBv target capacity or transport policy")
+        seen_ids.add(target["id"])
+
+    selected: list[dict] = []
+    skipped: list[dict] = []
+    selected_domains: set[str] = set()
+    for target in targets:
+        reasons = []
+        if not target["online"]:
+            reasons.append("OFFLINE")
+        if target["dialect"] != "SMB3_11":
+            reasons.append("SMB3_11_REQUIRED")
+        if target["protection"] != "encrypt":
+            reasons.append("ENCRYPTION_REQUIRED")
+        if target["available_bytes"] < total_bytes:
+            reasons.append("INSUFFICIENT_CAPACITY")
+        if target["failure_domain"] in selected_domains:
+            reasons.append("FAILURE_DOMAIN_ALREADY_USED")
+        if reasons:
+            skipped.append({"id": target["id"], "reasons": reasons})
+            continue
+        selected.append(target)
+        selected_domains.add(target["failure_domain"])
         if len(selected) == copies:
             break
-    _need(all(t["available_bytes"] >= total_bytes for t in selected),
-          "Insufficient capacity on one or more SMBv targets")
+
+    _need(len(selected) == copies,
+          "Insufficient eligible encrypted SMB3.1.1 targets in distinct failure domains")
     return {"schema": "omega.server_ultra.smbv_plan.v1", "status": "PLAN_ONLY",
             "writes_performed": False, "protocol": "SMB3_11", "protection": "encrypt",
             "layout": "CAS_CHUNKS_WITH_INDEPENDENT_FULL_COPIES",
             "logical_bytes": total_bytes, "chunk_bytes": chunk_bytes,
             "chunk_count": (total_bytes + chunk_bytes - 1) // chunk_bytes,
             "copy_count": copies, "reserved_physical_bytes": total_bytes * copies,
-            "targets": [{"id": t["id"], "failure_domain": t["failure_domain"]} for t in selected],
+            "targets": [{"id": target["id"], "failure_domain": target["failure_domain"]}
+                        for target in selected],
+            "skipped_targets": skipped,
             "note": "Planning only; no SMB negotiation, write, RAID or erasure coding."}
-
 
 def weight_shards(total_weight_bytes: int, shard_count: int, alignment_bytes: int = 4096) -> dict:
     _need(_int(total_weight_bytes, 1), "Weight size must be positive")
