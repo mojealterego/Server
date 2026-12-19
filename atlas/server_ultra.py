@@ -47,7 +47,8 @@ def _resources(doc: Any) -> list[dict]:
         fields = {"id", "kind", "memory_bytes", "available_memory_bytes", "compute_units",
                   "max_concurrency", "online", "zero_cost", "trust_domain", "capabilities"}
         _need(isinstance(r, dict) and set(r) == fields, "Invalid resource fields")
-        _need(_id(r["id"]) and r["id"] not in seen and r["kind"] in KINDS,
+        _need(_id(r["id"]) and r["id"] not in seen
+              and type(r["kind"]) is str and r["kind"] in KINDS,
               "Invalid resource identity or kind")
         seen.add(r["id"])
         _need(_int(r["memory_bytes"], 1) and _int(r["available_memory_bytes"])
@@ -77,7 +78,8 @@ def _workloads(doc: Any) -> list[dict]:
         seen.add(w["id"])
         _need(_int(w["memory_bytes"], 1) and _int(w["min_compute_units"], 1)
               and _int(w["concurrency"], 1, 65536), "Invalid workload capacity")
-        _need(w["privacy"] in {"local_only", "trusted_only", "any"}
+        _need(type(w["privacy"]) is str
+              and w["privacy"] in {"local_only", "trusted_only", "any"}
               and type(w["zero_cost_only"]) is bool, "Invalid workload policy")
         caps = w["capabilities"]
         _need(isinstance(caps, list) and len(caps) <= 128 and
@@ -107,7 +109,9 @@ def plan_compute(workloads_document: Any, resources_document: Any) -> dict:
             # A resource may be remote even when its kind is "gpu", "llm" or "simulator".
             if w["privacy"] == "local_only" and r["trust_domain"] != "local":
                 continue
-            if w["privacy"] == "trusted_only" and r["trust_domain"] == "untrusted":
+            # Fail closed: only explicitly recognized trusted zones are eligible.
+            # Unknown labels must never inherit trusted status by default.
+            if w["privacy"] == "trusted_only" and r["trust_domain"] not in {"local", "trusted"}:
                 continue
             candidates.append((r["kind"] == "remote_llm", -r["compute_units"],
                                mem[r["id"]] - w["memory_bytes"], r["id"], r))
