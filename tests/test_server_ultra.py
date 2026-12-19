@@ -118,6 +118,38 @@ class ServerUltraTests(unittest.TestCase):
         with self.assertRaises(server_ultra.UltraError):
             server_ultra.plan_compute(workloads(),r)
 
+    def test_local_only_rejects_remote_llm_even_when_trust_label_says_local(self):
+        r=resources()
+        r["resources"][1]["kind"]="remote_llm"
+        plan=server_ultra.plan_compute(workloads(),r)
+        self.assertNotIn("gpu0",[p["resource_id"] for p in plan["placements"]])
+        self.assertEqual(plan["unplaced"][0]["workload_id"],"llm")
+
+    def test_smbv_skips_undersized_target_and_uses_two_eligible_domains(self):
+        targets=[
+            {"id":"small","failure_domain":"rack-small","available_bytes":500,
+             "dialect":"SMB3_11","protection":"encrypt","online":True},
+            {"id":"smb-a","failure_domain":"rack-a","available_bytes":10000,
+             "dialect":"SMB3_11","protection":"encrypt","online":True},
+            {"id":"smb-b","failure_domain":"rack-b","available_bytes":10000,
+             "dialect":"SMB3_11","protection":"encrypt","online":True},
+        ]
+        result=server_ultra.plan_smbv_volume(9000,1048576,2,targets)
+        self.assertEqual([x["id"] for x in result["targets"]],["smb-a","smb-b"])
+        self.assertEqual(result["skipped_targets"][0]["reasons"],["INSUFFICIENT_CAPACITY"])
+
+    def test_smbv_validates_trailing_inventory_rows_before_selection(self):
+        targets=[
+            {"id":"smb-a","failure_domain":"rack-a","available_bytes":10000,
+             "dialect":"SMB3_11","protection":"encrypt","online":True},
+            {"id":"smb-b","failure_domain":"rack-b","available_bytes":10000,
+             "dialect":"SMB3_11","protection":"encrypt","online":True},
+            {"id":"bad","failure_domain":"rack-c","available_bytes":10000,
+             "dialect":"SMB3_11","protection":"encrypt","online":"yes"},
+        ]
+        with self.assertRaises(server_ultra.UltraError):
+            server_ultra.plan_smbv_volume(9000,1048576,2,targets)
+
     def test_unknown_workload_privacy_type_returns_contract_error(self):
         w=workloads()
         w["workloads"][0]["privacy"]=["local_only"]
