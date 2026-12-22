@@ -208,7 +208,7 @@ Do dalszego rozwoju pozostają: pełna lista runtime'ów/adapterów; kompletna s
 
 ### 1.1. Potwierdzony snapshot drzewa
 
-Dla migawki `main` o HEAD `1ca21920600ca796782908b1e15ce80ffb9ef482` drzewo GitHub zawierało **382 wpisy**: 64 ścieżki w `atlas/`, 72 w `docs/`, 128 w `tests/`, 28 w `reports/`, 26 w `tools/`, 21 w `vps/`, 15 w `termux/`, 8 w `catalog/`, 4 w `cloud/`, 6 w `examples/`, 2 w `samples/`, dwa pliki wymagań HCP/Universal Brain, główny `requirements.txt`, `README.md`, `SHA256SUMS`, `.gitignore` i katalog skryptów. Są to liczby wpisów w konkretnym snapshotcie źródłowym, nie pomiar pokrycia funkcjonalnego.
+Dla aktualnie odczytanej migawki `main` o HEAD `8977e9f819cb090b697d0c0303f1a6f2b7df09ba` pełne, nietruncated drzewo Git zawiera **382 wpisy: 366 plików i 16 katalogów**. Zawiera m.in. 63 wpisy `atlas/`, 71 `docs/`, 127 `tests/`, 27 `reports/`, 25 `tools/`, 20 `vps/`, 14 `termux/`, 7 `catalog/`, 3 `cloud/`, 5 `examples/`, 1 `samples/`, 1 `scripts/` i 18 wpisów w katalogu głównym. Łącznie wykryto 226 plików Python: 63 w `atlas/`, 127 w `tests/`, 23 w `tools/`, 10 w `termux/`, 2 w `vps/` i 1 w `scripts/`. Szczegółowy snapshot i granice audytu opisuje [raport inwentaryzacji M0](../reports/SERVER_ULTRA_M0_INVENTORY_2026-12-22.md). Liczby ścieżek nie są miarą kompletności funkcjonalnej; indeks publicznych symboli, CLI/API i graf zależności pozostają częścią otwartego M0.
 
 Repozytorium zawiera już istotne moduły, w szczególności:
 - OMEGA-X / ATLAS: `atlas/cli.py`, `planner.py`, `scheduler.py`, `dispatch.py`, `dispatch_worker.py`, `execution.py`, `runner.py`;
