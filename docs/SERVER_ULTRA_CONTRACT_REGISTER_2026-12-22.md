@@ -112,6 +112,15 @@ Uwaga o dwóch checkpointach: omega.authority-checkpoint.v1 utrwala/sekwencjonuj
 | omega.universal_brain.execution.v1 | Universal Brain executor | atlas/neuro_executor.py | tests/test_neuro_model.py | Execution result envelope; użycie referencyjnego executor nie dowodzi rozproszonej inferencji Super-Brain. |
 | omega.universal_brain.embedding.v1 | Universal Brain embedding | atlas/neuro_executor.py | tests/test_neuro_model.py | Embedding result; nie kwalifikuje modelu, datasetu ani zgodności semantycznej. |
 
+## 1D. Wyniki benchmarków i symulacji — nie kontrakty produkcyjnych usług
+
+| ID / format | Producent | Dowód źródłowy | Klasyfikacja |
+|---|---|---|---|
+| omega.rs-bench.v1 | tools/bench_erasure.py | Synthetic in-memory Reed-Solomon benchmark output | BENCHMARK_ONLY; nie jest protokołem storage, wynikiem pomiaru zdalnego dysku ani potwierdzeniem produkcyjnej dostępności. |
+| omega.phaseshift.synthetic.v1 | tools/phasebench.py; reports/phaseshift_benchmark.json | Deterministyczny syntetyczny workload i certyfikaty fixture | SIMULATED; nie jest raportem quorum, telemetrią hosta ani realną obserwacją failure domains. |
+
+Identyfikatory znalezione w benchmarkach i symulacjach są zachowywane w inwentarzu, ale ich status jest jawnie odmienny od API/manifestów produkcyjnych. Nie wolno scalać statusów SIMULATED, OBSERVED_NOT_CERTIFIED, ADVISORY_ONLY, PLAN_ONLY lub ESTIMATE_ONLY z TESTED/RELEASE_QUALIFIED.
+
 ## 2. Zależności i wersje runtime
 
 | Element | Obecna deklaracja | Uwagi kompatybilności |
