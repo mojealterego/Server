@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import unittest
+
+from tools.repository_inventory import InventoryError, analyze_files
+
+
+class RepositoryInventoryTests(unittest.TestCase):
+    def test_extracts_public_classes_functions_and_methods(self):
+        result = analyze_files({
+            "atlas/__init__.py": "",
+            "atlas/core.py": (
+                "class Engine:\n"
+                "    def run(self):\n"
+                "        return 1\n"
+                "def public_api():\n"
+                "    return 2\n"
+                "def _private_api():\n"
+                "    return 3\n"
+            ),
+        })
+        names = {(item["qualified_name"], item["kind"]) for item in result["public_symbols"]}
+        self.assertIn(("Engine", "class"), names)
+        self.assertIn(("Engine.run", "method"), names)
+        self.assertIn(("public_api", "function"), names)
+        self.assertNotIn(("_private_api", "function"), names)
+
+    def test_resolves_absolute_and_relative_internal_imports(self):
+        result = analyze_files({
+            "atlas/__init__.py": "",
+            "atlas/core.py": "import atlas.storage\nfrom . import helper\nfrom .storage import save\n",
+            "atlas/storage.py": "def save():\n    pass\n",
+            "atlas/helper.py": "VALUE = 1\n",
+        })
+        edges = {(item["from"], item["to"]) for item in result["internal_imports"]}
+        self.assertIn(("atlas.core", "atlas.storage"), edges)
+        self.assertIn(("atlas.core", "atlas.helper"), edges)
+
+    def test_detects_argparse_flags_and_subcommands(self):
+        result = analyze_files({
+            "tools/cli.py": (
+                "import argparse\n"
+                "parser = argparse.ArgumentParser(prog='sample')\n"
+                "parser.add_argument('--root')\n"
+                "sub = parser.add_subparsers()\n"
+                "sub.add_parser('verify')\n"
+            )
+        })
+        self.assertEqual(result["summary"]["cli_files"], 1)
+        self.assertEqual(result["summary"]["cli_subcommands"], 1)
+        self.assertEqual(result["cli"][0]["commands"][0]["name"], "verify")
+        self.assertEqual(result["cli"][0]["arguments"][0]["options"], ["--root"])
+
+    def test_detects_decorated_http_routes(self):
+        result = analyze_files({
+            "atlas/api.py": (
+                "class Router:\n"
+                "    def post(self, path):\n"
+                "        return lambda fn: fn\n"
+                "router = Router()\n"
+                "@router.post('/jobs')\n"
+                "def submit():\n"
+                "    return None\n"
+            )
+        })
+        self.assertEqual(result["summary"]["api_routes"], 1)
+        route = result["api_routes"][0]
+        self.assertEqual((route["method"], route["path"], route["function"]),
+                         ("POST", "/jobs", "submit"))
+
+    def test_discovers_test_functions_and_test_methods(self):
+        result = analyze_files({
+            "atlas/core.py": "def execute():\n    return True\n",
+            "tests/test_core.py": (
+                "import unittest\n"
+                "from atlas.core import execute\n"
+                "class CoreTests(unittest.TestCase):\n"
+                "    def test_execute(self):\n"
+                "        self.assertTrue(execute())\n"
+                "def test_free_function():\n"
+                "    assert execute()\n"
+            ),
+        })
+        self.assertEqual(result["summary"]["test_files"], 1)
+        self.assertEqual(result["summary"]["test_cases"], 2)
+        self.assertEqual(len(result["tests_by_imported_module"]["atlas.core"]), 1)
+
+    def test_reports_syntax_errors_without_aborting_other_files(self):
+        result = analyze_files({
+            "atlas/broken.py": "def broken(:\n",
+            "atlas/good.py": "def healthy():\n    return True\n",
+        })
+        self.assertEqual(result["summary"]["python_syntax_errors"], 1)
+        self.assertEqual(result["python_syntax_errors"][0]["path"], "atlas/broken.py")
+        self.assertEqual(result["summary"]["public_symbols"], 1)
+
+    def test_rejects_traversal_paths(self):
+        with self.assertRaises(InventoryError):
+            analyze_files({"../outside.py": "pass\n"})
+
+    def test_file_fingerprints_are_deterministic(self):
+        source = {"README.md": "hello\n", "atlas/core.py": "VALUE = 1\n"}
+        first = analyze_files(source)
+        second = analyze_files(dict(reversed(list(source.items()))))
+        self.assertEqual(first["files"], second["files"])
+        self.assertEqual(first["summary"], second["summary"])
+
+    def test_counts_documentation_schema_and_shell_files(self):
+        result = analyze_files({
+            "docs/ARCHITECTURE.md": "# Architecture\n",
+            "catalog/manifest.json": "{}\n",
+            "vps/start.sh": "exit 0\n",
+        })
+        self.assertEqual(result["summary"]["documentation_files"], 1)
+        self.assertEqual(result["summary"]["schema_or_config_files"], 1)
+        self.assertEqual(result["summary"]["shell_scripts"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
