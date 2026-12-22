@@ -1,0 +1,78 @@
+# Server Ultra — rejestr kontraktów, formatów i wersji (M0)
+
+**Data przeglądu:** 2026-12-22  
+**Repozytorium:** mojealterego/Server  
+**Branch:** main  
+**Zakres:** kontrakty i formaty wykryte w aktualnych źródłach Server; statyczny audyt źródeł, bez uruchomienia testów.
+
+> Każda pozycja jest osobną przestrzenią nazw. Numer v1 w jednym kontrakcie nie jest sprzeczny z v2 innego kontraktu. Nie wolno zmieniać ani usuwać istniejących pól bez wersjonowanej migracji, testów kompatybilności i jawnej decyzji ADR.
+
+## 1. Rejestr schematów i formatów
+
+| ID / format | Właściciel implementacji | Źródło definicji / walidacji | Wersja | Testy / dowody | Ocena M0 |
+|---|---|---|---|---|---|
+| omega.atlas.merkle.v1 | ATLAS CAS / Merkle | atlas/merkle.py | v1 | tests/test_atlas_merkle.py, storage/replication tests | Wersjonowany manifest treści; SHA-256 i Merkle root. Integralność nie jest autentycznością autora. |
+| omega.atlas.replication-receipt.v1 | replikacja | atlas/replication_receipt.py | v1 | tests/test_replication_receipts.py, tests/test_replicactl_receipts.py | Podpisywane receipts wiążą artefakt, manifest i replikę; status testów w tym snapshotcie nie został uruchomiony. |
+| omega.atlas.replication-remote-policy.v1 | replikacja / export gate | docs/REPLICATION.md; parser w ścieżce CLI replikacji | v1 | replication/export policy tests | Mapa exact remote root → trust class jest deklaracją operatora, nie atestacją dostawcy. |
+| omega.storage.fabric.v1 | Storage Fabric | atlas/storage_fabric.py | v1 | tests/test_storage_fabric.py | Pinned catalog modeli i recovery-set. Nie jest automatycznym montowaniem, transparentnym failover ani dowodem protokołu SMB. |
+| omega.virtual-model.v1 | Virtual Model hydration | atlas/virtual_model.py | v1 | tests/test_virtual_model_e18.py | Referencja modelu wiąże URL, revision, digest, size i license; hydration jest ograniczona pinami. |
+| omega.super_brain.modality_contracts.v1 | modality metadata | atlas/modality_contracts.py | v1 | tests/test_modality_contracts.py | Dziewięć grup logicznych / jedenaście strumieni; kontrola deskryptorów, nie walidacja surowych danych. |
+| omega.super_brain.modality_stream.v1 | modality stream descriptor | atlas/modality_contracts.py | v1 | tests/test_modality_contracts.py | Wersjonowany opis osi, czasu, geometrii, provenance i payloadu. Nie oznacza gotowego multimodalnego treningu. |
+| omega.super_brain.modality_validation.v1 | modality validation report | atlas/modality_contracts.py | v1 | modality contract tests | Wynik może mieć status METADATA_CONTRACT_VALIDATED_NOT_RAW_DATA_VALIDATED; nie wolno podnosić go do kwalifikacji danych. |
+| omega.super_brain.architecture.v1 | Super-Brain architecture contract | atlas/super_brain.py | v1 | tests/test_super_brain.py | Specyfikacja i referencyjne operatory CPU; plik jawnie opisuje research-only. |
+| omega.super_brain.simulation.v1 | Super-Brain reference simulation | atlas/super_brain.py | v1 | tests/test_super_brain.py | Symulacja numeryczna nie jest rzeczywistym runtime'em wag ani walidacją sprzętową. |
+| omega.super_brain.dint_bias_layout.v1 | DINT bias layout | atlas/super_brain.py | v1 | DINT / Super-Brain tests | Layout ma własny fingerprint kontraktu cech; nie utożsamiać go z dataset schema v2. |
+| omega.hcp_connectome.v1 | HCP connectome | atlas/super_brain.py, atlas/hcp_connectome.py | v1 | HCP connectome tests | Connectome contract; obecność schematu nie dowodzi rzeczywistej tractografii. |
+| omega.universal_brain.request.v1 | Universal Brain request admission | atlas/neuro_model.py | v1 | tests/test_neuro_model.py, tests/test_gpu_fabric.py | Wąski, lokalny request contract; walidacja nie jest produkcyjnym API. |
+| omega.universal_brain.checkpoint.v1 | Universal Brain checkpoint manifest | atlas/neuro_model.py | v1 | neuro-model tests | Manifest pinuje revision, model size, license i digesty wymaganych plików. |
+| omega.universal_brain.validation.v1 | Universal Brain target validation | atlas/neuro_model.py, catalog/neuro_model_registry.json | v1 | neuro-model tests | Operator-attested report; Server sprawdza strukturę, digesty i rozdzielenie splitów, nie niezależną prawdziwość danych. |
+| omega.universal_brain.atlas_plan.v1 | Universal Brain planner output | atlas/neuro_model.py | v1 | neuro-model / CLI tests | Planner status jest ADVISORY_PRECHECK_ONLY; placement nie autoryzuje zdalnego dispatchu. |
+| omega.neuro.model_registry.v1 | model registry | catalog/neuro_model_registry.json | v1 | registry / model tests | Registry ogranicza use case do research/benchmark; local-only; commercial weights use false; hardware qualification not achieved. |
+| omega.server_ultra.repositories.v1 | repo integration registry | catalog/server_ultra_repositories.json | v1 | brak testu potwierdzającego live adapters dla każdego wpisu | Metadata snapshot, nie rejestr działających integracji. Snapshot datowany 2026-12-19; dwa wpisy nierozstrzygnięte. |
+| omega.dint_calibration_dataset.v2 | DINT calibration dataset | catalog/dint_calibration_v2.schema.json, atlas/dint_calibration.py | v2 | tests/test_dint_calibration_v2.py | 260 cech / 64 wyjścia, train/validation/heldout; split disjointness i bramki numeryczne są poza samym JSON Schema. |
+| omega.oci_runtime_preflight.v1 | OCI preflight report | tools/oci_runtime_preflight.py, verifier | v1 | tests/test_oci_runtime_preflight.py | Read-only readiness; BLOCKED oznacza brak gotowości infrastruktury, a nie błąd samej symulacji. |
+| omega.verification.v4.3 | host verification report | tools/verify.py | v4.3 | tests/test_verify_release_gate.py; całościowy gate NOT_RUN na tym runnerze | Raport agreguje host testy, syntax, compile, symulacje i readiness. Nie jest attestacją hardware/cloud. |
+| OWF / OMEGA Weight Format | przyszły Super-Brain Weight Fabric | Roadmapa TOR E | brak implementacji potwierdzonej w drzewie | brak kwalifikacji OWF import/export/reassembly | NOT_IMPLEMENTED; wymaganie docelowe, nie format już ustanowiony. |
+| SMBv virtual volume / namespace | docelowy rozproszony storage | Roadmapa TOR D; istnieją częściowe CAS/namespace/storage components | brak jednego wersjonowanego SMBv service contract potwierdzonego w audycie | brak pełnego multi-node service E2E | PARTIAL_SOURCE; nie oznaczać jako kompletnej usługi SMBv. |
+| Model Mesh adapter contract | docelowy Model Mesh | Roadmapa TOR B; atlas/mesh.py, atlas/llama_job.py, atlas/virtual_model.py, registry | brak potwierdzonego wspólnego multi-runtime kontraktu w jednym pliku | brak dowodu dwóch realnych runtime round-trips | PARTIAL_SOURCE; nie utożsamiać mTLS admission mesh z Model Mesh. |
+
+## 2. Zależności i wersje runtime
+
+| Element | Obecna deklaracja | Uwagi kompatybilności |
+|---|---|---|
+| Core Python dependency | cryptography>=42.0.0,<47.0.0 w requirements.txt | Zakres ma górną granicę major; test pełnej instalacji zależności nie został wykonany. |
+| HCP spectral optional dependencies | numpy>=1.26,<3, scipy>=1.12,<2 | Oddzielny requirements file; optional runtime. |
+| Universal Brain optional dependency | universal-brain==0.1.1; Python 3.12+; PyTorch instalowany oddzielnie | Research-only; nie mieszać wymagań CPU/CUDA z core. |
+| Historical test host | Linux / Python 3.13.5 w części wcześniejszych raportów | Historyczne wyniki należy wiązać z commit SHA i nazwą konkretnego testu; nie są bieżącym wynikiem tego audytu. |
+| OCI / Docker | osobna read-only preflight i contract simulation | Symulacja nie zastępuje Docker daemon, Compose, host security ani image qualification. |
+| Android / Termux | skrypty i supervisor w repo | Nie jest to manifest środowiska Android SDK; nie oznacza root ani kwalifikacji fizycznego telefonu. |
+
+## 3. Konflikty, duplikaty i ryzyka wersjonowania
+
+1. **Różne generacje dokumentacji.** docs/ARCHITECTURE.md i docs/SECURITY.md mają nagłówki OMEGA-X v2.0.0; docs/EXECUTION.md opisuje v4.2; docs/MTLS_MESH.md v4.8; roadmapa OMEGA MCP ma datę 2026-12-10; główna Roadmapa Server Ultra jest v2.1. Nie jest to automatycznie konflikt schematów — dokumenty opisują różne komponenty i punkty historii — ale potrzebują jasnych deklaracji zakresu i snapshotu commit, aby uniknąć wrażenia jednego wspólnego numeru wersji.
+2. **Model catalog vs verified artifacts.** catalog/model_roles.json zawiera wpisy źródeł i rozmiarów, lecz wszystkie widoczne wpisy mają lineage_verified=false. Nie może być źródłem prawdy o załadowanych lub zweryfikowanych wagach.
+3. **Universal Brain license gate.** catalog/neuro_model_registry.json zapisuje weights license CC-BY-NC-4.0, commercial_weights_use=false, automatic_download=false, local_only=true. Nie wolno zmieniać tego w adapterze ani łączyć z założeniem komercyjnego użycia.
+4. **Repository registry staleness.** Rejestr ma snapshot 2026-12-19 i status metadata/HEAD, nie test integracyjny. GitLab NewGPT i Omega-X-Evolution pozostawały unresolved w tym snapshotcie; nie podmieniać ich podobnie nazwanymi repozytoriami.
+5. **SMB vs SMBv naming.** docs/SMB_STORAGE.md opisuje prawdziwy serwer Samba SMB2/3 w VPS. SMBv w Roadmapie jest nazwą autorskiej warstwy rozproszonego storage. Te pojęcia nie są równoważne.
+6. **mTLS mesh vs Model Mesh.** atlas/mesh.py / docs/MTLS_MESH.md implementują ograniczony capability admission gateway (jedna operacja, jeden request/reply), a nie katalog, lifecycle i routing wielu runtime'ów modeli.
+7. **SQLite authority vs distributed consensus.** Lokalne lease/locks i same-host standby nie stanowią cross-host consensus ani fencing w storage na wielu niezależnych węzłach.
+8. **OWF not yet a contract.** Specyfikacja docelowa w Roadmapie nie oznacza zatwierdzonego formatu binarnego ani istniejących wag Super-Brain.
+9. **Fingerprint vs signature.** tools/release_fingerprint.py produkuje hash allowlisted source; dokumentacja wprost zastrzega, że lokalny hash nie jest niezależnym podpisem ani attestation.
+
+## 4. Zasady zmiany kontraktów
+
+- Każdy nowy kontrakt otrzymuje unikalny reverse-DNS-like schema ID, semver/major i owner module.
+- Każda zmiana wymaganych pól, semantyki, kodowania, autoryzacji lub jednostek wymaga nowej major schema albo jawnej migracji wstecznej.
+- Zmiana addytywna jest dopuszczalna tylko, gdy walidator jawnie określa zachowanie unknown/optional fields; nie wolno liczyć na domyślną tolerancję.
+- Każdy adapter przechowuje obsługiwane wersje kontraktu i odmawia nieznanych wersji (fail closed).
+- Testy contract suite obejmują valid/invalid fixtures, unknown fields, duplicates, canonicalization, round-trip, backward compatibility, tampering i failure cases.
+- Manifesty modelu i danych muszą wiązać digest, revision, licencję, provenance, rozmiar i wymagania runtime.
+- Nie usuwać starych kontraktów ani katalogów; migracje prowadzić wersjonowanym adapterem i zachować odtwarzanie starych artefaktów.
+
+## 5. Stan dowodowy
+
+- Statyczne odczyty źródeł i katalogów: wykonane dla wskazanych pozycji powyżej.
+- JSON katalogi i schema documents: narzędzie GitHub zwróciło ich zawartość jako poprawne struktury JSON; pełna walidacja JSON Schema przez lokalny validator: NOT_RUN.
+- Contract tests w tym środowisku: NOT_RUN.
+- Full tools/verify.py: BLOCKED / NOT_RUN z powodu niemożności utworzenia clean checkout (DNS github.com).
+- Zgodność całego ekosystemu międzyrepozytoryjnego: NOT_QUALIFIED.
