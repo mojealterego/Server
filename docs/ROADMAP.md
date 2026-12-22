@@ -1,7 +1,7 @@
 # SERVER ULTRA — NADRZĘDNA ROADMAPA ROZWOJU CAŁEGO EKOSYSTEMU
 
-**Wersja:** 2.0 — nadrzędny plan inżynieryjny  
-**Data snapshotu repozytorium:** 2026-12-19  
+**Wersja:** 2.1 — nadrzędny plan inżynieryjny  
+**Data aktualizacji Roadmapy:** 2026-12-22  
 **Repozytorium:** `mojealterego/Server`  
 **Gałąź docelowa:** `main`  
 **Status dokumentu:** ROADMAP / plan docelowy; wpis nie oznacza automatycznie implementacji ani zaliczenia testów.
