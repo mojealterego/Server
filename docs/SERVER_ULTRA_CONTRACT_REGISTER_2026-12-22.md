@@ -84,6 +84,25 @@ Poniższe identyfikatory dopisano po dodatkowym skanowaniu kodu i plików testow
 
 Kontrakty opisane wyłącznie w benchmarkach/syntetycznych fixtures (np. omega.phaseshift.synthetic.v1) nie są katalogowane jako produkcyjne API. Wartości schema ID znalezione w testach są wiązane z modułem źródłowym; sam fixture nigdy nie ustanawia kontraktu.
 
+## 1B. Uzupełnienie — kontrakty GPU, archiwów, kwalifikacji i runtime
+
+| ID / format | Właściciel | Definicja / walidacja | Dowód testowy | Granica |
+|---|---|---|---|---|
+| omega.gpu.inventory.v1 | GPU Fabric | atlas/gpu_fabric.py | tests/test_gpu_fabric.py | Inventory jest ograniczony walidacją i świeżością; nie jest PCIe/hardware attestation ani rezerwacją urządzenia. |
+| omega.gpu.request.v1 | GPU Fabric / Universal Brain | atlas/gpu_fabric.py | tests/test_gpu_fabric.py, tests/test_neuro_model.py | Request admission; nie rezerwuje GPU i nie dowodzi rzeczywistego dispatchu. |
+| omega.doctor.v2 | host / Termux diagnostics | tools/doctor.py | tests/test_operational_cli.py, tests/test_mobile.py | Read-only diagnostyka środowiska; status narzędzi/portów nie jest kwalifikacją sprzętu ani bezpieczeństwa hosta. |
+| omega.smb.e22a-measurement.v1 | SMB qualification | tools/smb_qualification.py | tests/test_smb_qualification.py | Raport OBSERVED_NOT_CERTIFIED; pomiar nie jest sam w sobie certyfikacją ani testem wszystkich klientów SMB. |
+| omega.device-model-preflight.v1 | Android / Termux device probe | termux/device_model_probe.py | tests/test_device_model_probe.py | Read-only probe; nie daje roota ani pełnego dostępu do NPU/kernel. |
+| omega.ransomware-recovery-permit.v1 | ransomware recovery | atlas/ransomware_recovery.py | tests/test_ransomware_recovery.py | Podpisany permit do ograniczonego restore; nie jest dowodem, że pełny disaster recovery został przećwiczony. |
+| omega.erasure-archive.v1 | erasure-coded archive | atlas/erasure_archive.py | tests/test_erasure_archive.py, tests/test_erasure_code.py, tests/test_erasure_operational.py | Provider-backed archive ma osobne bramki quota, auth, domains i live remote E2E; symulacja nie dowodzi dostępności dostawców. |
+| omega.pooled-archive.v1 | pooled storage archive | atlas/pooled_archive.py | tests/test_pooled_archive.py | Manifest shard/copy jest ograniczony polityką; nie jest produkcyjnym SMBv ani testem zewnętrznych providerów. |
+| omega.hcp_harmonics_run.v1 | HCP CLI spectral result | atlas/cli.py, atlas/hcp_spectral.py | tests/test_hcp_pipeline_cli.py, tests/test_hcp_spectral.py | Wynik lokalnego reference solvera; brak artefaktu solvera lub source artifact nie jest zastępowany deklaracją PASS. |
+| omega.hcp_spectral_runtime_fingerprint.v1 | HCP spectral runtime | atlas/hcp_spectral.py | tests/test_hcp_spectral.py | Fingerprint opisuje runtime/solver inputs; nie dowodzi sprzętowej powtarzalności między hostami. |
+| omega.docker.runtime-simulation.v1 | Docker/OCI simulation | tools/docker_runtime_sim.py | tests/test_docker_runtime_simulation.py | Jawnie symulowany kontrakt; nie jest uruchomieniem Docker Engine ani OCI production E2E. |
+| omega.authority-checkpoint.v1 | authority checkpoint chain | atlas/authority_checkpoint.py | tests/test_authority_checkpoint.py | Podpisany/łańcuchowany checkpoint authority; odrębny od coordinator checkpoint i nie jest cross-host consensus sam w sobie. |
+
+Uwaga o dwóch checkpointach: omega.authority-checkpoint.v1 utrwala/sekwencjonuje authority state; omega.coordinator.checkpoint.v1 opisuje snapshot coordinator databases i CAS objects. Nie są zamienne i nie należy scalać ich pól ani numeracji.
+
 ## 2. Zależności i wersje runtime
 
 | Element | Obecna deklaracja | Uwagi kompatybilności |
