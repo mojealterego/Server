@@ -47,6 +47,43 @@
 | omega.nvidia_vgpu.support-phases.v1 | NVIDIA vGPU lifecycle support matrix | catalog/nvidia_vgpu_lifecycle.json | v1 | no repository runtime test required; source-document transcription | Dane o fazach wsparcia, a nie aktywne entitlement ani potwierdzenie dostępności vGPU dla hosta. |
 | server.repository_inventory.v1 | offline repository inventory output | tools/repository_inventory.py | v1 | tests/test_repository_inventory.py | Nowy lokalny raport statyczny; nie jest test report ani release attestation. |
 
+## 1A. Uzupełnienie — pozostałe kontrakty wykryte w źródłach ATLAS
+
+Poniższe identyfikatory dopisano po dodatkowym skanowaniu kodu i plików testowych. Status „implemented” odnosi się do walidacji/produkcji konkretnego envelope, nie do pełnej usługi rozproszonej ani jej kwalifikacji.
+
+| ID / format | Właściciel | Definicja / walidacja | Dowód testowy | Granica |
+|---|---|---|---|---|
+| omega.dint_calibration_dataset.v1 | DINT calibration | atlas/dint_calibration.py | tests/test_dint_calibration.py | Dataset legacy v1; nie utożsamiać z v2. |
+| omega.dint_calibration_dataset.v2 | DINT calibration | atlas/dint_calibration.py; catalog/dint_calibration_v2.schema.json | tests/test_dint_calibration_v2.py | Strict dataset v2; JSON Schema nie zastępuje walidacji rozdzielenia splitów i progów numerycznych. |
+| omega.dint_calibration_result.v1 | DINT calibration | atlas/dint_calibration.py | tests/test_dint_calibration.py | Wynik fit legacy v1. |
+| omega.dint_calibration_result.v2 | DINT calibration | atlas/dint_calibration.py | tests/test_dint_calibration_v2.py | Wynik v2; nie oznacza produkcyjnego doboru współczynników ani realnego datasetu. |
+| omega.dint_feature_contract.v1 | DINT feature layout | atlas/dint_calibration.py | tests/test_dint_calibration.py, tests/test_dint_calibration_v2.py | Fingerprint feature layout; jego zmiana wymaga migracji datasetów. |
+| omega.dint_bias_routing.v1 | DINT routing | atlas/dint_routing.py | tests/test_dint_routing.py | Policy routing; both_experimental pozostaje eksperymentalny. |
+| omega.dint_spatial_bias.v1 | HCP/DINT spatial bias | atlas/hcp_connectome.py | tests/test_dint_routing.py, tests/test_hcp_connectome.py | Envelope współczynników; wymaga zgodności layout fingerprint i feature count. |
+| omega.hcp_region_catalog.v1 | HCP artifact pipeline | atlas/hcp_artifacts.py | tests/test_hcp_pipeline_cli.py | Catalog metadanych regionów; nie potwierdza semantycznej zgodności etykiet źródłowych. |
+| omega.hcp_artifact_set_request.v1 | HCP artifact pipeline | docs/HCP_PIPELINE.md; CLI pipeline | tests/test_hcp_pipeline_cli.py | Request wskazuje lokalne pliki i piny; nie pobiera ani nie zatwierdza źródeł. |
+| omega.hcp.harmonics.v1 | HCP spectral/connectome | atlas/hcp_connectome.py | tests/test_hcp_spectral.py | Harmonic data contract; nie jest dowodem rzeczywistej tractografii. |
+| omega.coordinator.checkpoint.v1 | HA coordinator checkpoint | atlas/ha_checkpoint.py | tests/test_ha_recovery.py, tests/test_ha_authority.py | Quiesced local SQLite/CAS recovery checkpoint, nie cross-host consensus ani automatyczny failover. |
+| omega.storage.model.v1 | model storage cache | atlas/storage_cache.py | tests/test_storage_cache.py, tests/test_fabric_cache_integration.py | Signed model manifest/cache; nie jest samodzielnym SMBv storage. |
+| omega.smb.snapshot.v1 | SMB share snapshots | atlas/storage_snapshot.py | tests/test_storage_snapshot.py | Inventory share do restore; nie jest snapshotem spójności transakcyjnej usług zewnętrznych. |
+| omega.smb.recovery-set.v1 | SMB recovery | atlas/storage_recovery.py | tests/test_storage_recovery.py, tests/test_ha_storage_hardening.py | Recovery-set 3 shares; status staging/restore trzeba odróżnić od realnego RPO/RTO. |
+| omega.snapshot.v2 | general snapshot manifest | tools/snapshot_manifest.py | tests/test_snapshot.py | Snapshot manifest z własnym schema version; nie mieszać z omega.smb.snapshot.v1. |
+| omega.workload.profile.v1 | workload optimization | atlas/workload_opt.py | tests/test_workload_opt.py | Profil pomiarów musi pochodzić z kwalifikowanych, aktualnych pomiarów; fixture nie jest telemetrią sprzętu. |
+| omega.locality.v1 | locality advisor | atlas/locality_advisor.py | tests/test_locality_e19.py, tests/test_locality_cli_e19.py | Profil topologii/transferu; wartości operator-declared nie są gwarancją bezpłatnego transferu. |
+| omega.egress.guard.v1 | egress gate | atlas/egress_gate.py | tests/test_egress_gate.py | Policy bound do profile digest i freshness; nie jest globalną zaporą sieciową systemu operacyjnego. |
+| omega.capabilities.v1 | node capability declaration | tools/capctl.py | tests/test_capctl.py | Signed node declaration; podpis nie stanowi hardware attestation. |
+| omega.server_ultra.resources.v1 | Server Ultra resource inventory | atlas/server_ultra.py | tests/test_server_ultra.py | Input inventory; musi być potwierdzony przez osobny pomiar, nie przez sam envelope. |
+| omega.server_ultra.workloads.v1 | Server Ultra workload requests | atlas/server_ultra.py | tests/test_server_ultra.py | Request kontrakt; nie jest wykonaniem zadania. |
+| omega.server_ultra.compute_plan.v1 | Server Ultra compute planner | atlas/server_ultra.py | tests/test_server_ultra.py | Plan/advisory output, nie runtime reservation. |
+| omega.server_ultra.smbv_plan.v1 | SMBv planner | atlas/server_ultra.py | tests/test_server_ultra.py | Jawny status PLAN_ONLY; nie jest wdrożoną usługą SMBv. |
+| omega.server_ultra.weight_shards.v1 | Weight shard estimator | atlas/server_ultra.py | tests/test_server_ultra.py | Jawny status ESTIMATE_ONLY; nie jest OWF ani rzeczywistym shard/reassembly. |
+| omega.server_ultra.architecture.v1 | Server Ultra architecture manifest | atlas/server_ultra.py | tests/test_server_ultra.py | Architektura deklaratywna; nie oznacza kompletności całego ekosystemu. |
+| omega.phaseshift.plan.v1 | PHASESHIFT planner | atlas/phaseshift.py | tests/test_phaseshift.py, tests/test_phase_properties.py | Deterministyczny plan certyfikowany w modelu; nie jest niezależnym quorum ani pomiarem realnej infrastruktury. |
+| omega.provider-registry.v1 | provider registry | atlas/provider_registry.py | tests/test_provider_registry.py, tests/test_provider_enrollment_gate.py | Enrollment i read-only inspection; nie oznacza automatycznego zakupu/wywołania providerów. |
+| omega.providers.inspection.v1 | provider registry inspection report | atlas/provider_registry.py | tests/test_provider_registry.py | Report statusów/limits; nie jest wykonaniem requestu ani billing reconciliation. |
+
+Kontrakty opisane wyłącznie w benchmarkach/syntetycznych fixtures (np. omega.phaseshift.synthetic.v1) nie są katalogowane jako produkcyjne API. Wartości schema ID znalezione w testach są wiązane z modułem źródłowym; sam fixture nigdy nie ustanawia kontraktu.
+
 ## 2. Zależności i wersje runtime
 
 | Element | Obecna deklaracja | Uwagi kompatybilności |
