@@ -1,0 +1,390 @@
+#!/usr/bin/env python3
+"""Deterministic, offline source inventory for the Server repository.
+
+The scanner reads tracked files from the current Git checkout and uses only the
+Python standard library. It is an index, not a test runner or release attestation.
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from collections import Counter, defaultdict
+from typing import Any
+
+
+class InventoryError(RuntimeError):
+    """Raised when a trustworthy repository inventory cannot be produced."""
+
+
+def _module_name(path: str) -> str | None:
+    if not path.endswith(".py"):
+        return None
+    parts = list(Path(path).with_suffix("").parts)
+    if parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts) or None
+
+
+def _tracked_files(root: Path) -> dict[str, str]:
+    root = root.resolve(strict=True)
+    if not root.is_dir():
+        raise InventoryError("Repository root must be a directory")
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise InventoryError("Could not enumerate tracked files") from exc
+    if result.returncode != 0:
+        raise InventoryError("Root is not a readable Git checkout")
+    files: dict[str, str] = {}
+    for raw in result.stdout.split(b"\0"):
+        if not raw:
+            continue
+        try:
+            rel = raw.decode("utf-8", errors="strict")
+        except UnicodeDecodeError as exc:
+            raise InventoryError("Tracked path is not valid UTF-8") from exc
+        rel_path = Path(rel)
+        if rel_path.is_absolute() or ".." in rel_path.parts or not rel_path.parts:
+            raise InventoryError("Git returned an unsafe tracked path")
+        candidate = root / rel_path
+        try:
+            if candidate.is_symlink():
+                raise InventoryError(f"Tracked symlink is not scanned: {rel}")
+            if not candidate.is_file():
+                raise InventoryError(f"Tracked file is missing or not regular: {rel}")
+            data = candidate.read_bytes()
+            files[rel] = data.decode("utf-8", errors="strict")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise InventoryError(f"Cannot safely read tracked file: {rel}") from exc
+    return files
+
+
+def _internal_imports(tree: ast.AST, module: str, known: set[str]) -> list[str]:
+    package = module.rpartition(".")[0]
+    found: set[str] = set()
+
+    def add(candidate: str) -> None:
+        if candidate in known:
+            found.add(candidate)
+            return
+        parts = candidate.split(".")
+        while len(parts) > 1:
+            parts.pop()
+            parent = ".".join(parts)
+            if parent in known:
+                found.add(parent)
+                return
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                add(alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                base = package.split(".") if package else []
+                remove = max(0, node.level - 1)
+                if remove:
+                    base = base[:-remove] if remove <= len(base) else []
+                if node.module:
+                    base.extend(node.module.split("."))
+                candidate = ".".join(base)
+            else:
+                candidate = node.module or ""
+            if candidate:
+                add(candidate)
+            for alias in node.names:
+                if candidate:
+                    add(candidate + "." + alias.name)
+    return sorted(found)
+
+
+class _SourceVisitor(ast.NodeVisitor):
+    def __init__(self, path: str) -> None:
+        self.path = path
+        self.scope: list[str] = []
+        self.symbols: list[dict[str, Any]] = []
+        self.cli_commands: list[dict[str, Any]] = []
+        self.cli_arguments: list[dict[str, Any]] = []
+        self.api_routes: list[dict[str, Any]] = []
+        self.test_cases: list[dict[str, Any]] = []
+        self.cli_detected = False
+
+    def _symbol(self, name: str, kind: str, node: ast.AST) -> None:
+        if name.startswith("_"):
+            return
+        qualified = ".".join([*self.scope, name])
+        self.symbols.append({
+            "name": name,
+            "qualified_name": qualified,
+            "kind": kind,
+            "line": getattr(node, "lineno", 1),
+        })
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        self._symbol(node.name, "class", node)
+        self.scope.append(node.name)
+        self.generic_visit(node)
+        self.scope.pop()
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        kind = "method" if self.scope and self.scope[-1][0].isupper() else "function"
+        self._symbol(node.name, kind, node)
+        if node.name.startswith("test_"):
+            self.test_cases.append({
+                "name": ".".join([*self.scope, node.name]),
+                "line": node.lineno,
+                "kind": "test_method" if self.scope else "test_function",
+            })
+        self._decorators(node)
+        self.scope.append(node.name)
+        self.generic_visit(node)
+        self.scope.pop()
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        kind = "method" if self.scope and self.scope[-1][0].isupper() else "function"
+        self._symbol(node.name, kind, node)
+        if node.name.startswith("test_"):
+            self.test_cases.append({
+                "name": ".".join([*self.scope, node.name]),
+                "line": node.lineno,
+                "kind": "test_method" if self.scope else "test_function",
+            })
+        self._decorators(node)
+        self.scope.append(node.name)
+        self.generic_visit(node)
+        self.scope.pop()
+
+    def _decorators(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        for decorator in node.decorator_list:
+            target = decorator.func if isinstance(decorator, ast.Call) else decorator
+            if not isinstance(target, ast.Attribute):
+                continue
+            receiver = ast.unparse(target.value) if hasattr(ast, "unparse") else ""
+            if target.attr in {"get", "post", "put", "patch", "delete", "route"}:
+                path = None
+                if isinstance(decorator, ast.Call) and decorator.args:
+                    first = decorator.args[0]
+                    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                        path = first.value
+                if path is not None:
+                    self.api_routes.append({
+                        "receiver": receiver,
+                        "method": target.attr.upper(),
+                        "path": path,
+                        "function": node.name,
+                        "line": node.lineno,
+                    })
+            if target.attr in {"command", "group"} and receiver:
+                self.cli_detected = True
+
+    def visit_Call(self, node: ast.Call) -> None:
+        func = node.func
+        if isinstance(func, ast.Attribute):
+            if func.attr == "ArgumentParser":
+                self.cli_detected = True
+            elif func.attr == "add_parser" and node.args:
+                first = node.args[0]
+                if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                    self.cli_commands.append({"name": first.value, "line": node.lineno})
+                    self.cli_detected = True
+            elif func.attr == "add_argument":
+                names = [
+                    value.value for value in node.args
+                    if isinstance(value, ast.Constant) and isinstance(value.value, str)
+                ]
+                if names:
+                    self.cli_arguments.append({"options": names, "line": node.lineno})
+                    self.cli_detected = True
+        self.generic_visit(node)
+
+
+def analyze_files(files: dict[str, str]) -> dict[str, Any]:
+    """Analyze an in-memory path-to-text mapping; deterministic and side-effect free."""
+    normalized: dict[str, str] = {}
+    for raw_path, text in files.items():
+        path = Path(raw_path)
+        if path.is_absolute() or ".." in path.parts or not path.parts:
+            raise InventoryError("Unsafe path supplied to inventory analyzer")
+        normalized[path.as_posix()] = text
+
+    python_paths = sorted(path for path in normalized if path.endswith(".py"))
+    modules = {name for path in python_paths if (name := _module_name(path))}
+    files_by_area = Counter(path.split("/", 1)[0] if "/" in path else "[root]" for path in normalized)
+    symbols: list[dict[str, Any]] = []
+    imports: list[dict[str, str]] = []
+    cli: list[dict[str, Any]] = []
+    api: list[dict[str, Any]] = []
+    tests: list[dict[str, Any]] = []
+    syntax_errors: list[dict[str, Any]] = []
+    sources: list[dict[str, Any]] = []
+
+    for path in sorted(normalized):
+        text = normalized[path]
+        raw = text.encode("utf-8")
+        sources.append({
+            "path": path,
+            "bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        })
+        if not path.endswith(".py"):
+            continue
+        try:
+            tree = ast.parse(text, filename=path)
+        except SyntaxError as exc:
+            syntax_errors.append({
+                "path": path,
+                "line": exc.lineno,
+                "message": exc.msg,
+            })
+            continue
+        module = _module_name(path) or path
+        visitor = _SourceVisitor(path)
+        visitor.visit(tree)
+        symbols.extend({"file": path, **item} for item in visitor.symbols)
+        api.extend({"file": path, **item} for item in visitor.api_routes)
+        tests.extend({"file": path, **item} for item in visitor.test_cases)
+        if visitor.cli_detected or visitor.cli_commands or visitor.cli_arguments:
+            cli.append({
+                "file": path,
+                "commands": visitor.cli_commands,
+                "arguments": visitor.cli_arguments,
+            })
+        for imported in _internal_imports(tree, module, modules):
+            imports.append({"from": module, "to": imported, "file": path})
+
+    test_files = sorted(
+        path for path in python_paths
+        if path.startswith("tests/") or Path(path).name.startswith("test_")
+    )
+    docs = sorted(
+        path for path in normalized
+        if Path(path).suffix.lower() in {".md", ".rst", ".adoc"}
+    )
+    schemas = sorted(
+        path for path in normalized
+        if Path(path).suffix.lower() in {".json", ".yaml", ".yml", ".toml"}
+    )
+    shells = sorted(path for path in normalized if Path(path).suffix.lower() in {".sh", ".bash"})
+    tests_by_import: dict[str, list[str]] = defaultdict(list)
+    for edge in imports:
+        if edge["file"] in test_files:
+            tests_by_import[edge["to"]].append(edge["file"])
+
+    return {
+        "schema": "server.repository_inventory.v1",
+        "summary": {
+            "files": len(normalized),
+            "python_files": len(python_paths),
+            "test_files": len(test_files),
+            "documentation_files": len(docs),
+            "schema_or_config_files": len(schemas),
+            "shell_scripts": len(shells),
+            "public_symbols": len(symbols),
+            "internal_import_edges": len(imports),
+            "cli_files": len(cli),
+            "cli_subcommands": sum(len(item["commands"]) for item in cli),
+            "api_routes": len(api),
+            "test_cases": len(tests),
+            "python_syntax_errors": len(syntax_errors),
+        },
+        "files_by_area": dict(sorted(files_by_area.items())),
+        "files": sources,
+        "public_symbols": symbols,
+        "internal_imports": imports,
+        "cli": cli,
+        "api_routes": api,
+        "test_files": test_files,
+        "test_cases": tests,
+        "tests_by_imported_module": {
+            key: sorted(set(value)) for key, value in sorted(tests_by_import.items())
+        },
+        "documentation": docs,
+        "schemas_and_configuration": schemas,
+        "shell_scripts": shells,
+        "python_syntax_errors": syntax_errors,
+        "limitations": [
+            "Static analysis does not prove runtime reachability or behavioral correctness.",
+            "Dynamic imports, generated routes, plugin registration and reflection may be absent from the index.",
+            "Test file and import mappings are references, not proof that tests cover the corresponding behavior.",
+            "No tests, services, networks, hardware or external providers are executed by this scanner.",
+        ],
+    }
+
+
+def _write_new(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists() or path.is_symlink():
+        raise InventoryError(f"Refusing to overwrite an existing output: {path}")
+    fd, temporary = tempfile.mkstemp(prefix=".inventory-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.link(temporary, path)
+    except FileExistsError as exc:
+        raise InventoryError(f"Output appeared during write: {path}") from exc
+    except OSError as exc:
+        raise InventoryError(f"Could not publish inventory output: {path}") from exc
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Build a deterministic offline repository inventory.")
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--json-out", type=Path, help="Create a new JSON inventory file; never overwrite.")
+    parser.add_argument("--markdown-out", type=Path, help="Create a new Markdown summary; never overwrite.")
+    args = parser.parse_args(argv)
+    try:
+        root = args.root.resolve(strict=True)
+        inventory = analyze_files(_tracked_files(root))
+        rendered = json.dumps(inventory, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+        if args.json_out:
+            json_path = args.json_out if args.json_out.is_absolute() else root / args.json_out
+            _write_new(json_path, rendered)
+        if args.markdown_out:
+            markdown_path = args.markdown_out if args.markdown_out.is_absolute() else root / args.markdown_out
+            summary = inventory["summary"]
+            markdown = [
+                "# Repository inventory",
+                "",
+                f"- Files: {summary['files']}",
+                f"- Python files: {summary['python_files']}",
+                f"- Test files: {summary['test_files']}",
+                f"- Public symbols: {summary['public_symbols']}",
+                f"- Internal import edges: {summary['internal_import_edges']}",
+                f"- CLI files / subcommands: {summary['cli_files']} / {summary['cli_subcommands']}",
+                f"- API routes: {summary['api_routes']}",
+                f"- Test cases discovered: {summary['test_cases']}",
+                f"- Python syntax errors: {summary['python_syntax_errors']}",
+                "",
+                "This is static source evidence only; it is not test or runtime qualification.",
+                "",
+            ]
+            _write_new(markdown_path, "\n".join(markdown))
+        print(rendered, end="")
+        return 0
+    except (InventoryError, OSError, ValueError) as exc:
+        print(f"inventory: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
