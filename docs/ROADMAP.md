@@ -208,7 +208,7 @@ Do dalszego rozwoju pozostają: pełna lista runtime'ów/adapterów; kompletna s
 
 ### 1.1. Potwierdzony snapshot drzewa
 
-Dla aktualnie odczytanej migawki `main` o HEAD `8a4afc2c33bb15491c6e2313d1153f2d43ade13a` obiekt drzewa Git `e6f9806ff057955ef3de42caa7f625704c133db3` zwrócił `truncated=false` i zawiera **387 wpisów: 371 plików i 16 katalogów**. Zawiera m.in. 63 wpisy `atlas/`, 73 `docs/`, 128 `tests/`, 28 `reports/`, 26 `tools/`, 20 `vps/`, 14 `termux/`, 7 `catalog/`, 3 `cloud/`, 5 `examples/`, 1 `samples/`, 1 `scripts/` i 18 wpisów w katalogu głównym. Łącznie wykryto 228 plików Python: 63 w `atlas/`, 128 w `tests/`, 24 w `tools/`, 10 w `termux/`, 2 w `vps/` i 1 w `scripts/`. W repo są narzędzie `tools/repository_inventory.py` (tracked-file scan przez no-follow dirfd, bounded reads, AST, import/CLI/API/test inventory) i 15 jego testów, rejestr kontraktów [SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22](SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md), macierz [SERVER_ULTRA_M0_TRACEABILITY_2026-12-22](SERVER_ULTRA_M0_TRACEABILITY_2026-12-22.md) oraz raport [inwentaryzacji M0](../reports/SERVER_ULTRA_M0_INVENTORY_2026-12-22.md). W izolowanym lokalnym harnessie 15/15 scenariuszy skanera przeszło; committed test file i pełny verifier pozostają NOT_RUN. Threat model otrzymał uzupełnienie o granice aktualnych modułów i ryzyka resztkowe. Liczby ścieżek i statyczne mapowanie nie są miarą kompletności funkcjonalnej; M0 pozostaje otwarte do uruchomienia generatora, pełnej analizy i gate.
+Snapshot bazowy inwentaryzacji M0 został pobrany z `main` przy commit `5ba72760e7db2c69c8af308dc5949cfe419b7187` i obiekcie drzewa Git `99c6a1f0028ae7af4096bf1204c6f8f51239e4fc` (`truncated=false`). Zawiera **387 wpisów: 371 plików i 16 katalogów**: 63 wpisy `atlas/`, 73 `docs/`, 128 `tests/`, 28 `reports/`, 26 `tools/`, 20 `vps/`, 14 `termux/`, 7 `catalog/`, 3 `cloud/`, 5 `examples/`, 1 `samples/`, 1 `scripts/` i 18 wpisów w katalogu głównym. Łącznie wykryto 228 plików Python: 63 w `atlas/`, 128 w `tests/`, 24 w `tools/`, 10 w `termux/`, 2 w `vps/` i 1 w `scripts/`. W repo są `tools/repository_inventory.py` (tracked-file scan przez no-follow dirfd, bounded reads, AST, import/CLI/API/test inventory) i 15 jego testów, rejestr kontraktów [SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22](SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md), macierz [SERVER_ULTRA_M0_TRACEABILITY_2026-12-22](SERVER_ULTRA_M0_TRACEABILITY_2026-12-22.md) oraz raport [inwentaryzacji M0](../reports/SERVER_ULTRA_M0_INVENTORY_2026-12-22.md). Izolowany harness 15/15 scenariuszy skanera przeszedł; committed test file i pełny verifier pozostają NOT_RUN. Threat model otrzymał uzupełnienie o granice modułów i ryzyka resztkowe. To snapshot bazowy audytu, a nie deklaracja, że cały M0 został zamknięty. Liczby ścieżek i statyczne mapowanie nie są miarą kompletności funkcjonalnej.
 
 Repozytorium zawiera już istotne moduły, w szczególności:
 - OMEGA-X / ATLAS: `atlas/cli.py`, `planner.py`, `scheduler.py`, `dispatch.py`, `dispatch_worker.py`, `execution.py`, `runner.py`;
@@ -801,6 +801,14 @@ To jest kolejność nadrzędna. Szczegółowa roadmapa U0–U7 rozwija część 
 ## 6. Kamienie milowe i warunki zamknięcia
 
 ### M0 — Baseline i architektura
+
+**Postęp i nierozstrzygnięte bramki na 2026-12-22:**
+- Zapisano źródłowy inventory ścieżek, skaner AST z 15 testami, statyczną macierz traceability TOR A–N, poszerzony rejestr wersjonowanych kontraktów i uzupełnienie threat modelu. To częściowe dowody M0, nie odbiór całego punktu.
+- Izolowany harness logiki nowego skanera: 15/15 scenariuszy PASS. Nie jest to uruchomienie committed test module na clean checkout.
+- Próba clean clone na runnerze zakończyła się błędem DNS (Could not resolve host: github.com); aktualny tools/verify.py, pełna regresja, rzeczywisty wygenerowany inventory JSON/MD oraz świeży release fingerprint pozostają BLOCKED/NOT_RUN.
+- Wymagania 1–3 i 6 są częściowo opracowane statycznie, ale nie są kompletne; wymagania 4–5 pozostają blokadą krytyczną. Wszystkie checkboxy M0 poniżej pozostają niezaznaczone.
+- Nie rozpoczynać M1 ani U1 przed usunięciem blokady checkoutu, uruchomieniem pełnego skanera i verifiera oraz zamknięciem każdego kryterium M0 dowodem.
+
 - [ ] Pełna inwentaryzacja plików, modułów, publicznych funkcji, CLI, API, testów i dokumentów.
 - [ ] Graf zależności i macierz wymaganie → implementacja → test → dowód.
 - [ ] Wykaz kontraktów, formatów i wersji; identyfikacja duplikatów i rozbieżności bez usuwania.
