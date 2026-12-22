@@ -1,0 +1,109 @@
+# Server Ultra — M0 source inventory (2026-12-22)
+
+## Scope and evidence
+
+- Repository: `mojealterego/Server`
+- Branch: `main`
+- Observed HEAD: `8977e9f819cb090b697d0c0303f1a6f2b7df09ba`
+- Observed Git tree SHA: `8977e9f819cb090b697d0c0303f1a6f2b7df09ba`
+- Tree endpoint: https://api.github.com/repos/mojealterego/Server/git/trees/8977e9f819cb090b697d0c0303f1a6f2b7df09ba?recursive=1
+- GitHub returned `truncated=false`; the tree snapshot is complete for this commit.
+- This is a source-tree inventory, not a functional-completeness or runtime qualification report.
+
+## Exact tree counts
+
+| Scope | Entries |
+|---|---:|
+| Entire Git tree | 382 |
+| Files (blob entries) | 366 |
+| Directories (tree entries) | 16 |
+| `atlas/` | 63 |
+| `catalog/` | 7 |
+| `cloud/` | 3 |
+| `docs/` | 71 |
+| `examples/` | 5 |
+| `reports/` | 27 |
+| `samples/` | 1 |
+| `scripts/` | 1 |
+| `termux/` | 14 |
+| `tests/` | 127 |
+| `tools/` | 25 |
+| `vps/` | 20 |
+| Root-level entries | 18 |
+
+Python source inventory:
+
+| Scope | Python files |
+|---|---:|
+| Total | 226 |
+| `atlas/` | 63 |
+| `tests/` | 127 |
+| `tools/` | 23 |
+| `termux/` | 10 |
+| `vps/` | 2 |
+| `scripts/` | 1 |
+
+The 127 files under `tests/` are test modules in the current tree. Their presence does not mean they have been executed on this snapshot.
+
+## Existing implementation areas found by path inventory
+
+| Area | Existing source evidence | Boundary / caution |
+|---|---|---|
+| OMEGA-X / ATLAS execution | `atlas/cli.py`, `planner.py`, `scheduler.py`, `dispatch.py`, `dispatch_worker.py`, `execution.py`, `runner.py` | Must inspect call paths and lifecycle contracts; filenames do not prove one complete end-to-end execution path. |
+| Authority and security | `distributed_authority.py`, `authority_checkpoint.py`, `edge_enrollment.py`, `egress_gate.py`, `export_policy.py`, `secure_fabric.py`, `runtime_gate.py` | Real multi-host authority, hardware trust and deployment qualification remain separate gates. |
+| Compute and resources | `capacity_fabric.py`, `gpu_fabric.py`, `workload_opt.py`, `locality_advisor.py`, `provider_registry.py`, `scheduler.py` | Inventory, simulation and scheduler plans must not be reported as measured heterogeneous compute. |
+| Model plane | `mesh.py`, `llama_job.py`, `virtual_model.py`, `provider_registry.py`, `modality_contracts.py`, `multimodal.py` | Existing pieces do not prove the common multi-runtime Model Mesh acceptance condition (at least two real runtime round-trips). |
+| Storage and replication | `merkle.py`, `global_namespace.py`, `storage_fabric.py`, `storage_cache.py`, `storage_recovery.py`, `storage_snapshot.py`, `replication.py`, `replication_mesh.py`, `replication_queue.py`, `replication_worker.py`, `replication_receipt.py`, `replica_gateway.py`, `erasure_archive.py`, `pooled_archive.py`, `reed_solomon.py` | Existing CAS/replication components are not by themselves a qualified SMBv multi-node service. |
+| Super-Brain / neural | `super_brain.py`, `neuro_model.py`, `neuro_executor.py`, `dint_calibration.py`, `dint_routing.py`, `hcp_connectome.py`, `hcp_spectral.py`, `hcp_artifacts.py` | No claim that Super-Brain weights or distributed inference exist without real artifacts and runtime evidence. |
+| HA / recovery | `failover.py`, `ha_authority.py`, `ha_checkpoint.py`, `phaselease.py`, `phaseshift.py`, `recovery.py`, `ransomware_recovery.py`, `quorum_simulation.py` | Simulation, single-host SQLite and physical cross-host failover are distinct proof classes. |
+| Android / edge | `termux/` (10 Python files plus shell scripts) | Termux components do not establish device qualification on a physical Android device. |
+| Integration registry | `catalog/server_ultra_repositories.json` | A registry entry is not a tested API/CLI adapter or a pinned integration. |
+| Game Mind Server | No dedicated Game Mind Server source path is present in this tree snapshot. | Treat Game Mind integration as not implemented until a real adapter and build/test pipeline exist. |
+| Omnitemporal Memory | No dedicated Omnitemporal Memory adapter/module path is present in this tree snapshot. | Existing queues, caches and checkpoint stores are not substitutes for temporal/semantic memory semantics. |
+
+## Delivery and verification inventory
+
+- Test files: 127 under `tests/`.
+- Verification entrypoints: `tools/verify.py`, `tools/verify.sh`.
+- Packaging/fingerprint-related tools: `tools/package.py`, `tools/release_fingerprint.py`, `tools/atomic_publish.py`.
+- Operational CLIs include `tools/atlasctl.py`, `capctl.py`, `casctl.py`, `multictl.py`, `replicactl.py`, `smbctl.py`, `phase*`, `smb_start.py`, and `oci_runtime_preflight.py`.
+- Existing documentation includes architecture, execution, security, threat model, storage, replication, Model/LLM, Super-Brain, Universal Brain, mobile, VPS, OCI and release runbooks.
+- No `.github/workflows/` directory is present in this complete tree snapshot. This does not block local verification, but no repository workflow can be cited as current CI evidence.
+- A complete AST-level index of every public function/class, CLI command, HTTP/API route and import edge has **not** yet been generated. This subcriterion of M0 remains OPEN.
+
+## Verification attempt and hard boundary
+
+A clean checkout was attempted with:
+
+```bash
+git clone --depth 1 --branch main https://github.com/mojealterego/Server.git /tmp/server-main
+```
+
+The runner returned:
+
+```
+fatal: unable to access 'https://github.com/mojealterego/Server.git/':
+Could not resolve host: github.com
+```
+
+Therefore, on this runner:
+
+- `tools/verify.py`: **NOT_RUN** (the checkout and its dependencies are unavailable).
+- Full test suite: **NOT_RUN**.
+- Fresh source fingerprint generated by the repository verifier: **NOT_RUN**.
+- Hardware, Android, GPU/NPU, live VPS, Docker/OCI and real cloud E2E: **NOT_RUN**.
+
+The GitHub tree snapshot is valid evidence of committed source paths at the stated SHA. It is not a substitute for executing the verifier. Historical reports are not silently promoted to current PASS results.
+
+## M0 completion state
+
+| M0 criterion | State | Reason |
+|---|---|---|
+| Full files/modules/public symbols/CLI/API/tests/docs inventory | OPEN | Path-level counts and major source areas are captured; AST/public-symbol and endpoint inventory is still outstanding. |
+| Dependency graph and requirement → implementation → test → evidence matrix | OPEN | Requires source-symbol and test-reference analysis; not inferred from filenames. |
+| Contracts, formats, versions, duplicate/conflict register | OPEN | Requires contract/schema/config source audit. |
+| Run `tools/verify.py` on clean checkout and classify/fix all failures | BLOCKED | Git clone failed due DNS resolution; no clean local checkout. |
+| Current verification report and fresh allowlisted fingerprint | BLOCKED | Must be produced by the actual verifier from the exact clean commit. |
+| Threat model and risk register aligned with current code | OPEN | A path-level inventory is not enough to safely replace the code-level threat analysis. |
+
+**M0 is not complete.** The next permitted work is to finish the remaining M0 source analysis and resolve the verification-environment blocker. Do not start M1/U1 implementation while M0's critical gates remain open.
