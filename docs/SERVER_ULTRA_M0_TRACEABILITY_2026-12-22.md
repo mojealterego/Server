@@ -41,7 +41,7 @@ Ten graf przedstawia zależności architektoniczne z Roadmapy, nie wszystkie rze
 | M0 wymaganie | Aktualna implementacja / dokument | Testy / artefakty | Stan |
 |---|---|---|---|
 | Inwentaryzacja plików i modułów | Git tree API; tools/repository_inventory.py | tests/test_repository_inventory.py; reports/SERVER_ULTRA_M0_INVENTORY_2026-12-22.md | PARTIAL_SOURCE; skaner/testy nieuruchomione; wygenerowany indeks AST NOT_RUN |
-| Inwentaryzacja publicznych symboli, CLI i API | tools/repository_inventory.py | 10 test cases w tests/test_repository_inventory.py | IMPLEMENTED_SOURCE / NOT_RUN; ręcznie sprawdzono 63 atlas + 23 tools + 10 Termux źródeł, lecz brak pełnego raportu symboli |
+| Inwentaryzacja publicznych symboli, CLI, API i schema IDs | tools/repository_inventory.py (AST, argparse, dekorowane routes, schema-ID index + plik/linia) | 16 test cases w tests/test_repository_inventory.py | IMPLEMENTED_SOURCE / NOT_RUN; ręcznie sprawdzono 63 atlas + 23 tools + 10 Termux źródeł, lecz brak wygenerowanego pełnego raportu symboli i schema-ID index |
 | Graf zależności i matrix requirement→code→test→evidence | Niniejsza macierz; statyczne import references | tools/repository_inventory.py ma generować import edges i test-import map | PARTIAL; graf architektoniczny istnieje, graf pełnych wywołań/importów NOT_RUN |
 | Kontrakty / formaty / wersje | docs/SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md; schema IDs w atlas i catalog | test suites przypisane w rejestrze | PARTIAL; źródła i namespace odczytane; pełna walidacja JSON Schema NOT_RUN |
 | Clean checkout + tools/verify.py | tools/verify.py, tools/verify.sh | reports/verification.json (historyczne źródło, nieaktualizować bez wykonania) | BLOCKED / NOT_RUN: DNS github.com uniemożliwił clean clone |
