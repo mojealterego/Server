@@ -194,7 +194,7 @@ class _SourceVisitor(ast.NodeVisitor):
         self.scope.pop()
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-        kind = "method" if self.scope and self.scope[-1][0].isupper() else "function"
+        kind = "method" if self.scope_kinds and self.scope_kinds[-1] == "class" else "function"
         self._symbol(node.name, kind, node)
         if node.name.startswith("test_"):
             self.test_cases.append({
