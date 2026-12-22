@@ -76,9 +76,9 @@ The 128 files under `tests/` are test modules in the current tree. Their presenc
 After the original path snapshot, the following source and test artifacts were added:
 
 - `tools/repository_inventory.py` — offline tracked-file inventory with bounded no-follow reads, SHA-256 file records, Python AST symbols, internal import edges, argparse command/argument inventory, decorated HTTP route detection, test case and test-import mapping, documentation/schema/shell inventories, and syntax-error reporting.
-- `tests/test_repository_inventory.py` — 10 focused unit tests covering symbols, imports, CLI, routes, test mapping, syntax errors, unsafe paths, deterministic hashes, binary assets, and file categories.
+- `tests/test_repository_inventory.py` — 15 committed unit tests covering symbols, sync/async methods, imports, CLI, routes, test mapping, syntax errors, unsafe paths, deterministic hashes, binary assets, tracked Git files, symlink/hardlink refusal, atomic no-overwrite output, and file categories.
 
-The scanner reads tracked files from a clean Git checkout and handles binary assets without attempting UTF-8 decoding. It does not execute application code or tests. The scanner output has **not** been generated on this runner, and its tests have **not** been executed. Thus this addition provides an implemented inventory mechanism, not a completed M0 inventory result.
+The scanner reads tracked files from a clean Git checkout and handles binary assets without attempting UTF-8 decoding. It does not execute application code or tests. The scanner output has **not** been generated on the full Server checkout. The committed test module has **not** been invoked by the repository runner. An isolated local harness re-ran the 15 scanner test scenarios against the statically reviewed analyzer and filesystem helper logic: **15/15 passed**, including a temporary local Git repository, symlink/hardlink refusal and no-overwrite output. This is focused isolated evidence only; it is not a run of the committed test module, a clean Server checkout, or the full repository verifier. Thus the scanner implementation has focused logic evidence, not a completed M0 inventory result.
 
 ## Additional M0 artifacts committed after the initial inventory
 
