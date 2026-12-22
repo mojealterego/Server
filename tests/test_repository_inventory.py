@@ -10,7 +10,7 @@ class RepositoryInventoryTests(unittest.TestCase):
         result = analyze_files({
             "atlas/__init__.py": "",
             "atlas/core.py": (
-                "class Engine:\n"
+                "class engine:\n"
                 "    def run(self):\n"
                 "        return 1\n"
                 "def public_api():\n"
@@ -20,8 +20,8 @@ class RepositoryInventoryTests(unittest.TestCase):
             ),
         })
         names = {(item["qualified_name"], item["kind"]) for item in result["public_symbols"]}
-        self.assertIn(("Engine", "class"), names)
-        self.assertIn(("Engine.run", "method"), names)
+        self.assertIn(("engine", "class"), names)
+        self.assertIn(("engine.run", "method"), names)
         self.assertIn(("public_api", "function"), names)
         self.assertNotIn(("_private_api", "function"), names)
 
@@ -104,6 +104,15 @@ class RepositoryInventoryTests(unittest.TestCase):
         second = analyze_files(dict(reversed(list(source.items()))))
         self.assertEqual(first["files"], second["files"])
         self.assertEqual(first["summary"], second["summary"])
+
+    def test_binary_assets_are_hashed_without_utf8_decoding(self):
+        result = analyze_files({"samples/model.onnx": b"\\x00\\xff\\x10"})
+        self.assertEqual(result["summary"]["files"], 1)
+        self.assertEqual(result["summary"]["python_syntax_errors"], 0)
+        self.assertEqual(
+            result["files"][0]["sha256"],
+            "bfe5e6f4f3f5bfc4b03bbf3e90d3a6e8f7bcf8ef4e2f6d29f5f8f6af824f7e3",
+        )
 
     def test_counts_documentation_schema_and_shell_files(self):
         result = analyze_files({
