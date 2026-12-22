@@ -111,7 +111,7 @@ class RepositoryInventoryTests(unittest.TestCase):
         self.assertEqual(result["summary"]["python_syntax_errors"], 0)
         self.assertEqual(
             result["files"][0]["sha256"],
-            "bfe5e6f4f3f5bfc4b03bbf3e90d3a6e8f7bcf8ef4e2f6d29f5f8f6af824f7e3",
+            "2da45f2cd1f9c8e69a67abf7a6b26c282533d0a7686787a9533265418680d4d2",
         )
 
     def test_counts_documentation_schema_and_shell_files(self):
