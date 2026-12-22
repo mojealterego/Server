@@ -33,13 +33,13 @@ class RepositoryInventoryTests(unittest.TestCase):
     def test_classifies_async_methods_even_for_lowercase_classes(self):
         result = analyze_files({
             "atlas/core.py": (
-                "class engine:\\n"
-                "    async def execute(self):\\n"
-                "        return True\\n"
-                "    async def nested_factory(self):\\n"
-                "        async def inner():\\n"
-                "            return False\\n"
-                "        return inner\\n"
+                "class engine:\n"
+                "    async def execute(self):\n"
+                "        return True\n"
+                "    async def nested_factory(self):\n"
+                "        async def inner():\n"
+                "            return False\n"
+                "        return inner\n"
             )
         })
         kinds = {item["qualified_name"]: item["kind"] for item in result["public_symbols"]}
@@ -128,7 +128,7 @@ class RepositoryInventoryTests(unittest.TestCase):
         self.assertEqual(first["summary"], second["summary"])
 
     def test_binary_assets_are_hashed_without_utf8_decoding(self):
-        result = analyze_files({"samples/model.onnx": b"\\x00\\xff\\x10"})
+        result = analyze_files({"samples/model.onnx": b"\x00\xff\x10"})
         self.assertEqual(result["summary"]["files"], 1)
         self.assertEqual(result["summary"]["python_syntax_errors"], 0)
         self.assertEqual(
@@ -170,11 +170,11 @@ class RepositoryInventoryTests(unittest.TestCase):
     def test_write_new_is_atomic_and_never_overwrites(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "nested" / "inventory.json"
-            _write_new(target, '{"ok":true}\\n')
-            self.assertEqual(target.read_text(encoding="utf-8"), '{"ok":true}\\n')
+            _write_new(target, '{"ok":true}\n')
+            self.assertEqual(target.read_text(encoding="utf-8"), '{"ok":true}\n')
             with self.assertRaises(InventoryError):
-                _write_new(target, '{"changed":true}\\n')
-            self.assertEqual(target.read_text(encoding="utf-8"), '{"ok":true}\\n')
+                _write_new(target, '{"changed":true}\n')
+            self.assertEqual(target.read_text(encoding="utf-8"), '{"ok":true}\n')
 
     def test_counts_documentation_schema_and_shell_files(self):
         result = analyze_files({
