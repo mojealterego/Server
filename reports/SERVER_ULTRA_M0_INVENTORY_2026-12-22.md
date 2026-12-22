@@ -4,7 +4,7 @@
 
 - Repository: `mojealterego/Server`
 - Branch: `main`
-- Observed HEAD: `8977e9f819cb090b697d0c0303f1a6f2b7df09ba`
+- Observed HEAD: `b1735d2bb03f9d4a9c565897be2223f2e71e0d88`
 - Observed Git tree SHA: `8977e9f819cb090b697d0c0303f1a6f2b7df09ba`
 - Tree endpoint: https://api.github.com/repos/mojealterego/Server/git/trees/8977e9f819cb090b697d0c0303f1a6f2b7df09ba?recursive=1
 - GitHub returned `truncated=false`; the tree snapshot is complete for this commit.
@@ -14,20 +14,20 @@
 
 | Scope | Entries |
 |---|---:|
-| Entire Git tree | 382 |
-| Files (blob entries) | 366 |
+| Entire Git tree | 385 |
+| Files (blob entries) | 369 |
 | Directories (tree entries) | 16 |
 | `atlas/` | 63 |
 | `catalog/` | 7 |
 | `cloud/` | 3 |
 | `docs/` | 71 |
 | `examples/` | 5 |
-| `reports/` | 27 |
+| `reports/` | 28 |
 | `samples/` | 1 |
 | `scripts/` | 1 |
 | `termux/` | 14 |
-| `tests/` | 127 |
-| `tools/` | 25 |
+| `tests/` | 128 |
+| `tools/` | 26 |
 | `vps/` | 20 |
 | Root-level entries | 18 |
 
@@ -35,15 +35,15 @@ Python source inventory:
 
 | Scope | Python files |
 |---|---:|
-| Total | 226 |
+| Total | 228 |
 | `atlas/` | 63 |
-| `tests/` | 127 |
-| `tools/` | 23 |
+| `tests/` | 128 |
+| `tools/` | 24 |
 | `termux/` | 10 |
 | `vps/` | 2 |
 | `scripts/` | 1 |
 
-The 127 files under `tests/` are test modules in the current tree. Their presence does not mean they have been executed on this snapshot.
+The 128 files under `tests/` are test modules in the current tree. Their presence does not mean they have been executed on this snapshot.
 
 ## Existing implementation areas found by path inventory
 
@@ -63,13 +63,22 @@ The 127 files under `tests/` are test modules in the current tree. Their presenc
 
 ## Delivery and verification inventory
 
-- Test files: 127 under `tests/`.
+- Test files: 128 under `tests/`.
 - Verification entrypoints: `tools/verify.py`, `tools/verify.sh`.
 - Packaging/fingerprint-related tools: `tools/package.py`, `tools/release_fingerprint.py`, `tools/atomic_publish.py`.
 - Operational CLIs include `tools/atlasctl.py`, `capctl.py`, `casctl.py`, `multictl.py`, `replicactl.py`, `smbctl.py`, `phase*`, `smb_start.py`, and `oci_runtime_preflight.py`.
 - Existing documentation includes architecture, execution, security, threat model, storage, replication, Model/LLM, Super-Brain, Universal Brain, mobile, VPS, OCI and release runbooks.
 - No `.github/workflows/` directory is present in this complete tree snapshot. This does not block local verification, but no repository workflow can be cited as current CI evidence.
 - A complete AST-level index of every public function/class, CLI command, HTTP/API route and import edge has **not** yet been generated. This subcriterion of M0 remains OPEN.
+
+## M0 inventory generator added to main
+
+After the original path snapshot, the following source and test artifacts were added:
+
+- `tools/repository_inventory.py` — offline tracked-file inventory with bounded no-follow reads, SHA-256 file records, Python AST symbols, internal import edges, argparse command/argument inventory, decorated HTTP route detection, test case and test-import mapping, documentation/schema/shell inventories, and syntax-error reporting.
+- `tests/test_repository_inventory.py` — 10 focused unit tests covering symbols, imports, CLI, routes, test mapping, syntax errors, unsafe paths, deterministic hashes, binary assets, and file categories.
+
+The scanner reads tracked files from a clean Git checkout and handles binary assets without attempting UTF-8 decoding. It does not execute application code or tests. The scanner output has **not** been generated on this runner, and its tests have **not** been executed. Thus this addition provides an implemented inventory mechanism, not a completed M0 inventory result.
 
 ## Verification attempt and hard boundary
 
