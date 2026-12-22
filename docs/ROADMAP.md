@@ -53,6 +53,157 @@ Docelowy Server Ultra ma łączyć **control plane, compute plane, model plane, 
 
 Optymalizacja, która poprawia średnią, ale pogarsza ogon p99, bezpieczeństwo, trwałość danych lub poprawność, nie jest automatycznie ulepszeniem.
 
+### 0.3. Pełna specyfikacja Server Ultra 2026–2032 — integracja zakresu U1–U7 i modułów 5–15
+
+Ta sekcja włącza do nadrzędnej Roadmapy zakres specyfikacji „SERVER ULTRA — Kompleksowa specyfikacja architektury, modułów, etapów i planu rozwoju 2026–2032” przekazanej 2026-12-22. Nie tworzy nowego, równoległego TOR-u. Wymagania są przypisane do istniejących TOR A–N, przekrojowych bramek z rozdziału 4 i kamieni milowych z rozdziału 6. Szczegóły poniżej są wymaganiami docelowymi, a nie deklaracją implementacji.
+
+#### 0.3.1. Docelowy układ platformy
+
+Server Ultra obejmuje wspólnie zarządzane warstwy:
+1. Ekosystem: Universal Brain, Universal Agent Infrastructure, Omnitemporal Memory, Mobile Agent Supreme i Game Mind Server.
+2. Inteligencja: Super-Brain, Weight Fabric, Distributed Runtime, Universal Tensor Engine i APEX-TWIN v2.
+3. Wykonanie: Model Mesh, Universal Compute Fabric, SMBv, OmegaResourceArbiter, Hybrid Dispatch i Autonomous Scheduler.
+4. Infrastruktura: OMEGA-X, Docker/OCI Runtime, lokalne węzły, VPS, Hetzner, storage i networking.
+5. Zaufanie: Distributed Authority, mTLS Gateway, kryptograficzny Root of Trust, Security Gates, HA i Failover.
+
+Warstwy muszą współdzielić wersjonowane kontrakty, tożsamość zadań, polityki dostępu, telemetrię, audyt i procedury recovery. Obowiązują zasady hardware-agnostic, runtime-agnostic, distributed-by-design, local-first, hybrid execution, storage-independent, fail-safe, observable, low-cost i extensible. Lokalny węzeł musi zachować użyteczność bez VPS; płatne zasoby wymagają jawnego budżetu i autoryzacji.
+
+#### 0.3.2. Główna ścieżka U1–U7
+
+| Etap | Powiązanie z TOR | Wymagany rezultat i warunek zamknięcia |
+|---|---|---|
+| U1 — Model Mesh | B | Wspólny runtime/kontrakt modeli, rejestr, adaptery, capability discovery, lifecycle, routing, streaming, równoległość, fallback, telemetria, pinning wersji i obsługa lokalna/zdalna. Odbiór: co najmniej dwa różne runtime'y przez ten sam interfejs, testy awarii, izolacji i pomiary TTFT/tokens/s/pamięci. |
+| U2 — Universal Compute Fabric | C | Wspólny inventory i sterowanie CPU/GPU/NPU/RAM/VRAM/storage/network oraz węzłami neuromorficznymi; scheduler, dynamic allocation, arbitration, telemetry, thermal/power/memory manager i distributed execution. Odbiór obejmuje konflikty, przeciążenia, utratę urządzenia i porównanie prognoz z pomiarem. |
+| U3 — SMBv Distributed Storage | D oraz A | Działająca usługa z control plane i data plane, wielodyskowym namespace, wolumenami, wieloma backendami, CAS/Merkle, replikacją, naprawą, shardowaniem, cache, kompresją, deduplikacją, szyfrowaniem, failure domains i recovery. Planer pojemności nie spełnia U3. |
+| U4 — Super-Brain: architektura i rzeczywiste wagi | E | Zdefiniowana topologia modelu, pipeline treningu/walidacji, rzeczywiste i pochodzące z audytowalnego procesu wagi, OWF, Weight Fabric, sharding, loader, tensor engine, kwantyzacja, checkpointy i historia ewolucji. Specyfikacja/operator referencyjny nie spełnia U4. |
+| U5 — Super-Brain Distributed Runtime | F | Rzeczywista rozproszona inferencja: tensor/pipeline parallelism, Distributed KV Cache, Memory Tiering, Expert Routing, synchronizacja, recovery, checkpoint manager i cyfrowy fallback. |
+| U6 — APEX-TWIN v2 | M oraz 4 | Środowisko eksperymentalne do symulacji infrastruktury, zasobów, obciążeń, storage, awarii, sieci, termiki i energii; kwalifikacja schedulerów, PHASESHIFT i APEX-HRL. Symulacja nie zastępuje testu fizycznego sprzętu. |
+| U7 — Integracja ekosystemu i wydanie | H–L, A, 4 | Rzeczywiste kontrakty/API/runtime'y repozytoriów, integracja pamięci, modeli, storage, agentów i urządzeń; testy E2E, HA/failover, bezpieczeństwo, dokumentacja, release gates, podpisane artefakty i rollback. Sam katalog repozytoriów nie spełnia U7. |
+
+U1→U2→U3→U4→U5 jest ciągiem zależności technicznych. U6 i badania R&D mogą rozwijać się równolegle, ale nie zastępują bramek bazowej platformy. U7 zamyka integrację dopiero po uzyskaniu dowodów dla rzeczywistych kontraktów i wykonania.
+
+#### 0.3.3. Moduły 5–15 — przypisanie do istniejących TOR-ów
+
+| Moduł | Zakres wymagany w Roadmapie | TOR |
+|---|---|---|
+| 5. Super-Brain Runtime | Weight Fabric, Weight Sharding Engine, Dynamic Weight Loader, Universal Tensor Engine, Distributed KV Cache, Memory Tiering, Expert Routing, Checkpoint Manager, Model Evolution Engine, tensor parallelism i fallback | E–F |
+| 6. SMBv Distributed Storage | Wielodyskowy storage, CAS/Merkle, replikacja, shardowanie, namespace, wolumeny, kompresja/deduplikacja, integralność, szyfrowanie i failure domains | A, D |
+| 7. Universal Compute Fabric | CPU/GPU/NPU, neuromorphic nodes, scheduler, resource arbiter, telemetry, dynamic allocation, energia, termika i distributed execution | C |
+| 8. OmegaResourceArbiter i Hybrid Dispatch | Rozdzielone odpowiedzialności: Compute Fabric odkrywa/udostępnia zasoby; Arbiter wybiera; Scheduler planuje; Dispatch wykonuje. Routing lokalny CPU/GPU/NPU, lokalny runtime, VPS, klaster i opcjonalny backend neuromorficzny | A, C |
+| 9. Universal Agent Infrastructure | Rejestr agentów, lifecycle, izolacja, uprawnienia, narzędzia, komunikacja, delegowanie, kontrola, obserwowalność i recovery | H |
+| 10. Omnitemporal Memory Integration | Pamięć kontekstowa/epizodyczna/semantyczna, historia, czas, pochodzenie, indeksy, synchronizacja, konflikty, retencja i recovery; odrębny kontrakt od KV Cache | I |
+| 11. Wszystkie repozytoria i runtime'y | Dla każdego repo: identyfikator, właściciel, wersja kontraktu, zależności, API/runtime, uruchomienie, konfiguracja, polityka, testy, health, telemetria, aktualizacja i rollback | L |
+| 12. Mobile Agent Supreme | Android edge, wykrywanie urządzeń, zasoby CPU/GPU/NPU, zadania lokalne/zdalne, modele, synchronizacja, uprawnienia, audyt, offline queue i wznowienie | J, H |
+| 13. Game Mind Server Integration | Unity/Unreal/Godot, pipeline produkcji, buildy, assety, testy, środowiska, agenci, LLM, CPU/GPU i SMBv | K, B, C, D, H |
+| 14. APEX-TWIN i autorskie technologie | APEX-TWIN v2, APEX-HRL v1, PHASESHIFT, kompresja, routing, scheduler, neuromorfika, pamięci i PQC — z dowodami i benchmarkami | M, 4 |
+| 15. HA, bezpieczeństwo, wydajność i kwalifikacja | HA/failover, Distributed Authority, mTLS, tożsamość, szyfrowanie, klucze, Security/Release Gates, monitoring, redakcja logów, testy obciążenia/awarii/współbieżności, rollback | A, 4 |
+
+#### 0.3.4. SMBv — wymagania kompletnej usługi
+
+SMBv jest autorską warstwą storage, nie synonimem udziałów SMB. Zachować i rozbudowywać istniejący fundament OMEGA-X: CAS, Merkle, podpisywane Ed25519 receipts, fencing, trwałą kolejkę SQLite, worker, retry/lease, repair missing-only oraz dostęp SMB2/3, SFTP, WebDAV i FTPS. Nie przepisywać istniejących mechanizmów bez audytu kontraktów i uzasadnienia.
+
+Docelowy podział:
+- Storage Control Plane, Storage Data Plane i Storage Registry;
+- Virtual Namespace i Virtual Volume Manager;
+- CAS Engine i Merkle Integrity Engine;
+- Replication Manager, Repair Engine, Sharding Engine i Recovery Manager;
+- Compression Engine, Deduplication Engine i Cache Manager;
+- Encryption Manager, Failure Domain Manager i Checkpoint Storage.
+
+Dynamiczne dołączanie Dysku 1, Dysku 2, kolejnych dysków, VPS i innych węzłów wymaga identyfikacji, pomiaru, health/latency/capacity, polityki placement, rebalance oraz bezpiecznego wycofania. Przepływ CAS obejmuje hash, chunking, manifest, Merkle root, zapis, receipt, weryfikację replik i naprawę. Integralność (hash/Merkle) jest odrębna od autentyczności (podpis).
+
+Jawnie definiować quorum, RPO/RTO, minimalną liczbę replik, synchroniczność/asynchroniczność, okno niedostępności i zachowanie przy utracie domeny awarii. Kompresja ma być adaptacyjna dla wag, checkpointów, tensorów, historii, pamięci agentów, transportu i shardów; benchmark musi mierzyć ratio, czas, CPU/GPU, RAM, transfer i koszt odtworzenia. Rclone Crypt może być adapterem szyfrowania, Rclone Union — warstwą łączenia widoków; żaden nie zastępuje CAS, transakcyjności, replikacji ani recovery SMBv.
+
+#### 0.3.5. Lokalny OMEGA-X i infrastruktura hybrydowa
+
+Wspierać lokalny OMEGA-X, GGUF, mmap, llama-server pod adresem loopback `127.0.0.1:8082`, lokalny CPU/GPU/storage/cache i pracę offline. Adres loopback nie może być wystawiany bezpośrednio do sieci publicznej. Zdalna warstwa może wykorzystywać Hetzner/VPS, Docker Runtime, Coolify, Rclone Crypt/Union oraz kolejne dyski, ale obecność usługi lub nazwy dostawcy nie jest dowodem dostępności zasobów. OmegaResourceArbiter wybiera lokalne/zdalne wykonanie na podstawie pomiarów, prywatności, kosztu i dostępności.
+
+#### 0.3.6. Super-Brain Weight Fabric i runtime
+
+OWF (OMEGA Weight Format) musi definiować identyfikator i wersję modelu, architekturę, tensor descriptors, dtype, kwantyzację, layout i lokalizację shardów, indeksy, manifest, checksumy/Merkle, metadane sprzętu, wymagania runtime, kompatybilność, lineage i podpis artefaktów. Wspierać kontrolowaną konwersję do/z formatów referencyjnych.
+
+Weight Sharding Engine ma dzielić i rozmieszczać wagi, uwzględniając pamięć, przepustowość, replikację, integralność, rebalance i utratę węzła. Dynamic Weight Loader ma pobierać tylko potrzebne shardy, wykorzystywać cache, kontrolować pamięć i integralność, wyładowywać nieużywane fragmenty oraz wznawiać przerwane transfery. Universal Tensor Engine obejmuje reprezentację tensorów, operatory, planowanie, fuzję, precyzje, kwantyzację, delegowanie CPU/GPU/NPU/neuromorficzne, profilowanie i fallback.
+
+Distributed KV Cache ma jawne partycjonowanie, współdzielenie, eviction, wersjonowanie sesji, izolację i recovery; należy mierzyć, czy transfer cache nie kosztuje więcej niż ponowne obliczenie. Memory Tiering obejmuje L0 rejestry/pamięć akceleratora, L1 VRAM, L2 RAM, L3 NVMe/SSD, L4 lokalny SMBv i L5 zdalny SMBv/VPS. Expert Routing obejmuje rejestr, lokalizację, load balancing, cache, dostępność, ograniczanie transferu i fallback. Checkpoint Manager i Model Evolution Engine zapewniają odtwarzalne checkpointy, wznowienie, wersjonowanie, walidację, regresję i historię zmian.
+
+Nie wolno deklarować istnienia wag Super-Brain bez rzeczywistych artefaktów, ich pochodzenia, walidacji i odtwarzalnego pipeline'u. Sama specyfikacja, shard planner lub operator referencyjny nie zamykają U4/U5.
+
+#### 0.3.7. Neuromorficzne R&D — osadzenie w C/D/E/F/G/M
+
+- **C / Compute Fabric:** Neuromorphic Compute Nodes jako zasoby widoczne dla schedulera, z opisem ograniczeń fizycznych, energii i temperatury.
+- **D / SMBv:** NVM, trwałość danych, wear-aware storage, checkpointy i recovery; SMBv nie jest pamięcią neuronów o nanosekundowej latencji.
+- **E / Weight Fabric:** szybkie ślady plastyczności i progowa konsolidacja; WriteBudgetScheduler, WearAwareMapper, RetentionManager i kontrola trwałości.
+- **F / Distributed Runtime:** PyNN-X/NIR-HW, SNNRuntime, AERRouter, CiMPlanner, Calix-X oraz cyfrowy fallback.
+- **G / Universal Brain/DINT:** DINTBridge i translacja reprezentacji, stanów, danych oraz kalibracji.
+- **M / APEX-TWIN/R&D:** RAMXEED-X, HZO/HZAO, OxRAM/FTJ, AlScN/SiC, Dual-PUF, PQC i badania sprzętowe.
+
+PyNN-X jest warstwą kompilacji, optymalizacji i mapowania modeli neuronowych; NIR jest kompatybilną reprezentacją pośrednią, nie gotowym runtime'em. Uwzględnić LIF, AdEx, Izhikevich, Hodgkin–Huxley, źródła spike'ów i geometrie, gdy są obsługiwane przez kontrakt. CiM wymaga osobnego raportowania dokładności, szumu, ADC/DAC, kalibracji, dryftu, energii, latencji i trwałości.
+
+Zachować kierunek badawczy: HZO/HZAO — szybkie stany/ślady uczenia; OxRAM/FTJ — progowa konsolidacja wag. Nie traktować go jako potwierdzonej przewagi produkcyjnej bez porównawczych pomiarów urządzeń i macierzy. Calix-X odpowiada za kalibrację, pomiar charakterystyk, korekcję błędów, szumu i dryftu. WriteBudgetScheduler liczy i rozdziela zapisy, prognozuje zużycie, równoważy wear i chroni poprawność wag. WearAwareMapper mapuje wagi z uwzględnieniem stanu komórek.
+
+Zero-Key Post-Quantum Root of Trust rozdziela role: Dual-PUF — fizycznie związana tożsamość urządzenia; ML-KEM — ustanawianie sekretu; ML-DSA — podpisy; Secure Boot — łańcuch uruchomienia; Weight Integrity — integralność wag; Key Management — cykl życia kluczy. PUF nie zastępuje kryptografii, a KEM nie zastępuje podpisu. Testować side-channel i fault injection.
+
+Trzy domeny termiczne pozostają odrębne: analogowa; deterministyczna elektronika wysokotemperaturowa; eksperymentalna AlScN/SiC. Wartości temperatur i parametry materiałowe są celami badawczymi, dopóki nie ma pomiarów i kwalifikacji. AlScN/SiC nie utożsamiać z możliwością integracji ze standardową logiką CMOS. Energy Harvesting/Normally-Off AI musi oddzielać zachowanie danych nieulotnych od poprawnego wznowienia pełnego stanu obliczeń po brownout/power loss.
+
+#### 0.3.8. Universal Brain, agenci, urządzenia i Game Mind
+
+Universal Brain/DINT wykorzystuje Model Mesh, Universal Tensor Engine i Universal Agent Infrastructure; nie tworzy konkurencyjnych, dublujących je silników. Universal Agent Infrastructure dostarcza rejestr agentów, lifecycle, izolację, uprawnienia, narzędzia, delegowanie, kontrolę wykonania, obserwowalność i recovery. Omnitemporal Memory zachowuje odrębność od KV Cache i obejmuje pochodzenie, znaczniki czasu, konflikty, retencję oraz odzyskiwanie.
+
+Mobile Agent Supreme jest częścią Universal Agent Infrastructure: wykrywa urządzenia Android, mierzy ich możliwości, wykonuje zadania lokalne/zdalne, synchronizuje modele i stan, działa offline z kolejką i wznowieniem, a każda operacja ma ograniczone uprawnienia i audyt. Game Mind Server integruje Unity, Unreal i Godot, build pipeline, assety, testy, środowiska, agentów i LLM, przydział CPU/GPU oraz SMBv dla dużych danych.
+
+#### 0.3.9. APEX-TWIN v2, APEX-HRL v1, PHASESHIFT i kompresja
+
+APEX-TWIN v2 ma modelować zasoby, sieć, storage, obciążenia, awarie, termikę i energię oraz służyć do testowania schedulerów, PHASESHIFT i wariantów architektury. Nie zastępuje testów na rzeczywistym sprzęcie. APEX-HRL v1 wymaga osobnej definicji celu, wejść, modelu, kontraktów, funkcji optymalizacji, adaptacji, ograniczeń i benchmarków; nie przypisywać mu nieudokumentowanych rezultatów. PHASESHIFT wymaga formalnego opisu stanów, warunków przejścia, synchronizacji, ograniczeń, awarii, rollbacku i dowodów poprawności.
+
+Własne algorytmy kompresji obejmują wagi, checkpointy, tensory, dane historyczne, pamięć agentów, transport i shardy. Każdy porównywać na identycznych danych z baseline'em, mierząc czas, ratio, pamięć, CPU/GPU, transfer, poprawność rekonstrukcji i wpływ na p95/p99.
+
+#### 0.3.10. Fazy docelowe 2026–2032
+
+| Rok | Priorytet planistyczny |
+|---|---|
+| 2026 | U1, U2, lokalny OMEGA-X, llama-server/GGUF, pierwszy Hybrid Dispatch, fundament CAS/SMBv, Distributed Authority/mTLS, inwentaryzacja repozytoriów |
+| 2027 | U3, U4, OWF, sharding, loader, pipeline treningu/walidacji, checkpointy i pierwsze rozproszone obciążenia |
+| 2028 | U5, Universal Tensor Engine, tensor parallelism, Distributed KV Cache, Expert Routing, Memory Tiering, Universal Brain/DINT i Universal Agent Infrastructure |
+| 2029 | Omnitemporal Memory, Mobile Agent Supreme, Game Mind Server, Unity/Unreal/Godot, integracja repozytoriów, APEX-TWIN v2 i APEX-HRL v1 |
+| 2030 | PyNN-X, NIR-HW, SNNRuntime, CiM, Calix-X, WriteBudgetScheduler, WearAwareMapper i badania HZO/HZAO oraz OxRAM/FTJ |
+| 2031 | Dual-PUF, Root of Trust, ML-KEM, ML-DSA, AlScN/SiC, Energy Harvesting, Normally-Off AI i kwalifikacja domen termicznych |
+| 2032 | Pełna integracja, rozproszony Super-Brain, dojrzałe SMBv/Compute Fabric/Universal Brain, HA/failover, kwalifikacja i wydanie docelowe |
+
+Daty są celami planistycznymi, nie obietnicą dostępności laboratoriów, PDK, foundry, prototypów ani fizycznego krzemu. R&D sprzętowe nie może blokować użytecznego cyfrowego wydania bazowego.
+
+#### 0.3.11. Kryteria akceptacji i blokady
+
+Każdy moduł przechodzi kolejno:
+- L1 Specification — kompletna specyfikacja i kontrakty;
+- L2 Implementation — działający kod;
+- L3 Verification — testy jednostkowe i integracyjne;
+- L4 Qualification — obciążenie, awarie, bezpieczeństwo i sprzęt, jeśli dotyczy;
+- L5 Production — wdrożenie, monitoring, SLO i rollback.
+
+Obowiązkowe scenariusze obejmują adaptery/streaming/fallback; dynamiczne zasoby i utratę urządzenia; integralność/replikację/awarie dysków i węzłów; walidację wag/tensorów/checkpointów; komunikację i utratę węzła runtime'u; izolację/uprawnienia/idempotencję agentów; oraz szum/kalibrację/wear/temperaturę/energię neuromorfiki. Mierzyć p50/p95/p99, TTFT, tokens/s, IOPS, MB/s, utilization, RAM/VRAM, KV hit ratio, RPO/RTO, recovery time, energię, throttling i memory overhead. Nie wpisywać progów ani wyników bez baseline'u i dowodu.
+
+Symulacje muszą obejmować odłączenie dysku/VPS/sieci, restart kontenera, awarię schedulera/lidera, konflikt, niekompletny zapis, uszkodzony shard, OOM, przegrzanie, zanik zasilania i wznowienie. CI ma działać również lokalnie, niezależnie od GitHub Actions, z testami regresji, podpisywaniem artefaktów, kontrolą zależności, powtarzalnymi buildami, kontrolowanym deploymentem i rollbackiem.
+
+#### 0.3.12. Rejestr decyzji architektonicznych
+
+| ID | Decyzja |
+|---|---|
+| ADR-SU-01 | HZO/HZAO — szybkie stany i ślady uczenia; status badawczy do czasu pomiarów |
+| ADR-SU-02 | OxRAM/FTJ — progowa konsolidacja wag; status badawczy do czasu pomiarów |
+| ADR-SU-03 | PyNN-X — wspólna reprezentacja/kompilacja; NIR pozostaje IR, nie runtime'em |
+| ADR-SU-04 | Super-Brain ma opcjonalny backend neuromorficzny i obowiązkowy cyfrowy fallback |
+| ADR-SU-05 | SMBv przechowuje modele, wagi, shardy, checkpointy i historię, nie pamięć neuronów o nanosekundowej latencji |
+| ADR-SU-06 | AlScN/SiC jest osobną domeną materiałowo-sprzętową, nie deklaracją integracji CMOS |
+| ADR-SU-07 | Dual-PUF i PQC pełnią rozdzielone role w łańcuchu zaufania |
+| ADR-SU-08 | OMEGA-X jest rozbudowywany, nie przepisywany od zera |
+| ADR-SU-09 | Lokalny OMEGA-X współpracuje z VPS, zachowując local-first/offline |
+| ADR-SU-10 | Wszystkie repozytoria integrują się przez wersjonowane kontrakty, nie przez kopiowanie kodu |
+| ADR-SU-11 | Bazowy Server Ultra musi działać bez własnego sprzętu neuromorficznego |
+
+#### 0.3.13. Otwarte rozstrzygnięcia
+
+Do dalszego rozwoju pozostają: pełna lista runtime'ów/adapterów; kompletna specyfikacja OWF; architektura, skala wag, dane i pipeline Super-Brain; quorum/spójność/replikacja SMBv; tensor/pipeline partitioning; model spójności KV Cache; inventory urządzeń i sterowników; funkcja kosztu OmegaResourceArbiter; zakres modeli APEX-TWIN; definicja APEX-HRL i PHASESHIFT; kontrakt PyNN-X/NIR; model kalibracji Calix-X; dane i architektura RAMXEED-X; Dual-PUF i threat model; kwalifikacja AlScN/SiC; bilans Energy Harvesting; oraz rzeczywisty budżet infrastruktury. Każde rozstrzygnięcie ma otrzymać ADR, właściciela, zależności, test i dowód.
+
 ## 1. Stan bazowy i zasady interpretacji postępu
 
 ### 1.1. Potwierdzony snapshot drzewa
