@@ -803,8 +803,8 @@ To jest kolejność nadrzędna. Szczegółowa roadmapa U0–U7 rozwija część 
 ### M0 — Baseline i architektura
 
 **Postęp i nierozstrzygnięte bramki na 2026-12-22:**
-- Zapisano źródłowy inventory ścieżek, skaner AST z 15 testami, statyczną macierz traceability TOR A–N, poszerzony rejestr wersjonowanych kontraktów i uzupełnienie threat modelu. To częściowe dowody M0, nie odbiór całego punktu.
-- Izolowany harness logiki nowego skanera: 15/15 scenariuszy PASS. Nie jest to uruchomienie committed test module na clean checkout.
+- Zapisano źródłowy inventory ścieżek, skaner AST/schema-ID z 16 testami, statyczną macierz traceability TOR A–N, poszerzony rejestr wersjonowanych kontraktów i uzupełnienie threat modelu. To częściowe dowody M0, nie odbiór całego punktu.
+- Izolowany harness 15/15 PASS dotyczył wcześniejszej wersji skanera bez ekstrakcji ID schematów. Najnowszy skaner i jego committed 16-testowy moduł nie zostały uruchomione; nie przypisuje się im statusu PASS.
 - Próba clean clone na runnerze zakończyła się błędem DNS (Could not resolve host: github.com); aktualny tools/verify.py, pełna regresja, rzeczywisty wygenerowany inventory JSON/MD oraz świeży release fingerprint pozostają BLOCKED/NOT_RUN.
 - Wymagania 1–3 i 6 są częściowo opracowane statycznie, ale nie są kompletne; wymagania 4–5 pozostają blokadą krytyczną. Wszystkie checkboxy M0 poniżej pozostają niezaznaczone.
 - Nie rozpoczynać M1 ani U1 przed usunięciem blokady checkoutu, uruchomieniem pełnego skanera i verifiera oraz zamknięciem każdego kryterium M0 dowodem.
