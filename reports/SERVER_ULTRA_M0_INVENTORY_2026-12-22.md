@@ -4,9 +4,9 @@
 
 - Repository: `mojealterego/Server`
 - Branch: `main`
-- Observed HEAD: `b1735d2bb03f9d4a9c565897be2223f2e71e0d88`
-- Observed Git tree SHA: `e13aa12a8da6bff5b91eaf75e562bfcce9f25bc4`
-- Tree endpoint: https://api.github.com/repos/mojealterego/Server/git/trees/e13aa12a8da6bff5b91eaf75e562bfcce9f25bc4?recursive=1
+- Observed HEAD at the M0 inventory baseline cut: `5ba72760e7db2c69c8af308dc5949cfe419b7187`
+- Observed Git tree SHA: `99c6a1f0028ae7af4096bf1204c6f8f51239e4fc`
+- Tree endpoint: https://api.github.com/repos/mojealterego/Server/git/trees/99c6a1f0028ae7af4096bf1204c6f8f51239e4fc?recursive=1
 - GitHub returned `truncated=false`; the tree snapshot is complete for this commit.
 - This is a source-tree inventory, not a functional-completeness or runtime qualification report.
 
@@ -88,6 +88,10 @@ The scanner reads tracked files from a clean Git checkout and handles binary ass
 - `docs/ROADMAP.md` — refreshed exact HEAD/tree snapshot and linked the inventory, traceability and contract records.
 
 At the latest recorded snapshot above, the Git tree contains 387 entries (371 files, 16 directories), including 73 files under docs/ and 128 under tests/. The tree API reported `truncated=false`.
+
+## Contract inventory follow-up
+
+The contract register was extended after the first pass with the additional code-confirmed families for DINT datasets/results and feature layout, HCP region catalogs and harmonics, coordinator checkpoints, SMB snapshot/recovery, model cache, general snapshots, locality/egress, node capabilities, provider registry and Server Ultra resource/workload/plan outputs. Each entry is mapped to its source and corresponding existing test module. Planner outputs with PLAN_ONLY or ESTIMATE_ONLY are explicitly not promoted to service/runtime contracts. The full list is in `docs/SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md`.
 
 ## Verification attempt and hard boundary
 
