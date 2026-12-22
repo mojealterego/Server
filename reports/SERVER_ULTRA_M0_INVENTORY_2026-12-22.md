@@ -5,8 +5,8 @@
 - Repository: `mojealterego/Server`
 - Branch: `main`
 - Observed HEAD: `b1735d2bb03f9d4a9c565897be2223f2e71e0d88`
-- Observed Git tree SHA: `b03f8bfe487b16748f5b79e97261ae3c38ed7ac9`
-- Tree endpoint: https://api.github.com/repos/mojealterego/Server/git/trees/b03f8bfe487b16748f5b79e97261ae3c38ed7ac9?recursive=1
+- Observed Git tree SHA: `e6f9806ff057955ef3de42caa7f625704c133db3`
+- Tree endpoint: https://api.github.com/repos/mojealterego/Server/git/trees/e6f9806ff057955ef3de42caa7f625704c133db3?recursive=1
 - GitHub returned `truncated=false`; the tree snapshot is complete for this commit.
 - This is a source-tree inventory, not a functional-completeness or runtime qualification report.
 
@@ -14,13 +14,13 @@
 
 | Scope | Entries |
 |---|---:|
-| Entire Git tree | 385 |
-| Files (blob entries) | 369 |
+| Entire Git tree | 387 |
+| Files (blob entries) | 371 |
 | Directories (tree entries) | 16 |
 | `atlas/` | 63 |
 | `catalog/` | 7 |
 | `cloud/` | 3 |
-| `docs/` | 71 |
+| `docs/` | 73 |
 | `examples/` | 5 |
 | `reports/` | 28 |
 | `samples/` | 1 |
@@ -79,6 +79,15 @@ After the original path snapshot, the following source and test artifacts were a
 - `tests/test_repository_inventory.py` — 10 focused unit tests covering symbols, imports, CLI, routes, test mapping, syntax errors, unsafe paths, deterministic hashes, binary assets, and file categories.
 
 The scanner reads tracked files from a clean Git checkout and handles binary assets without attempting UTF-8 decoding. It does not execute application code or tests. The scanner output has **not** been generated on this runner, and its tests have **not** been executed. Thus this addition provides an implemented inventory mechanism, not a completed M0 inventory result.
+
+## Additional M0 artifacts committed after the initial inventory
+
+- `docs/SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md` — discovered schema IDs, versions, owners, test sources, license constraints and versioning ambiguities. It explicitly distinguishes SMB storage from SMBv, mTLS admission mesh from Model Mesh, local SQLite authority from distributed consensus, and release fingerprint from signature.
+- `docs/SERVER_ULTRA_M0_TRACEABILITY_2026-12-22.md` — architecture dependency graph and requirement → source → test inventory → acceptance-gap matrix for M0 and TOR A–N. It is a static traceability baseline, not a generated runtime call graph.
+- `docs/THREAT_MODEL.md` — M0 supplement maps the inspected source boundaries to controls and residual risks for provider/model supply chain, Super-Brain weights, execution, authority, compute telemetry, storage, SMB, Android, multimodal data, release and repository integration.
+- `docs/ROADMAP.md` — refreshed exact HEAD/tree snapshot and linked the inventory, traceability and contract records.
+
+At the latest recorded snapshot above, the Git tree contains 387 entries (371 files, 16 directories), including 73 files under docs/ and 128 under tests/. The tree API reported `truncated=false`.
 
 ## Verification attempt and hard boundary
 
