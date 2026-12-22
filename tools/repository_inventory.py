@@ -33,6 +33,29 @@ def _module_name(path: str) -> str | None:
     return ".".join(parts) or None
 
 
+def _open_tracked_file(root: Path, parts: tuple[str, ...]) -> int:
+    """Open a tracked file while refusing symlinks in every path component."""
+    if not parts or not hasattr(os, "supports_dir_fd") or os.open not in os.supports_dir_fd:
+        raise InventoryError("Safe dir_fd file opening is not supported on this platform")
+    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    directory_flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    file_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    file_flags |= getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    directory_fd = -1
+    try:
+        directory_fd = os.open(root, directory_flags)
+        for part in parts[:-1]:
+            child_fd = os.open(part, directory_flags, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = child_fd
+        return os.open(parts[-1], file_flags, dir_fd=directory_fd)
+    except OSError as exc:
+        raise InventoryError("Tracked path contains a symlink or cannot be opened safely") from exc
+    finally:
+        if directory_fd >= 0:
+            os.close(directory_fd)
+
+
 def _tracked_files(root: Path) -> dict[str, bytes]:
     root = root.resolve(strict=True)
     if not root.is_dir():
@@ -63,17 +86,9 @@ def _tracked_files(root: Path) -> dict[str, bytes]:
         rel_path = Path(rel)
         if rel_path.is_absolute() or ".." in rel_path.parts or not rel_path.parts:
             raise InventoryError("Git returned an unsafe tracked path")
-        candidate = root / rel_path
         fd = -1
         try:
-            current = root
-            for part in rel_path.parts:
-                current = current / part
-                if current.is_symlink():
-                    raise InventoryError(f"Tracked symlink is not scanned: {rel}")
-            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-            flags |= getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
-            fd = os.open(candidate, flags)
+            fd = _open_tracked_file(root, rel_path.parts)
             before = os.fstat(fd)
             if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
                 raise InventoryError(f"Tracked entry is not a private regular file: {rel}")
