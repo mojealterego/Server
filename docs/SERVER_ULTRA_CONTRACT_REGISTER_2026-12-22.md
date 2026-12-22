@@ -61,7 +61,7 @@ Poniższe identyfikatory dopisano po dodatkowym skanowaniu kodu i plików testow
 | omega.dint_bias_routing.v1 | DINT routing | atlas/dint_routing.py | tests/test_dint_routing.py | Policy routing; both_experimental pozostaje eksperymentalny. |
 | omega.dint_spatial_bias.v1 | HCP/DINT spatial bias | atlas/hcp_connectome.py | tests/test_dint_routing.py, tests/test_hcp_connectome.py | Envelope współczynników; wymaga zgodności layout fingerprint i feature count. |
 | omega.hcp_region_catalog.v1 | HCP artifact pipeline | atlas/hcp_artifacts.py | tests/test_hcp_pipeline_cli.py | Catalog metadanych regionów; nie potwierdza semantycznej zgodności etykiet źródłowych. |
-| omega.hcp_artifact_set_request.v1 | HCP artifact pipeline | docs/HCP_PIPELINE.md; CLI pipeline | tests/test_hcp_pipeline_cli.py | Request wskazuje lokalne pliki i piny; nie pobiera ani nie zatwierdza źródeł. |
+| omega.hcp_artifact_set_request.v1 | HCP artifact pipeline | atlas/cli.py; docs/HCP_PIPELINE.md | tests/test_hcp_pipeline_cli.py | Request wskazuje lokalne pliki i piny; nie pobiera ani nie zatwierdza źródeł. |
 | omega.hcp.harmonics.v1 | HCP spectral/connectome | atlas/hcp_connectome.py | tests/test_hcp_spectral.py | Harmonic data contract; nie jest dowodem rzeczywistej tractografii. |
 | omega.coordinator.checkpoint.v1 | HA coordinator checkpoint | atlas/ha_checkpoint.py | tests/test_ha_recovery.py, tests/test_ha_authority.py | Quiesced local SQLite/CAS recovery checkpoint, nie cross-host consensus ani automatyczny failover. |
 | omega.storage.model.v1 | model storage cache | atlas/storage_cache.py | tests/test_storage_cache.py, tests/test_fabric_cache_integration.py | Signed model manifest/cache; nie jest samodzielnym SMBv storage. |
@@ -158,6 +158,8 @@ Identyfikatory znalezione w benchmarkach i symulacjach są zachowywane w inwenta
 
 - Statyczne odczyty źródeł i katalogów: wykonane dla wskazanych pozycji powyżej.
 - JSON katalogi i schema documents: narzędzie GitHub zwróciło ich zawartość jako poprawne struktury JSON; pełna walidacja JSON Schema przez lokalny validator: NOT_RUN.
+- `tools/repository_inventory.py` ma ekstraktor ID schematów `omega.*.vN` i `server.*.vN`, ze wskazaniem plik/linia oraz grupowaniem wystąpień wieloplikowych. Pełny `schema_id_index` dla całego checkoutu nie został wygenerowany; ekstraktor i nowy test pozostają NOT_RUN w najnowszym repozytorium.
+- Ręczny rejestr obejmuje identyfikatory potwierdzone w odczytanych modułach i wynikach code search. Nie jest jeszcze dowodem kompletności wszystkich schematów w drzewie; rozstrzygnięcie powtórzeń/kompatybilności wymaga wygenerowanego indeksu i analizy semantyki każdego właściciela.
 - Contract tests w tym środowisku: NOT_RUN.
 - Full tools/verify.py: BLOCKED / NOT_RUN z powodu niemożności utworzenia clean checkout (DNS github.com).
 - Zgodność całego ekosystemu międzyrepozytoryjnego: NOT_QUALIFIED.
