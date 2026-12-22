@@ -180,7 +180,7 @@ class RepositoryInventoryTests(unittest.TestCase):
         result = analyze_files({
             "atlas/core.py": 'SCHEMA = "omega.atlas.sample.v1"\n',
             "catalog/manifest.json": '{"schema":"omega.catalog.sample.v2"}\n',
-            "docs/CONTRACTS.md": "\`omega.atlas.sample.v1\` and \`server.repository_inventory.v1\`\n",
+            "docs/CONTRACTS.md": "`omega.atlas.sample.v1` and `server.repository_inventory.v1`\\n",
             "tests/test_contract.py": 'VALUE = "omega.atlas.sample.v1"\n',
         })
         self.assertEqual(result["summary"]["unique_schema_ids"], 3)
