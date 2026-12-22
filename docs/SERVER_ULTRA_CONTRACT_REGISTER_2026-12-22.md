@@ -36,6 +36,17 @@
 | SMBv virtual volume / namespace | docelowy rozproszony storage | Roadmapa TOR D; istnieją częściowe CAS/namespace/storage components | brak jednego wersjonowanego SMBv service contract potwierdzonego w audycie | brak pełnego multi-node service E2E | PARTIAL_SOURCE; nie oznaczać jako kompletnej usługi SMBv. |
 | Model Mesh adapter contract | docelowy Model Mesh | Roadmapa TOR B; atlas/mesh.py, atlas/llama_job.py, atlas/virtual_model.py, registry | brak potwierdzonego wspólnego multi-runtime kontraktu w jednym pliku | brak dowodu dwóch realnych runtime round-trips | PARTIAL_SOURCE; nie utożsamiać mTLS admission mesh z Model Mesh. |
 
+| omega.atlas.replication-job.v1 | replikacja background queue | atlas/replication_queue.py | v1 | tests/test_replication_queue.py | Idempotentny lokalny job queue; nie jest globalną kolejką ani consensus. |
+| omega.atlas.replication-gc-plan.v1 | replikacja GC planning | atlas/replication.py | v1 | tests/test_replication.py, GC CLI tests | Plan/receipt-driven retention; nie usuwa automatycznie arbitralnych obiektów. |
+| omega.edge.grant.v1 | edge enrollment | atlas/edge_enrollment.py | v1 | tests/test_edge_e17.py | Podpisany grant węzła; nie jest hardware attestation. |
+| omega.secure-fabric.v1 | encrypted replica archive | atlas/secure_fabric.py | v1 | tests/test_secure_fabric.py | Authenticated encrypted archive manifest; źródło opisuje cross-provider availability, charges i failure domains jako wymagające real E2E. |
+| omega.authority.v1 | distributed authority declaration | atlas/distributed_authority.py | v1 | tests/test_distributed_authority.py, tests/test_authority_tls.py | Ograniczony authority envelope; sam schemat nie oznacza quorum ani globalnego consensus. |
+| omega.capacity.plan.v1 | capacity plan output | atlas/capacity_fabric.py | v1 | tests/test_capacity_fabric.py | Wynik planowania zasobów; capacity declarations/estimates nie są pomiarami hardware. |
+| omega.atlas.drive_inventory.v1 | external model/data inventory | catalog/drive_inventory.json | v1 | brak walidacji binarnych artefaktów w tym katalogu | Katalog metadanych 44 elementów; sam plik mówi, że nagłówki, SHA-256, license i compatibility NOT verified. |
+| omega.hcp_artifact_requirements.v1 | HCP artifact staging requirements | catalog/hcp_artifact_requirements.json | v1 | tests/test_hcp_artifacts.py | Cztery artefakty mają status NOT_STAGED; brak atlas/tractography bytes w repo. |
+| omega.nvidia_vgpu.support-phases.v1 | NVIDIA vGPU lifecycle support matrix | catalog/nvidia_vgpu_lifecycle.json | v1 | no repository runtime test required; source-document transcription | Dane o fazach wsparcia, a nie aktywne entitlement ani potwierdzenie dostępności vGPU dla hosta. |
+| server.repository_inventory.v1 | offline repository inventory output | tools/repository_inventory.py | v1 | tests/test_repository_inventory.py | Nowy lokalny raport statyczny; nie jest test report ani release attestation. |
+
 ## 2. Zależności i wersje runtime
 
 | Element | Obecna deklaracja | Uwagi kompatybilności |
