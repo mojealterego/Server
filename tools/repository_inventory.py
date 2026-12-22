@@ -150,6 +150,7 @@ class _SourceVisitor(ast.NodeVisitor):
     def __init__(self, path: str) -> None:
         self.path = path
         self.scope: list[str] = []
+        self.scope_kinds: list[str] = []
         self.symbols: list[dict[str, Any]] = []
         self.cli_commands: list[dict[str, Any]] = []
         self.cli_arguments: list[dict[str, Any]] = []
@@ -171,11 +172,13 @@ class _SourceVisitor(ast.NodeVisitor):
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         self._symbol(node.name, "class", node)
         self.scope.append(node.name)
+        self.scope_kinds.append('class')
         self.generic_visit(node)
+        self.scope_kinds.pop()
         self.scope.pop()
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        kind = "method" if self.scope and self.scope[-1][0].isupper() else "function"
+        kind = "method" if self.scope_kinds and self.scope_kinds[-1] == "class" else "function"
         self._symbol(node.name, kind, node)
         if node.name.startswith("test_"):
             self.test_cases.append({
@@ -185,7 +188,9 @@ class _SourceVisitor(ast.NodeVisitor):
             })
         self._decorators(node)
         self.scope.append(node.name)
+        self.scope_kinds.append('function')
         self.generic_visit(node)
+        self.scope_kinds.pop()
         self.scope.pop()
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
@@ -199,7 +204,9 @@ class _SourceVisitor(ast.NodeVisitor):
             })
         self._decorators(node)
         self.scope.append(node.name)
+        self.scope_kinds.append('function')
         self.generic_visit(node)
+        self.scope_kinds.pop()
         self.scope.pop()
 
     def _decorators(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
