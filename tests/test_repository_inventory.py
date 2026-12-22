@@ -176,6 +176,26 @@ class RepositoryInventoryTests(unittest.TestCase):
                 _write_new(target, '{"changed":true}\n')
             self.assertEqual(target.read_text(encoding="utf-8"), '{"ok":true}\n')
 
+    def test_extracts_versioned_schema_ids_and_indexes_cross_file_usage(self):
+        result = analyze_files({
+            "atlas/core.py": 'SCHEMA = "omega.atlas.sample.v1"\n',
+            "catalog/manifest.json": '{"schema":"omega.catalog.sample.v2"}\n',
+            "docs/CONTRACTS.md": "\`omega.atlas.sample.v1\` and \`server.repository_inventory.v1\`\n",
+            "tests/test_contract.py": 'VALUE = "omega.atlas.sample.v1"\n',
+        })
+        self.assertEqual(result["summary"]["unique_schema_ids"], 3)
+        self.assertEqual(result["summary"]["schema_ids_in_multiple_files"], 1)
+        self.assertEqual(
+            result["schema_id_index"]["omega.atlas.sample.v1"],
+            [
+                {"file": "atlas/core.py", "line": 1},
+                {"file": "docs/CONTRACTS.md", "line": 1},
+                {"file": "tests/test_contract.py", "line": 1},
+            ],
+        )
+        self.assertIn("omega.catalog.sample.v2", result["schema_id_index"])
+        self.assertIn("server.repository_inventory.v1", result["schema_id_index"])
+
     def test_counts_documentation_schema_and_shell_files(self):
         result = analyze_files({
             "docs/ARCHITECTURE.md": "# Architecture\n",
