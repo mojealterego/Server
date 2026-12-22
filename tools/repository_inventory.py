@@ -15,6 +15,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import stat
 from collections import Counter, defaultdict
 from typing import Any
 
@@ -32,7 +33,7 @@ def _module_name(path: str) -> str | None:
     return ".".join(parts) or None
 
 
-def _tracked_files(root: Path) -> dict[str, str]:
+def _tracked_files(root: Path) -> dict[str, bytes]:
     root = root.resolve(strict=True)
     if not root.is_dir():
         raise InventoryError("Repository root must be a directory")
@@ -48,7 +49,10 @@ def _tracked_files(root: Path) -> dict[str, str]:
         raise InventoryError("Could not enumerate tracked files") from exc
     if result.returncode != 0:
         raise InventoryError("Root is not a readable Git checkout")
-    files: dict[str, str] = {}
+    files: dict[str, bytes] = {}
+    total_bytes = 0
+    max_file_bytes = 256 * 1024 * 1024
+    max_total_bytes = 2 * 1024 * 1024 * 1024
     for raw in result.stdout.split(b"\0"):
         if not raw:
             continue
@@ -60,15 +64,46 @@ def _tracked_files(root: Path) -> dict[str, str]:
         if rel_path.is_absolute() or ".." in rel_path.parts or not rel_path.parts:
             raise InventoryError("Git returned an unsafe tracked path")
         candidate = root / rel_path
+        fd = -1
         try:
-            if candidate.is_symlink():
-                raise InventoryError(f"Tracked symlink is not scanned: {rel}")
-            if not candidate.is_file():
-                raise InventoryError(f"Tracked file is missing or not regular: {rel}")
-            data = candidate.read_bytes()
-            files[rel] = data.decode("utf-8", errors="strict")
-        except (OSError, UnicodeDecodeError) as exc:
+            current = root
+            for part in rel_path.parts:
+                current = current / part
+                if current.is_symlink():
+                    raise InventoryError(f"Tracked symlink is not scanned: {rel}")
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            flags |= getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+            fd = os.open(candidate, flags)
+            before = os.fstat(fd)
+            if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+                raise InventoryError(f"Tracked entry is not a private regular file: {rel}")
+            if before.st_size < 0 or before.st_size > max_file_bytes:
+                raise InventoryError(f"Tracked file exceeds size limit: {rel}")
+            chunks: list[bytes] = []
+            consumed = 0
+            while True:
+                chunk = os.read(fd, min(1024 * 1024, max_file_bytes - consumed + 1))
+                if not chunk:
+                    break
+                consumed += len(chunk)
+                if consumed > max_file_bytes:
+                    raise InventoryError(f"Tracked file grew beyond size limit: {rel}")
+                chunks.append(chunk)
+            after = os.fstat(fd)
+            identity = lambda item: (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
+            if consumed != before.st_size or identity(before) != identity(after):
+                raise InventoryError(f"Tracked file changed during inventory: {rel}")
+            total_bytes += consumed
+            if total_bytes > max_total_bytes:
+                raise InventoryError("Repository content exceeds total inventory size limit")
+            files[rel] = b"".join(chunks)
+        except InventoryError:
+            raise
+        except OSError as exc:
             raise InventoryError(f"Cannot safely read tracked file: {rel}") from exc
+        finally:
+            if fd >= 0:
+                os.close(fd)
     return files
 
 
@@ -211,14 +246,19 @@ class _SourceVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-def analyze_files(files: dict[str, str]) -> dict[str, Any]:
+def analyze_files(files: dict[str, Any]) -> dict[str, Any]:
     """Analyze an in-memory path-to-text mapping; deterministic and side-effect free."""
-    normalized: dict[str, str] = {}
+    normalized: dict[str, bytes] = {}
     for raw_path, text in files.items():
         path = Path(raw_path)
         if path.is_absolute() or ".." in path.parts or not path.parts:
             raise InventoryError("Unsafe path supplied to inventory analyzer")
-        normalized[path.as_posix()] = text
+        if isinstance(text, str):
+            normalized[path.as_posix()] = text.encode("utf-8")
+        elif isinstance(text, bytes):
+            normalized[path.as_posix()] = text
+        else:
+            raise InventoryError("Inventory values must be text or bytes")
 
     python_paths = sorted(path for path in normalized if path.endswith(".py"))
     modules = {name for path in python_paths if (name := _module_name(path))}
@@ -233,7 +273,7 @@ def analyze_files(files: dict[str, str]) -> dict[str, Any]:
 
     for path in sorted(normalized):
         text = normalized[path]
-        raw = text.encode("utf-8")
+        raw = text
         sources.append({
             "path": path,
             "bytes": len(raw),
@@ -242,7 +282,11 @@ def analyze_files(files: dict[str, str]) -> dict[str, Any]:
         if not path.endswith(".py"):
             continue
         try:
-            tree = ast.parse(text, filename=path)
+            python_text = text.decode("utf-8", errors="strict")
+            tree = ast.parse(python_text, filename=path)
+        except UnicodeDecodeError:
+            syntax_errors.append({"path": path, "line": None, "message": "Python source is not UTF-8"})
+            continue
         except SyntaxError as exc:
             syntax_errors.append({
                 "path": path,
