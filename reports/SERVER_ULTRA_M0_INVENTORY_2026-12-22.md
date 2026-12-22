@@ -4,9 +4,9 @@
 
 - Repository: `mojealterego/Server`
 - Branch: `main`
-- Observed HEAD at the M0 inventory baseline cut: `5ba72760e7db2c69c8af308dc5949cfe419b7187`
-- Observed Git tree SHA: `99c6a1f0028ae7af4096bf1204c6f8f51239e4fc`
-- Tree endpoint: https://api.github.com/repos/mojealterego/Server/git/trees/99c6a1f0028ae7af4096bf1204c6f8f51239e4fc?recursive=1
+- Observed HEAD at the M0 inventory baseline cut: `61933595d9e64aecab94c322970becb407596638`
+- Observed Git tree SHA: `23424accc42f60aaa9010183fbab0c9f6e8c1747`
+- Tree endpoint: https://api.github.com/repos/mojealterego/Server/git/trees/23424accc42f60aaa9010183fbab0c9f6e8c1747?recursive=1
 - GitHub returned `truncated=false`; the tree snapshot is complete for this commit.
 - This is a source-tree inventory, not a functional-completeness or runtime qualification report.
 
@@ -75,10 +75,10 @@ The 128 files under `tests/` are test modules in the current tree. Their presenc
 
 After the original path snapshot, the following source and test artifacts were added:
 
-- `tools/repository_inventory.py` — offline tracked-file inventory with bounded no-follow reads, SHA-256 file records, Python AST symbols, internal import edges, argparse command/argument inventory, decorated HTTP route detection, test case and test-import mapping, documentation/schema/shell inventories, and syntax-error reporting.
-- `tests/test_repository_inventory.py` — 15 committed unit tests covering symbols, sync/async methods, imports, CLI, routes, test mapping, syntax errors, unsafe paths, deterministic hashes, binary assets, tracked Git files, symlink/hardlink refusal, atomic no-overwrite output, and file categories.
+- `tools/repository_inventory.py` — offline tracked-file inventory with bounded no-follow reads, SHA-256 file records, Python AST symbols, internal import edges, argparse command/argument inventory, decorated HTTP route detection, test case and test-import mapping, versioned schema-ID extraction and cross-file location index, documentation/configuration/shell inventories, and syntax-error reporting.
+- `tests/test_repository_inventory.py` — 16 committed unit tests covering symbols, sync/async methods, imports, CLI, routes, test mapping, syntax errors, unsafe paths, deterministic hashes, binary assets, tracked Git files, symlink/hardlink refusal, atomic no-overwrite output, and file categories.
 
-The scanner reads tracked files from a clean Git checkout and handles binary assets without attempting UTF-8 decoding. It does not execute application code or tests. The scanner output has **not** been generated on the full Server checkout. The committed test module has **not** been invoked by the repository runner. An isolated local harness re-ran the 15 scanner test scenarios against the statically reviewed analyzer and filesystem helper logic: **15/15 passed**, including a temporary local Git repository, symlink/hardlink refusal and no-overwrite output. This is focused isolated evidence only; it is not a run of the committed test module, a clean Server checkout, or the full repository verifier. Thus the scanner implementation has focused logic evidence, not a completed M0 inventory result.
+The scanner reads tracked files from a clean Git checkout and handles binary assets without attempting UTF-8 decoding. It extracts schema IDs matching the repository versioned namespaces, groups their file/line locations, and reports IDs occurring in multiple files for subsequent duplicate/conflict review. It does not execute application code or tests. The scanner output has **not** been generated on the full Server checkout. The committed 16-test module has **not** been invoked by the repository runner. An isolated local harness ran 15 scanner scenarios against the analyzer/filesystem logic **before** the later schema-ID extraction feature was added: 15/15 passed. That earlier harness is not evidence for the latest schema index implementation or the new 16th test. It is not a run of the committed test module, a clean Server checkout, or the full repository verifier. Thus the latest scanner revision and the full M0 inventory remain NOT_RUN.
 
 ## Additional M0 artifacts committed after the initial inventory
 
