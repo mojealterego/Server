@@ -25,6 +25,23 @@ class RepositoryInventoryTests(unittest.TestCase):
         self.assertIn(("public_api", "function"), names)
         self.assertNotIn(("_private_api", "function"), names)
 
+    def test_classifies_async_methods_even_for_lowercase_classes(self):
+        result = analyze_files({
+            "atlas/core.py": (
+                "class engine:\\n"
+                "    async def execute(self):\\n"
+                "        return True\\n"
+                "    async def nested_factory(self):\\n"
+                "        async def inner():\\n"
+                "            return False\\n"
+                "        return inner\\n"
+            )
+        })
+        kinds = {item["qualified_name"]: item["kind"] for item in result["public_symbols"]}
+        self.assertEqual(kinds["engine.execute"], "method")
+        self.assertEqual(kinds["engine.nested_factory"], "method")
+        self.assertEqual(kinds["engine.nested_factory.inner"], "function")
+
     def test_resolves_absolute_and_relative_internal_imports(self):
         result = analyze_files({
             "atlas/__init__.py": "",
