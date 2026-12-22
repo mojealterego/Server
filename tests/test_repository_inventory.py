@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
-from tools.repository_inventory import InventoryError, analyze_files
+from tools.repository_inventory import InventoryError, _tracked_files, _write_new, analyze_files
 
 
 class RepositoryInventoryTests(unittest.TestCase):
@@ -130,6 +135,46 @@ class RepositoryInventoryTests(unittest.TestCase):
             result["files"][0]["sha256"],
             "2da45f2cd1f9c8e69a67abf7a6b26c282533d0a7686787a9533265418680d4d2",
         )
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("git"), "requires POSIX and git")
+    def test_reads_only_git_tracked_regular_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "README.md").write_bytes(b"tracked bytes")
+            subprocess.run(["git", "init", "-q", str(root)], check=True, timeout=10)
+            subprocess.run(["git", "-C", str(root), "add", "README.md"], check=True, timeout=10)
+            self.assertEqual(_tracked_files(root), {"README.md": b"tracked bytes"})
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("git"), "requires POSIX and git")
+    def test_refuses_tracked_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "target.txt").write_text("target", encoding="utf-8")
+            (root / "linked.txt").symlink_to(root / "target.txt")
+            subprocess.run(["git", "init", "-q", str(root)], check=True, timeout=10)
+            subprocess.run(["git", "-C", str(root), "add", "target.txt", "linked.txt"], check=True, timeout=10)
+            with self.assertRaises(InventoryError):
+                _tracked_files(root)
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("git"), "requires POSIX and git")
+    def test_refuses_tracked_hardlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "first.bin").write_bytes(b"same inode")
+            os.link(root / "first.bin", root / "second.bin")
+            subprocess.run(["git", "init", "-q", str(root)], check=True, timeout=10)
+            subprocess.run(["git", "-C", str(root), "add", "first.bin", "second.bin"], check=True, timeout=10)
+            with self.assertRaises(InventoryError):
+                _tracked_files(root)
+
+    def test_write_new_is_atomic_and_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "nested" / "inventory.json"
+            _write_new(target, '{"ok":true}\\n')
+            self.assertEqual(target.read_text(encoding="utf-8"), '{"ok":true}\\n')
+            with self.assertRaises(InventoryError):
+                _write_new(target, '{"changed":true}\\n')
+            self.assertEqual(target.read_text(encoding="utf-8"), '{"ok":true}\\n')
 
     def test_counts_documentation_schema_and_shell_files(self):
         result = analyze_files({
