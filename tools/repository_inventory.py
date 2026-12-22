@@ -11,6 +11,7 @@ import ast
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -18,6 +19,9 @@ import tempfile
 import stat
 from collections import Counter, defaultdict
 from typing import Any
+
+
+SCHEMA_ID_RE = re.compile(r"\b(?:omega|server)(?:[._-][A-Za-z0-9_-]+)*\.v[0-9]+\b")
 
 
 class InventoryError(RuntimeError):
@@ -291,6 +295,7 @@ def analyze_files(files: dict[str, Any]) -> dict[str, Any]:
     api: list[dict[str, Any]] = []
     tests: list[dict[str, Any]] = []
     syntax_errors: list[dict[str, Any]] = []
+    schema_id_occurrences: list[dict[str, Any]] = []
     sources: list[dict[str, Any]] = []
 
     for path in sorted(normalized):
@@ -301,14 +306,24 @@ def analyze_files(files: dict[str, Any]) -> dict[str, Any]:
             "bytes": len(raw),
             "sha256": hashlib.sha256(raw).hexdigest(),
         })
+        try:
+            decoded_text = text.decode("utf-8", errors="strict")
+        except UnicodeDecodeError:
+            decoded_text = None
+        if decoded_text is not None:
+            for match in SCHEMA_ID_RE.finditer(decoded_text):
+                schema_id_occurrences.append({
+                    "id": match.group(0),
+                    "file": path,
+                    "line": decoded_text.count("\n", 0, match.start()) + 1,
+                })
         if not path.endswith(".py"):
             continue
-        try:
-            python_text = text.decode("utf-8", errors="strict")
-            tree = ast.parse(python_text, filename=path)
-        except UnicodeDecodeError:
+        if decoded_text is None:
             syntax_errors.append({"path": path, "line": None, "message": "Python source is not UTF-8"})
             continue
+        try:
+            tree = ast.parse(decoded_text, filename=path)
         except SyntaxError as exc:
             syntax_errors.append({
                 "path": path,
@@ -344,6 +359,20 @@ def analyze_files(files: dict[str, Any]) -> dict[str, Any]:
         if Path(path).suffix.lower() in {".json", ".yaml", ".yml", ".toml"}
     )
     shells = sorted(path for path in normalized if Path(path).suffix.lower() in {".sh", ".bash"})
+    schema_id_index: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for occurrence in schema_id_occurrences:
+        schema_id_index[occurrence["id"]].append({
+            "file": occurrence["file"],
+            "line": occurrence["line"],
+        })
+    schema_id_index = {
+        schema_id: sorted(locations, key=lambda item: (item["file"], item["line"]))
+        for schema_id, locations in sorted(schema_id_index.items())
+    }
+    schema_ids_in_multiple_files = sum(
+        1 for locations in schema_id_index.values()
+        if len({item["file"] for item in locations}) > 1
+    )
     tests_by_import: dict[str, list[str]] = defaultdict(list)
     for edge in imports:
         if edge["file"] in test_files:
@@ -365,6 +394,9 @@ def analyze_files(files: dict[str, Any]) -> dict[str, Any]:
             "api_routes": len(api),
             "test_cases": len(tests),
             "python_syntax_errors": len(syntax_errors),
+            "schema_id_occurrences": len(schema_id_occurrences),
+            "unique_schema_ids": len(schema_id_index),
+            "schema_ids_in_multiple_files": schema_ids_in_multiple_files,
         },
         "files_by_area": dict(sorted(files_by_area.items())),
         "files": sources,
@@ -379,6 +411,8 @@ def analyze_files(files: dict[str, Any]) -> dict[str, Any]:
         },
         "documentation": docs,
         "schemas_and_configuration": schemas,
+        "schema_id_index": schema_id_index,
+        "schema_id_occurrences": schema_id_occurrences,
         "shell_scripts": shells,
         "python_syntax_errors": syntax_errors,
         "limitations": [
@@ -440,6 +474,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"- API routes: {summary['api_routes']}",
                 f"- Test cases discovered: {summary['test_cases']}",
                 f"- Python syntax errors: {summary['python_syntax_errors']}",
+                f"- Unique schema IDs / occurrences: {summary['unique_schema_ids']} / {summary['schema_id_occurrences']}",
                 "",
                 "This is static source evidence only; it is not test or runtime qualification.",
                 "",
