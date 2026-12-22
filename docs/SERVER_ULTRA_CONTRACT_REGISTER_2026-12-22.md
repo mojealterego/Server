@@ -103,6 +103,15 @@ Kontrakty opisane wyłącznie w benchmarkach/syntetycznych fixtures (np. omega.p
 
 Uwaga o dwóch checkpointach: omega.authority-checkpoint.v1 utrwala/sekwencjonuje authority state; omega.coordinator.checkpoint.v1 opisuje snapshot coordinator databases i CAS objects. Nie są zamienne i nie należy scalać ich pól ani numeracji.
 
+## 1C. Uzupełnienie — execution, planning i recovery envelopes
+
+| ID / format | Właściciel | Definicja / walidacja | Dowód testowy | Granica |
+|---|---|---|---|---|
+| omega.atlas.plan.v1 | ATLAS planner | atlas/planner.py | tests/test_atlas_planner.py, tests/test_atlas_cli.py | Deterministyczny plan zadań; nie jest sam w sobie rezerwacją zasobów ani dowodem wykonania. |
+| omega.restart.v1 | restart/failover planner | atlas/failover.py | tests/test_failover.py | Restart proposal związanego z planem; nie dowodzi fizycznego fencing starego procesu ani HA multi-host. |
+| omega.universal_brain.execution.v1 | Universal Brain executor | atlas/neuro_executor.py | tests/test_neuro_model.py | Execution result envelope; użycie referencyjnego executor nie dowodzi rozproszonej inferencji Super-Brain. |
+| omega.universal_brain.embedding.v1 | Universal Brain embedding | atlas/neuro_executor.py | tests/test_neuro_model.py | Embedding result; nie kwalifikuje modelu, datasetu ani zgodności semantycznej. |
+
 ## 2. Zależności i wersje runtime
 
 | Element | Obecna deklaracja | Uwagi kompatybilności |
