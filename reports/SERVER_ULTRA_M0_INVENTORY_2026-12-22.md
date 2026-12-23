@@ -176,3 +176,27 @@ Additional inspected source files and observed blob SHAs:
 - Full requirement → implementation → test → evidence traceability matrix: **OPEN**.
 - Clean checkout, verifier, full suite and fresh fingerprint: **BLOCKED / NOT_RUN** because the execution runner cannot resolve GitHub.
 - M0 overall: **OPEN**. No downstream TOR is authorized to be marked complete based on this partial evidence.
+
+
+## M0 scanner hardening — current source snapshot (2026-12-23)
+
+The source inventory scanner and its tests were extended after the historical baseline above.
+
+### Changes committed to `main`
+
+- `tools/repository_inventory.py` now records statically resolvable Click/Typer-compatible `command`, `group`, `callback`, `option` and `argument` decorators, rather than only flagging the file as a CLI.
+- Decorated HTTP route extraction now recognizes `api_route`, `websocket`, `websocket_route`, `options`, `head` and `trace`, and extracts literal `methods=[...]` declarations where available.
+- The in-memory analyzer rejects Windows drive-qualified/backslash paths and duplicate paths after POSIX normalization. This prevents ambiguous inventory keys and cross-platform path interpretation.
+- `tests/test_repository_inventory.py` now contains 19 test methods, including new cases for CLI decorators/options, API route methods/websocket routes, and path normalization.
+
+### Verification status
+
+- Updated source blob: `tools/repository_inventory.py` — `6edb25a2675846306a59bdfd5f32f516c2911531`.
+- Updated test blob: `tests/test_repository_inventory.py` — `7b54f76f35fe7c78f66e63e09e821d9d8fd121e2`.
+- Changes are committed to `main`; no local execution result is claimed.
+- The 19 committed tests, latest analyzer, full `tools/verify.py`, generated full-tree inventory and release fingerprint remain **NOT_RUN**. The execution gateway has no registered GDP nodes, and this runner cannot resolve `github.com` for a clean checkout.
+- Static extraction still cannot prove runtime-generated commands/routes, dynamically registered plugins, reflection-based routes or semantic test coverage. The emitted import/test map remains a traceability hint, not a coverage proof.
+
+### Updated M0 interpretation
+
+The static scanner implementation now has broader source coverage, but **M0 remains OPEN**. The next acceptance step is to execute all 19 scanner tests and generate the full inventory on the exact current clean `main` checkout, then run `python tools/verify.py`, classify every failure, and generate the matching fresh source fingerprint. No M1/U1 implementation is started before these gates close.
