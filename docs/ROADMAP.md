@@ -1,7 +1,7 @@
 # SERVER ULTRA — NADRZĘDNA ROADMAPA ROZWOJU CAŁEGO EKOSYSTEMU
 
-**Wersja:** 2.1 — nadrzędny plan inżynieryjny  
-**Data aktualizacji Roadmapy:** 2026-12-22  
+**Wersja:** 2.2 — nadrzędny plan inżynieryjny  
+**Data aktualizacji Roadmapy:** 2026-12-23  
 **Repozytorium:** `mojealterego/Server`  
 **Gałąź docelowa:** `main`  
 **Status dokumentu:** ROADMAP / plan docelowy; wpis nie oznacza automatycznie implementacji ani zaliczenia testów.
@@ -208,7 +208,7 @@ Do dalszego rozwoju pozostają: pełna lista runtime'ów/adapterów; kompletna s
 
 ### 1.1. Potwierdzony snapshot drzewa
 
-Snapshot bazowy inwentaryzacji M0 został pobrany z `main` przy commit `61933595d9e64aecab94c322970becb407596638` i obiekcie drzewa Git `23424accc42f60aaa9010183fbab0c9f6e8c1747` (`truncated=false`). Zawiera **387 wpisów: 371 plików i 16 katalogów**: 63 wpisy `atlas/`, 73 `docs/`, 128 `tests/`, 28 `reports/`, 26 `tools/`, 20 `vps/`, 14 `termux/`, 7 `catalog/`, 3 `cloud/`, 5 `examples/`, 1 `samples/`, 1 `scripts/` i 18 wpisów w katalogu głównym. Łącznie wykryto 228 plików Python: 63 w `atlas/`, 128 w `tests/`, 24 w `tools/`, 10 w `termux/`, 2 w `vps/` i 1 w `scripts/`. Nowy skaner wyciąga teraz versioned schema IDs z kodu, JSON i dokumentacji, grupuje ich lokalizacje plik/linia oraz wskazuje identyfikatory używane w wielu plikach. Ten indeks nie jest jeszcze wygenerowany na pełnym checkoutcie. W repo są `tools/repository_inventory.py` (tracked-file scan przez no-follow dirfd, bounded reads, AST, import/CLI/API/test inventory) i 19 jego testów, rejestr kontraktów [SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22](SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md), macierz [SERVER_ULTRA_M0_TRACEABILITY_2026-12-22](SERVER_ULTRA_M0_TRACEABILITY_2026-12-22.md) oraz raport [inwentaryzacji M0](../reports/SERVER_ULTRA_M0_INVENTORY_2026-12-22.md). Izolowany harness 15/15 scenariuszy przeszedł na wcześniejszej wersji analizatora (przed dodaniem ekstrakcji ID schematów); najnowsza wersja skanera i jej 16-testowy plik nie zostały uruchomione. Pełny verifier pozostaje NOT_RUN. Threat model otrzymał uzupełnienie o granice modułów i ryzyka resztkowe. To snapshot bazowy audytu, a nie deklaracja, że cały M0 został zamknięty. Liczby ścieżek i statyczne mapowanie nie są miarą kompletności funkcjonalnej.
+Snapshot bazowy inwentaryzacji M0 został pobrany z `main` przy commit `61933595d9e64aecab94c322970becb407596638` i obiekcie drzewa Git `23424accc42f60aaa9010183fbab0c9f6e8c1747` (`truncated=false`). W tym snapshotcie drzewo zawiera **387 wpisów: 371 plików i 16 katalogów**: 63 wpisy `atlas/`, 73 `docs/`, 128 `tests/`, 28 `reports/`, 26 `tools/`, 20 `vps/`, 14 `termux/`, 7 `catalog/`, 3 `cloud/`, 5 `examples/`, 1 `samples/`, 1 `scripts/` i 18 wpisów w katalogu głównym. Łącznie wykryto 228 plików Python: 63 w `atlas/`, 128 w `tests/`, 24 w `tools/`, 10 w `termux/`, 2 w `vps/` i 1 w `scripts/`. Są to liczby przypięte do historycznego snapshotu, nie liczniki pokrycia funkcjonalnego. Skaner `tools/repository_inventory.py` analizuje AST, importy, publiczne symbole, CLI/API, testy, pliki dokumentacji/konfiguracji oraz identyfikatory schematów z lokalizacjami plik/linia. W repo znajduje się 19 testów skanera; ich definicje są zapisane, ale nie zostały uruchomione na najnowszym źródle. Starszy harness 15/15 dotyczył wcześniejszego analizatora sprzed ekstrakcji schema IDs i późniejszych zmian CLI/API/path, więc nie jest dowodem dla aktualnej wersji. Pełny indeks nadal nie został wygenerowany na czystym checkoutcie. Powiązane artefakty: [rejestr kontraktów](SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md), [macierz M0](SERVER_ULTRA_M0_TRACEABILITY_2026-12-22.md) i [raport inwentaryzacji](../reports/SERVER_ULTRA_M0_INVENTORY_2026-12-22.md). Pełny verifier i fingerprint pozostają BLOCKED/NOT_RUN. Threat model otrzymał uzupełnienie o granice modułów i ryzyka resztkowe. To snapshot bazowy audytu, a nie deklaracja ukończenia M0.
 
 Repozytorium zawiera już istotne moduły, w szczególności:
 - OMEGA-X / ATLAS: `atlas/cli.py`, `planner.py`, `scheduler.py`, `dispatch.py`, `dispatch_worker.py`, `execution.py`, `runner.py`;
@@ -802,10 +802,11 @@ To jest kolejność nadrzędna. Szczegółowa roadmapa U0–U7 rozwija część 
 
 ### M0 — Baseline i architektura
 
-**Postęp i nierozstrzygnięte bramki na 2026-12-22:**
+**Postęp i nierozstrzygnięte bramki na 2026-12-23:**
 - Zapisano źródłowy inventory ścieżek, skaner AST/schema-ID z 19 testami, statyczną macierz traceability TOR A–N, poszerzony rejestr wersjonowanych kontraktów i uzupełnienie threat modelu. Skaner rozszerzono o deklaracje Click/Typer-compatible CLI, api_route/websocket i metody route, a także walidację znormalizowanych ścieżek. To częściowe dowody M0, nie odbiór całego punktu.
 - Izolowany harness 15/15 PASS dotyczył wcześniejszej wersji skanera bez ekstrakcji ID schematów i późniejszych zmian CLI/API/path. Najnowszy skaner i jego committed 19-testowy moduł nie zostały uruchomione; nie przypisuje się im statusu PASS.
 - Próba clean clone na runnerze zakończyła się błędem DNS (Could not resolve host: github.com); aktualny tools/verify.py, pełna regresja, rzeczywisty wygenerowany inventory JSON/MD oraz świeży release fingerprint pozostają BLOCKED/NOT_RUN.
+- Audyt rejestru znalazł jedno powtórzone odwołanie `omega.dint_calibration_dataset.v2`: oba wiersze wskazują tę samą stałą, JSON Schema i testy; §1 pozostaje wpisem kanonicznym, a §1A jawnie oznacza powtórzenie. Legacy `v1` jest odrębnym kontraktem. Nie stwierdzono konfliktu schematów w tej parze.
 - Wymagania 1–3 i 6 są częściowo opracowane statycznie, ale nie są kompletne; wymagania 4–5 pozostają blokadą krytyczną. Wszystkie checkboxy M0 poniżej pozostają niezaznaczone.
 - Nie rozpoczynać M1 ani U1 przed usunięciem blokady checkoutu, uruchomieniem pełnego skanera i verifiera oraz zamknięciem każdego kryterium M0 dowodem.
 
