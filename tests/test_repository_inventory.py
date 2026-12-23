@@ -293,5 +293,10 @@ class RepositoryInventoryTests(unittest.TestCase):
         self.assertNotIn(("atlas", "atlas"), edges)
 
 
+    def test_rejects_non_text_file_values(self):
+        with self.assertRaises(InventoryError):
+            analyze_files({"atlas/invalid.py": object()})
+
+
 if __name__ == "__main__":
     unittest.main()
