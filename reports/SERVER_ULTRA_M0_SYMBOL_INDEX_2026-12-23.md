@@ -2,8 +2,8 @@
 
 **Data:** 2026-12-23  
 **Repozytorium:** `mojealterego/Server` · **branch:** `main`  
-**Snapshot źródeł:** `7c49a3d3923706f5c99dd49db318c2448142779a` (Git tree API, `truncated=false`)  
-**Zakres:** wszystkie ścieżki Python poza `tests/` (100 modułów w tym snapshotcie).  
+**Porównanie z `main`:** 96 wcześniej zinwentaryzowanych blobów ma identyczne SHA jak snapshot `main` `847f01a6d041d2a7edb9bba95386c2bcf4d3d420`; cztery ostatnie moduły pobrano bezpośrednio z tego samego HEAD. `git tree` zwróciło `truncated=false`.  
+**Zakres:** wszystkie 100 ścieżek Python poza `tests/` w snapshotcie `main` `847f01a6d041d2a7edb9bba95386c2bcf4d3d420`.  
 **Metoda:** ręczny indeks źródłowy oparty na deklaracjach tekstowych; wskazuje SHA blobu, klasy/funkcje na module i metodach klas, importy, sygnały CLI i dekoratory tras. To materiał pomocniczy; pełny AST scanner jest bardziej kompletny i jego indeks nie został uruchomiony.
 
 | Plik | Blob SHA | Publiczne symbole modułu/klas | Bezpośrednie importy | CLI | Dekoratory API |
@@ -105,3 +105,7 @@
 | `tools/smb_qualification.py` | `4873abb427fbf11bba63c410f86cd21d4ce6a6a7` | `QualificationError`, `require`, `p95`, `qualify`, `main` | `__future__`, `argparse`, `hashlib`, `ipaddress`, `json`, `math`, `os`, `pathlib`, `re`, `secrets`, `shutil`, `stat`, `subprocess`, `sys`, `tempfile`, `time` | tak (9 declarations) | — |
 | `tools/smb_start.py` | `4ee3cd683de4ea6462692c2d06fee36e7b386963` | `preflight`, `invoke`, `wait_tcp`, `start`, `main` | `argparse`, `ipaddress`, `os`, `pathlib`, `shutil`, `socket`, `subprocess`, `sys`, `time` | tak (4 declarations) | — |
 | `tools/smbctl.py` | `06eaa784d907676048694a8a1659258a2b53c958` | `SmbError`, `binding`, `directory`, `password`, `prepare_layout`, `prepare`, `volume_check`, `volume_policy`, `compose`, `probe`, `main` | `__future__`, `argparse`, `ipaddress`, `json`, `os`, `pathlib`, `re`, `secrets`, `stat`, `subprocess`, `sys`, `tempfile`, `vps.smb.limits` | tak (5 declarations) | — |
+| `tools/snapshot_manifest.py` | `fa5e7c40c46d8caa083002cac9e61db3ed5f64c3` | `hash_file`, `safe_name`, `files_in`, `create`, `entries`, `verify_files`, `keyfile`, `signature_payload`, `seal`, `verify`, `main` | `__future__`, `argparse`, `hashlib`, `hmac`, `json`, `os`, `pathlib`, `re`, `secrets`, `stat`, `sys` | tak (6 declarations) | — |
+| `tools/verify.py` | `dacbf704047851cbe1830e605b6956382ca2a175` | `command_test`, `suite_passed`, `docker_simulation_check`, `oci_runtime_preflight_check`, `compose_checks`, `main` | `__future__`, `datetime`, `io`, `json`, `os`, `pathlib`, `platform`, `shutil`, `subprocess`, `sys`, `unittest`, `tools.package` | nie | — |
+| `vps/media_worker.py` | `0ec6970902d575bc1ea97ad7309835c1b9c9d8df` | `validate_job`, `build_command`, `enqueue`, `recover_interrupted`, `run_once`, `main` | `__future__`, `argparse`, `hashlib`, `json`, `os`, `pathlib`, `re`, `shutil`, `subprocess`, `sys`, `tempfile`, `time`, `typing`, `fcntl` | tak (12 declarations) | — |
+| `vps/smb/limits.py` | `f764da980fa849c7143f3361333b734807d3e09c` | `LimitError`, `parse_limits`, `mount_layout`, `check_volumes`, `main` | `__future__`, `argparse`, `json`, `os`, `pathlib`, `re`, `sys` | tak (1 declarations) | — |
