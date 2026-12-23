@@ -259,5 +259,26 @@ class RepositoryInventoryTests(unittest.TestCase):
             analyze_files({"atlas\\\\core.py": "VALUE = 1\n"})
 
 
+    @unittest.skipUnless(os.name == "posix", "requires POSIX no-follow directory descriptors")
+    def test_write_new_refuses_symlinked_parent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            real_parent = root / "real"
+            real_parent.mkdir()
+            linked_parent = root / "linked"
+            linked_parent.symlink_to(real_parent, target_is_directory=True)
+            target = linked_parent / "inventory.json"
+            with self.assertRaises(InventoryError):
+                _write_new(target, '{"ok":true}\\n')
+            self.assertFalse((real_parent / "inventory.json").exists())
+
+    def test_write_new_rejects_parent_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "nested" / ".." / "outside" / "inventory.json"
+            with self.assertRaises(InventoryError):
+                _write_new(target, '{"ok":true}\\n')
+            self.assertFalse((Path(directory) / "outside").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
