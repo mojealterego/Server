@@ -151,7 +151,7 @@ Skaner inwentaryzacji został rozszerzony przed pełnym uruchomieniem:
 - Statyczne deklaracje Click/Typer-compatible `command`, `group`, `callback`, `option` i `argument` są rejestrowane jako deklaracje CLI; wykrywane są tylko literalne nazwy i opcje.
 - Ekstrakcja tras API obejmuje `api_route`, `websocket`, `websocket_route`, `options`, `head` i `trace`; dla literalnego `methods=[...]` zachowywana jest lista metod.
 - Analiza ścieżek odrzuca ścieżki kwalifikowane dyskiem Windows, separatory backslash i kolizje po normalizacji POSIX.
-- `tools/repository_inventory.py` publikuje teraz pliki wyjściowe atomowo przez directory descriptors i `O_NOFOLLOW`; odrzuca symlink-parent, nie nadpisuje istniejących plików i odrzuca traversal w ścieżce wyjściowej.
+- `tools/repository_inventory.py` publikuje pliki wyjściowe atomowo przez directory descriptors i `O_NOFOLLOW`; odrzuca symlink-parent, nie nadpisuje istniejących plików i odrzuca traversal w ścieżce wyjściowej. Zarówno odczyt źródeł, jak i zapis raportu fail-closed, jeśli platforma nie udostępnia `O_NOFOLLOW` lub `O_DIRECTORY`.
 - Liczba metod testowych w `tests/test_repository_inventory.py` wynosi 19.
 
 Jest to dowód istnienia kodu i definicji testów, nie wynik ich uruchomienia. Żaden z 21 testów aktualnego skanera nie został wykonany na najnowszym źródle w tej sesji. Pełny wynik skanera, `tools/verify.py`, pełna regresja i świeży fingerprint pozostają BLOCKED/NOT_RUN z powodu braku clean checkout i niedostępnego wykonawcy.
