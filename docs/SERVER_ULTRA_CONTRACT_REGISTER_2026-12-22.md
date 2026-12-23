@@ -54,7 +54,7 @@ Poniższe identyfikatory dopisano po dodatkowym skanowaniu kodu i plików testow
 | ID / format | Właściciel | Definicja / walidacja | Dowód testowy | Granica |
 |---|---|---|---|---|
 | omega.dint_calibration_dataset.v1 | DINT calibration | atlas/dint_calibration.py | tests/test_dint_calibration.py | Dataset legacy v1; nie utożsamiać z v2. |
-| omega.dint_calibration_dataset.v2 | DINT calibration | atlas/dint_calibration.py; catalog/dint_calibration_v2.schema.json | tests/test_dint_calibration_v2.py | Strict dataset v2; JSON Schema nie zastępuje walidacji rozdzielenia splitów i progów numerycznych. |
+| omega.dint_calibration_dataset.v2 (powtórzone odwołanie; kanoniczny wpis w §1) | DINT calibration | atlas/dint_calibration.py; catalog/dint_calibration_v2.schema.json | tests/test_dint_calibration_v2.py | Ten sam kontrakt v2 co w §1; wpis w §1A jest powtórzeniem referencji, nie drugą definicją. JSON Schema nie zastępuje walidacji splitów i progów numerycznych. |
 | omega.dint_calibration_result.v1 | DINT calibration | atlas/dint_calibration.py | tests/test_dint_calibration.py | Wynik fit legacy v1. |
 | omega.dint_calibration_result.v2 | DINT calibration | atlas/dint_calibration.py | tests/test_dint_calibration_v2.py | Wynik v2; nie oznacza produkcyjnego doboru współczynników ani realnego datasetu. |
 | omega.dint_feature_contract.v1 | DINT feature layout | atlas/dint_calibration.py | tests/test_dint_calibration.py, tests/test_dint_calibration_v2.py | Fingerprint feature layout; jego zmiana wymaga migracji datasetów. |
@@ -143,6 +143,13 @@ Identyfikatory znalezione w benchmarkach i symulacjach są zachowywane w inwenta
 7. **SQLite authority vs distributed consensus.** Lokalne lease/locks i same-host standby nie stanowią cross-host consensus ani fencing w storage na wielu niezależnych węzłach.
 8. **OWF not yet a contract.** Specyfikacja docelowa w Roadmapie nie oznacza zatwierdzonego formatu binarnego ani istniejących wag Super-Brain.
 9. **Fingerprint vs signature.** tools/release_fingerprint.py produkuje hash allowlisted source; dokumentacja wprost zastrzega, że lokalny hash nie jest niezależnym podpisem ani attestation.
+
+### 3.1. Wynik audytu powtórzeń ID
+
+- `omega.dint_calibration_dataset.v2` pojawia się jako dwa wiersze rejestru: w tabeli bazowej §1 oraz w tabeli uzupełniającej §1A.
+- Obie referencje wskazują tę samą stałą `DINT_CALIBRATION_V2_SCHEMA` w `atlas/dint_calibration.py`, tę samą wartość `const` w `catalog/dint_calibration_v2.schema.json` i ten sam zestaw `tests/test_dint_calibration_v2.py`.
+- Nie znaleziono dowodu na drugi, konkurencyjny schemat v2 ani na konflikt pól pomiędzy tymi dwoma wpisami. To powtórzenie dokumentacyjne; wpis §1 pozostaje kanonicznym rekordem, a §1A jest oznaczona jako odwołanie powtórzone.
+- Nie scalać ani nie zmieniać legacy `omega.dint_calibration_dataset.v1`: wersje v1 i v2 są odrębnymi kontraktami.
 
 ## 4. Zasady zmiany kontraktów
 
