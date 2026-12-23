@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-23  
 **Repozytorium:** `mojealterego/Server` · **branch:** `main`  
-**Zweryfikowany HEAD `main`: `d4895bbd63da140684e1cb11bae134c9385e0b71`; Git tree API zwróciło `truncated=false`, 100/100 wierszy symboli ma blob SHA zgodny z drzewem tego HEAD.
+**Przypięty snapshot źródeł `main`: `d4895bbd63da140684e1cb11bae134c9385e0b71`; Git tree API zwróciło `truncated=false`, 100/100 wierszy symboli ma blob SHA zgodny z drzewem tego HEAD.
 **Zakres:** wszystkie 100 ścieżek Python poza `tests/` w snapshotcie `main` `d4895bbd63da140684e1cb11bae134c9385e0b71`.
 **Metoda:** ręczny indeks źródłowy oparty na deklaracjach tekstowych. Stos zakresów uwzględnia prywatne nazwy jako kontekst, ale nie wystawia ich jako symboli; dzięki temu metody po prywatnej klasie/funkcji nie są przypisywane do poprzedniego zakresu. Indeks wskazuje blob SHA, kwalifikowane klasy/funkcje/metody, bezpośrednie importy, sygnały CLI i dekoratory tras. To pomocnicza ekstrakcja liniowa, nie wynik AST; pełny scanner i jego indeks pozostają NOT_RUN.
 
