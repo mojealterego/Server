@@ -224,14 +224,14 @@ Static review identified that the original _write_new performed the no-overwrite
 - Opens the output parent path one component at a time using directory descriptors and O_NOFOLLOW.
 - Creates missing parent components with private mode 0700 and temporary files with 0600.
 - Uses an exclusive temporary file, fsync, atomic same-directory hard-link publication, then removes the temporary name and fsyncs the directory.
-- Refuses pre-existing destination files, symlinked parent components, backslash/unnormalized output names and traversal components.
+- Refuses pre-existing destination files, symlinked parent components, backslash/unnormalized output names and traversal components. Both source reads and output publication now fail closed when `O_NOFOLLOW`/`O_DIRECTORY` are unavailable; no path-following fallback is used.
 - Two regression definitions were added: symlink-parent refusal and parent traversal refusal.
 
 Current source/test blobs:
 
 | File | Blob SHA |
 |---|---|
-| tools/repository_inventory.py | 9e4913e1a23bdd6394d78c2417c53fecb026c430 |
-| tests/test_repository_inventory.py | d631ea2aa7355b758a942eb1f3ec967961ef96c6 |
+| tools/repository_inventory.py | af02ecb1a3fedbb508e601ad2ef99891bb5e8dc0 |
+| tests/test_repository_inventory.py | f5a8cee1dd937b009b6c1c5b7885dd5649faa436 |
 
 The repository inventory suite now has 21 test methods. The latest source and all 21 test methods remain NOT_RUN in this session. The source change is committed, but no PASS is claimed until the full test module and tools/verify.py execute on a clean checkout. On platforms without the required dir_fd primitives, report publication fails closed rather than falling back to symlink-following path writes.
