@@ -161,6 +161,16 @@ Identyfikatory znalezione w benchmarkach i symulacjach są zachowywane w inwenta
 - Manifesty modelu i danych muszą wiązać digest, revision, licencję, provenance, rozmiar i wymagania runtime.
 - Nie usuwać starych kontraktów ani katalogów; migracje prowadzić wersjonowanym adapterem i zachować odtwarzanie starych artefaktów.
 
+
+
+### 5.1. Audyt unikalności identyfikatorów w rejestrze (2026-12-23)
+
+- Przeanalizowano wszystkie wiersze danych tabel kontraktów i formatów w tym dokumencie.
+- Wynik: **87 wierszy danych**, **86 unikalnych znormalizowanych ID/kluczy**.
+- Jedyny powtórzony klucz: `omega.dint_calibration_dataset.v2`, w §1 i §1A. Obie referencje opisują ten sam kontrakt; §1 pozostaje kanoniczny, a rekord §1A jest oznaczony jako powtórzony.
+- Legacy `omega.dint_calibration_dataset.v1` jest osobnym kontraktem i nie jest duplikatem v2.
+- To kontrola unikalności wpisów dokumentu, nie pełny dowód, że w całym repozytorium nie istnieją nieujęte schema IDs. Pełny `schema_id_index` wygenerowany z clean checkout nadal NOT_RUN.
+
 ## 5. Stan dowodowy
 
 - Statyczne odczyty źródeł i katalogów: wykonane dla wskazanych pozycji powyżej.
