@@ -2,11 +2,11 @@
 
 **Data:** 2026-12-23  
 **Repozytorium:** `mojealterego/Server` · **branch:** `main`  
-**Zweryfikowany HEAD `main`:** `46c6a4530f951d4c9f41df54d9a09d748b27f15c`; 100/100 wierszy symboli ma blob SHA identyczny z drzewem tego commita. `git tree` zwróciło `truncated=false`.  
-**Zakres:** wszystkie 100 ścieżek Python poza `tests/` w snapshotcie `main` `3bedc076afbbecf28bf095207540ccfbfeb58603`.  
-**Metoda:** ręczny indeks źródłowy oparty na deklaracjach tekstowych; wskazuje SHA blobu, klasy/funkcje na module i metodach klas, importy, sygnały CLI i dekoratory tras. To materiał pomocniczy; pełny AST scanner jest bardziej kompletny i jego indeks nie został uruchomiony.
+**Zweryfikowany HEAD `main`:** `e103142430d52b3fb3db6f0cc785879f6adf7e4f`; Git tree API zwróciło `truncated=false`, a 100/100 wierszy ma blob SHA zgodny z pełnym drzewem tego HEAD.  
+**Zakres:** wszystkie 100 ścieżek Python poza `tests/` w snapshotcie `main` `e103142430d52b3fb3db6f0cc785879f6adf7e4f`.  
+**Metoda:** ręczny indeks źródłowy oparty na deklaracjach tekstowych. Stos zakresów uwzględnia prywatne nazwy jako kontekst, ale nie wystawia ich jako symboli; dzięki temu metody po prywatnej klasie/funkcji nie są przypisywane do poprzedniego zakresu. Indeks wskazuje blob SHA, kwalifikowane klasy/funkcje/metody, bezpośrednie importy, sygnały CLI i dekoratory tras. To pomocnicza ekstrakcja liniowa, nie wynik AST; pełny scanner i jego indeks pozostają NOT_RUN.
 
-**Wynik indeksu (ekstrakcja tekstowa):** 100/100 plików; 804 rozpoznane publiczne symbole (klasy, top-level funkcje i publiczne metody klas); 1 131 bezpośrednich referencji importów rozpoznanych liniowo; sygnały CLI w 61 plikach; 0 wykrytych dekoratorów tras HTTP. „Sygnał CLI” nie oznacza samodzielnego entrypointu, a zero tras nie dowodzi braku runtime-generated routes.
+**Wynik indeksu (ekstrakcja tekstowa):** 100/100 plików; 879 rozpoznanych publicznych symboli i kwalifikowanych funkcji zagnieżdżonych; 1 131 bezpośrednich referencji importów; sygnały CLI w 61 plikach; 0 wykrytych dekoratorów tras HTTP. Po korekcie zakresów parser nie liczy symboli prywatnych, ale zachowuje ich zakres dla poprawnego kwalifikowania potomków. „Sygnał CLI” nie oznacza samodzielnego entrypointu, a zero tras nie dowodzi braku runtime-generated routes.
 
 | Plik | Blob SHA | Publiczne symbole modułu/klas | Bezpośrednie importy | CLI | Dekoratory API |
 |---|---|---|---|---|---|
