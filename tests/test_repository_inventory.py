@@ -207,5 +207,57 @@ class RepositoryInventoryTests(unittest.TestCase):
         self.assertEqual(result["summary"]["shell_scripts"], 1)
 
 
+    def test_extracts_click_and_typer_commands_and_options(self):
+        result = analyze_files({
+            "tools/cli.py": (
+                "import click\\n"
+                "@click.command()\\n"
+                "@click.option('--region')\\n"
+                "def sync():\\n"
+                "    return None\\n"
+                "app = object()\\n"
+                "@app.command('serve')\\n"
+                "def start_server():\\n"
+                "    return None\\n"
+            ),
+        })
+        cli = result["cli"][0]
+        commands = {(item["name"], item["kind"]) for item in cli["commands"]}
+        self.assertIn(("sync", "command"), commands)
+        self.assertIn(("serve", "command"), commands)
+        self.assertTrue(any(
+            item["options"] == ["--region"] and item["kind"] == "option"
+            for item in cli["arguments"]
+        ))
+
+    def test_detects_api_route_methods_and_websocket_routes(self):
+        result = analyze_files({
+            "atlas/api.py": (
+                "router = object()\\n"
+                "@router.api_route('/items', methods=['GET', 'POST'])\\n"
+                "async def items():\\n"
+                "    return None\\n"
+                "@router.websocket('/socket')\\n"
+                "async def socket():\\n"
+                "    return None\\n"
+            ),
+        })
+        self.assertEqual(result["summary"]["api_routes"], 2)
+        by_path = {item["path"]: item for item in result["api_routes"]}
+        self.assertEqual(by_path["/items"]["methods"], ["GET", "POST"])
+        self.assertEqual(by_path["/socket"]["method"], "WEBSOCKET")
+
+    def test_rejects_duplicate_normalized_paths_and_windows_paths(self):
+        with self.assertRaises(InventoryError):
+            analyze_files({
+                "atlas//core.py": "VALUE = 1\\n",
+                "atlas/core.py": "VALUE = 2\\n",
+            })
+        with self.assertRaises(InventoryError):
+            analyze_files({"C:\\\\outside.py": "VALUE = 1\\n"})
+        with self.assertRaises(InventoryError):
+            analyze_files({"atlas\\\\core.py": "VALUE = 1\\n"})
+
+
 if __name__ == "__main__":
     unittest.main()
