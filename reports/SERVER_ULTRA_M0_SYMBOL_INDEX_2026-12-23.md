@@ -2,9 +2,11 @@
 
 **Data:** 2026-12-23  
 **Repozytorium:** `mojealterego/Server` · **branch:** `main`  
-**Porównanie z `main`:** 96 wcześniej zinwentaryzowanych blobów ma identyczne SHA jak snapshot `main` `847f01a6d041d2a7edb9bba95386c2bcf4d3d420`; cztery ostatnie moduły pobrano bezpośrednio z tego samego HEAD. `git tree` zwróciło `truncated=false`.  
-**Zakres:** wszystkie 100 ścieżek Python poza `tests/` w snapshotcie `main` `847f01a6d041d2a7edb9bba95386c2bcf4d3d420`.  
+**Zweryfikowany HEAD `main`:** `3bedc076afbbecf28bf095207540ccfbfeb58603`; 100/100 wierszy symboli ma blob SHA identyczny z drzewem tego commita. `git tree` zwróciło `truncated=false`.  
+**Zakres:** wszystkie 100 ścieżek Python poza `tests/` w snapshotcie `main` `3bedc076afbbecf28bf095207540ccfbfeb58603`.  
 **Metoda:** ręczny indeks źródłowy oparty na deklaracjach tekstowych; wskazuje SHA blobu, klasy/funkcje na module i metodach klas, importy, sygnały CLI i dekoratory tras. To materiał pomocniczy; pełny AST scanner jest bardziej kompletny i jego indeks nie został uruchomiony.
+
+**Wynik indeksu (ekstrakcja tekstowa):** 100/100 plików; 804 rozpoznane publiczne symbole (klasy, top-level funkcje i publiczne metody klas); 1 131 bezpośrednich referencji importów rozpoznanych liniowo; sygnały CLI w 61 plikach; 0 wykrytych dekoratorów tras HTTP. „Sygnał CLI” nie oznacza samodzielnego entrypointu, a zero tras nie dowodzi braku runtime-generated routes.
 
 | Plik | Blob SHA | Publiczne symbole modułu/klas | Bezpośrednie importy | CLI | Dekoratory API |
 |---|---|---|---|---|---|
