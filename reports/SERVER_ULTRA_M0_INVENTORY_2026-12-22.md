@@ -206,14 +206,14 @@ The static scanner implementation now has broader source coverage, but **M0 rema
 
 Current source snapshot checked after the source-symbol inventory was created:
 
-- `main` HEAD at verification: `3bedc076afbbecf28bf095207540ccfbfeb58603`.
+- `main` HEAD at verification: `e103142430d52b3fb3db6f0cc785879f6adf7e4f`.
 - Complete Git tree response: `truncated=false`; 388 entries = 372 files + 16 directories.
 - Python files: 228 total, including 128 test modules and 100 non-test Python source modules.
 - Current top-level tree counts: `atlas/` 63, `catalog/` 7, `cloud/` 3, `docs/` 73, `examples/` 5, `reports/` 29, `samples/` 1, `scripts/` 1, `termux/` 14, `tests/` 128, `tools/` 26, `vps/` 20 and 18 root entries.
 
 A separate [static Python source symbol/import index](SERVER_ULTRA_M0_SYMBOL_INDEX_2026-12-23.md) now enumerates all 100 non-test Python files. Every one of its 100 recorded blob SHAs was compared to the pinned source tree; there were no missing paths, extra paths or SHA mismatches.
 
-The index's line-oriented static extraction counted 804 public class/function/method names, 1,131 direct import references, CLI markers in 61 files and zero detected HTTP route decorators. These are source-declaration counts from a manual textual pass. They do not prove complete AST semantics, runtime call reachability, generated routes, dynamically registered CLI commands or test coverage.
+The corrected scope-aware line-oriented static extraction counted 879 public class/function/method names, 1,131 direct import references, CLI markers in 61 files and zero detected HTTP route decorators. These are source-declaration counts from a manual textual pass. They do not prove complete AST semantics, runtime call reachability, generated routes, dynamically registered CLI commands or test coverage.
 
 The full AST scanner remains the authoritative next step for a complete normalized inventory, but its 19 committed tests and its full-tree output remain NOT_RUN. The current snapshot counts above also do not replace the historical 387-entry baseline earlier in this report; the two figures refer to different commits.
 
