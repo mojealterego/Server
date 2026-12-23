@@ -141,10 +141,10 @@ Poniższe punkty z Roadmapy dotyczą wszystkich TOR-ów. Kod/test wskazuje obecn
 
 ## 5. Status
 
-M0 **OPEN**. Macierz jest statycznym szkieletem traceability zidentyfikowanych modułów i testów. Pełny AST inventory, wykonanie testów, clean checkout, verifier, aktualny fingerprint i kompletna weryfikacja zagrożeń pozostają otwarte. M1/U1 nie rozpoczyna się przed zamknięciem krytycznych bramek M0.
+M0 **OPEN — niezaliczone**. Macierz zawiera 42 granularne podobszary TOR A–N i 7 bram przekrojowych 4.1–4.7; wszystkie wskazane ścieżki źródłowe i testowe sprawdzono względem Git tree. Ręczny indeks obejmuje 100/100 pozatestowych modułów Python i zgodne SHA, ale jest ekstrakcją tekstową, nie pełnym AST ani testem zachowania. Pełny AST inventory, 19 testów skanera, schema-ID index dla całego checkoutu, clean checkout, `tools/verify.py`, pełna regresja, fresh fingerprint i kompletna weryfikacja zagrożeń pozostają NOT_RUN/BLOCKED. Nie rozpocząć M1/U1 przed przejściem wszystkich krytycznych bramek M0 dowodem.
 
 
-## 4. M0 — aktualne zmiany źródłowe (2026-12-23)
+## 6. M0 — aktualne zmiany źródłowe (2026-12-23)
 
 Skaner inwentaryzacji został rozszerzony przed pełnym uruchomieniem:
 
@@ -157,7 +157,7 @@ Jest to dowód istnienia kodu i definicji testów, nie wynik ich uruchomienia. �
 
 Statyczny AST nie dowodzi tras generowanych dynamicznie, rejestracji pluginów w runtime, refleksji, importów dynamicznych ani semantycznego pokrycia testami. Graf importów i mapowanie testów są wskazówką do śledzenia, nie dowodem pokrycia.
 
-## 5. M0 — rozstrzygnięcie powtórzenia ID kontraktu
+## 7. M0 — rozstrzygnięcie powtórzenia ID kontraktu
 
 Rejestr kontraktów wykazuje dwa wiersze z `omega.dint_calibration_dataset.v2`. Odczytano i porównano trzy źródła:
 
@@ -169,7 +169,7 @@ Oba wiersze wskazują zatem ten sam kontrakt, nie dwa schematy ani konflikt defi
 
 Rozstrzygnięcie jest statyczne. Testy kontraktów, uruchomienie walidatora JSON Schema i generacja pełnego schema-ID index pozostają NOT_RUN.
 
-## 6. Bieżący snapshot inwentaryzacji i spójność SHA (2026-12-23)
+## 8. Bieżący snapshot inwentaryzacji i spójność SHA (2026-12-23)
 
 - main HEAD przy sprawdzeniu: 3bedc076afbbecf28bf095207540ccfbfeb58603; Git tree API zwróciło truncated=false.
 - Drzewo zawiera 388 wpisów: 372 pliki i 16 katalogów; 228 plików Python, z czego 128 w tests/ i 100 poza tests/.
