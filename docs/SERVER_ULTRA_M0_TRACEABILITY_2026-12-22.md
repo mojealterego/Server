@@ -40,9 +40,9 @@ Ten graf przedstawia zależności architektoniczne z Roadmapy, nie wszystkie rze
 
 | M0 wymaganie | Aktualna implementacja / dokument | Testy / artefakty | Stan |
 |---|---|---|---|
-| Inwentaryzacja plików i modułów | Git tree API; tools/repository_inventory.py | tests/test_repository_inventory.py; reports/SERVER_ULTRA_M0_INVENTORY_2026-12-22.md | PARTIAL_SOURCE; skaner/testy nieuruchomione; wygenerowany indeks AST NOT_RUN |
-| Inwentaryzacja publicznych symboli, CLI, API i schema IDs | tools/repository_inventory.py (AST, argparse, Click/Typer-compatible command/option decorators, HTTP api_route/websocket routes, literal methods, normalized path validation, schema-ID index + plik/linia) | 19 test cases w tests/test_repository_inventory.py | IMPLEMENTED_SOURCE / NOT_RUN; rozszerzono statyczne rozpoznawanie CLI/API i walidację ścieżek; ręcznie sprawdzono 63 atlas + 23 tools + 10 Termux źródeł, lecz brak wygenerowanego pełnego raportu symboli i schema-ID index |
-| Graf zależności i matrix requirement→code→test→evidence | Niniejsza macierz; statyczne import references | tools/repository_inventory.py ma generować import edges i test-import map | PARTIAL; graf architektoniczny istnieje, graf pełnych wywołań/importów NOT_RUN |
+| Inwentaryzacja plików i modułów | Git tree API; tools/repository_inventory.py; reports/SERVER_ULTRA_M0_SYMBOL_INDEX_2026-12-23.md | tests/test_repository_inventory.py; reports/SERVER_ULTRA_M0_INVENTORY_2026-12-22.md | PARTIAL_SOURCE; pełne tree paths zweryfikowane dla snapshotu; manualny indeks 100/100 pozatestowych modułów Python jest dostępny; pełny AST inventory i testy skanera NOT_RUN |
+| Inwentaryzacja publicznych symboli, CLI, API i schema IDs | tools/repository_inventory.py; reports/SERVER_ULTRA_M0_SYMBOL_INDEX_2026-12-23.md (100 pozatestowych modułów, 100/100 blob SHA zgodnych z HEAD) | 19 test cases w tests/test_repository_inventory.py | PARTIAL_SOURCE / NOT_RUN; indeks tekstowy wyliczył 804 symbole, 1 131 import references i 61 plików z CLI signals; pełny AST index (w tym metody, dynamic imports, API/CLI declaration resolution i schema-ID line index) i 19 testów nadal NOT_RUN |
+| Graf zależności i matrix requirement→code→test→evidence | Niniejsza macierz; 1 131 referencji importów w statycznym indeksie źródeł | tools/repository_inventory.py ma generować import edges i test-import map | PARTIAL; graf architektoniczny i surowy indeks importów istnieją; pełny AST import graph, test-import mapping i runtime call graph NOT_RUN |
 | Kontrakty / formaty / wersje | docs/SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md; schema IDs w atlas i catalog | test suites przypisane w rejestrze | PARTIAL; statycznie potwierdzono powtórzenie `omega.dint_calibration_dataset.v2` jako tego samego kontraktu w §1/§1A (bez konfliktu; §1 kanoniczny); pełna walidacja JSON Schema NOT_RUN |
 | Clean checkout + tools/verify.py | tools/verify.py, tools/verify.sh | reports/verification.json (historyczne źródło, nieaktualizować bez wykonania) | BLOCKED / NOT_RUN: DNS github.com uniemożliwił clean clone |
 | Aktualny verification report + fresh fingerprint | tools/verify.py, tools/package.py, tools/release_fingerprint.py | reports/verification.json, SHA256SUMS | BLOCKED / NOT_RUN; nie wolno przepisywać historycznego PASS do nowego snapshotu |
@@ -105,3 +105,11 @@ Rejestr kontraktów wykazuje dwa wiersze z `omega.dint_calibration_dataset.v2`. 
 Oba wiersze wskazują zatem ten sam kontrakt, nie dwa schematy ani konflikt definicji. Wpis §1 rejestru jest kanoniczny; wiersz §1A został zachowany, ale jawnie oznaczony jako powtórzone odwołanie. Legacy `omega.dint_calibration_dataset.v1` pozostaje odrębnym kontraktem i nie jest scalany z v2.
 
 Rozstrzygnięcie jest statyczne. Testy kontraktów, uruchomienie walidatora JSON Schema i generacja pełnego schema-ID index pozostają NOT_RUN.
+
+## 6. Bieżący snapshot inwentaryzacji i spójność SHA (2026-12-23)
+
+- main HEAD przy sprawdzeniu: 3bedc076afbbecf28bf095207540ccfbfeb58603; Git tree API zwróciło truncated=false.
+- Drzewo zawiera 388 wpisów: 372 pliki i 16 katalogów; 228 plików Python, z czego 128 w tests/ i 100 poza tests/.
+- reports/SERVER_ULTRA_M0_SYMBOL_INDEX_2026-12-23.md zawiera 100/100 pozatestowych modułów Python. Każdy zapisany blob SHA został porównany z drzewem main i dopasował się; brak brakujących, nadmiarowych lub zmienionych ścieżek w zakresie indeksu.
+- Ekstrakcja tekstowa indeksu: 804 nazwy publicznych klas/funkcji/metod, 1 131 bezpośrednich referencji importów, 61 plików ze wskaźnikami CLI, 0 wykrytych dekoratorów tras HTTP. Są to liczby deklaracji rozpoznanych metodą tekstową, nie metryki pokrycia, wywołań ani runtime readiness.
+- Pełny AST inventory, 19 testów tests/test_repository_inventory.py, wygenerowany schema_id_index, pełna macierz wymagań/testów, tools/verify.py i świeży fingerprint nadal NOT_RUN/BLOCKED.
