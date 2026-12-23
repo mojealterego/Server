@@ -78,7 +78,7 @@ After the original path snapshot, the following source and test artifacts were a
 - `tools/repository_inventory.py` — offline tracked-file inventory with bounded no-follow reads, SHA-256 file records, Python AST symbols, internal import edges, argparse command/argument inventory, decorated HTTP route detection, test case and test-import mapping, versioned schema-ID extraction and cross-file location index, documentation/configuration/shell inventories, and syntax-error reporting.
 - `tests/test_repository_inventory.py` — initially 16 committed tests covering symbols, sync/async methods, imports, argparse CLI, routes, test mapping, syntax errors, unsafe paths, deterministic hashes, binary assets, tracked Git files, symlink/hardlink refusal, atomic no-overwrite output, and file categories. The 2026-12-23 M0 hardening increment added 3 cases (Click/Typer-compatible CLI decorators, extended HTTP route methods/websocket, and normalized path collision/Windows path rejection), bringing the suite to 19 methods. A further 2026-12-23 security increment added two cases for symlinked output-parent rejection and parent traversal rejection, bringing the current suite to 21 methods.
 
-The scanner reads tracked files from a clean Git checkout and handles binary assets without attempting UTF-8 decoding. It extracts schema IDs matching the repository versioned namespaces, groups their file/line locations, and reports IDs occurring in multiple files for subsequent duplicate/conflict review. It does not execute application code or tests. The 2026-12-23 hardening also records Click/Typer-compatible CLI decorators, additional HTTP route forms/methods, and stricter path normalization. The current 22-method test module has **not** been invoked by the repository runner. An isolated local harness ran 15 scanner scenarios against an earlier analyzer before schema-ID extraction and later CLI/API/path changes: 15/15 passed. That earlier harness is not evidence for the current scanner or current 22 test methods. The latest scanner output has **not** been generated on the full Server checkout; neither the committed test module nor the full repository verifier has been run. Thus current scanner tests, generated full M0 inventory and complete M0 remain NOT_RUN/OPEN.
+The scanner reads tracked files from a clean Git checkout and handles binary assets without attempting UTF-8 decoding. It extracts schema IDs matching the repository versioned namespaces, groups their file/line locations, and reports IDs occurring in multiple files for subsequent duplicate/conflict review. It does not execute application code or tests. The 2026-12-23 hardening also records Click/Typer-compatible CLI decorators, additional HTTP route forms/methods, stricter path normalization, fail-closed no-follow output publishing, and package-initializer relative imports. The current 22-method test module has **not** been invoked by the repository runner. An isolated local harness ran 15 scanner scenarios against an earlier analyzer before schema-ID extraction and later CLI/API/path changes: 15/15 passed. That earlier harness is not evidence for the current scanner or current 22 test methods. The latest scanner output has **not** been generated on the full Server checkout; neither the committed test module nor the full repository verifier has been run. Thus current scanner tests, generated full M0 inventory and complete M0 remain NOT_RUN/OPEN.
 
 ## Additional M0 artifacts committed after the initial inventory
 
@@ -187,35 +187,33 @@ The source inventory scanner and its tests were extended after the historical ba
 - `tools/repository_inventory.py` now records statically resolvable Click/Typer-compatible `command`, `group`, `callback`, `option` and `argument` decorators, rather than only flagging the file as a CLI.
 - Decorated HTTP route extraction now recognizes `api_route`, `websocket`, `websocket_route`, `options`, `head` and `trace`, and extracts literal `methods=[...]` declarations where available.
 - The in-memory analyzer rejects Windows drive-qualified/backslash paths and duplicate paths after POSIX normalization. This prevents ambiguous inventory keys and cross-platform path interpretation.
-- `tests/test_repository_inventory.py` now contains 19 test methods, including new cases for CLI decorators/options, API route methods/websocket routes, and path normalization.
+- The first scanner expansion added three cases for Click/Typer-compatible decorators, API route methods/websocket routes, and path normalization, taking the historical suite from 16 to 19 methods. Subsequent security/output tests and package-initializer import coverage raised the current suite to 22 methods.
 
 ### Verification status
 
-- Updated source blob: `tools/repository_inventory.py` — `6edb25a2675846306a59bdfd5f32f516c2911531`.
-- Updated test blob: `tests/test_repository_inventory.py` — `7b54f76f35fe7c78f66e63e09e821d9d8fd121e2`.
-- Changes are committed to `main`; no local execution result is claimed.
-- The 19 committed tests, latest analyzer, full `tools/verify.py`, generated full-tree inventory and release fingerprint remain **NOT_RUN**. The execution gateway has no registered GDP nodes, and this runner cannot resolve `github.com` for a clean checkout.
+- Intermediate scanner expansion blobs (19-test stage): `tools/repository_inventory.py` `6edb25a2675846306a59bdfd5f32f516c2911531`, `tests/test_repository_inventory.py` `7b54f76f35fe7c78f66e63e09e821d9d8fd121e2`. Later output-safety and package-import fixes superseded those blobs; the latest SHAs are in the final hardening section below. No local execution result is claimed.
+- The current 22 committed tests, latest analyzer, full `tools/verify.py`, generated full-tree inventory and release fingerprint remain **NOT_RUN**. The execution gateway has no registered GDP nodes, and this runner cannot resolve `github.com` for a clean checkout.
 - Static extraction still cannot prove runtime-generated commands/routes, dynamically registered plugins, reflection-based routes or semantic test coverage. The emitted import/test map remains a traceability hint, not a coverage proof.
 
 ### Updated M0 interpretation
 
-The static scanner implementation now has broader source coverage, but **M0 remains OPEN**. The next acceptance step is to execute all 19 scanner tests and generate the full inventory on the exact current clean `main` checkout, then run `python tools/verify.py`, classify every failure, and generate the matching fresh source fingerprint. No M1/U1 implementation is started before these gates close.
+The static scanner implementation now has broader source coverage, but **M0 remains OPEN**. The next acceptance step is to execute all 22 scanner tests and generate the full inventory on an exact clean `main` checkout, then run `python tools/verify.py`, classify every failure, and generate the matching fresh source fingerprint. No M1/U1 implementation is started before these gates close.
 
 
-## Current M0 tree and static module-symbol inventory (2026-12-23)
+## Pinned M0 tree and static module-symbol inventory (2026-12-23)
 
-Current source snapshot checked after the source-symbol inventory was created:
+Source snapshot used for the static index and blob comparison:
 
-- `main` HEAD at verification: `e103142430d52b3fb3db6f0cc785879f6adf7e4f`.
+- `main` source snapshot: `d4895bbd63da140684e1cb11bae134c9385e0b71` (the subsequent commits in this report only updated M0 evidence documents).
 - Complete Git tree response: `truncated=false`; 388 entries = 372 files + 16 directories.
 - Python files: 228 total, including 128 test modules and 100 non-test Python source modules.
 - Current top-level tree counts: `atlas/` 63, `catalog/` 7, `cloud/` 3, `docs/` 73, `examples/` 5, `reports/` 29, `samples/` 1, `scripts/` 1, `termux/` 14, `tests/` 128, `tools/` 26, `vps/` 20 and 18 root entries.
 
 A separate [static Python source symbol/import index](SERVER_ULTRA_M0_SYMBOL_INDEX_2026-12-23.md) now enumerates all 100 non-test Python files. Every one of its 100 recorded blob SHAs was compared to the pinned source tree; there were no missing paths, extra paths or SHA mismatches.
 
-The corrected scope-aware line-oriented static extraction counted 879 public class/function/method names, 1,131 direct import references, CLI markers in 61 files and zero detected HTTP route decorators. These are source-declaration counts from a manual textual pass. They do not prove complete AST semantics, runtime call reachability, generated routes, dynamically registered CLI commands or test coverage.
+The corrected scope-aware line-oriented static extraction counted 879 public-named declarations with lexical qualification (classes, functions and nested functions/methods), 1,131 direct import references, CLI markers in 61 files and zero detected HTTP route decorators. These are source-declaration counts from a manual textual pass. They do not prove complete AST semantics, runtime call reachability, generated routes, dynamically registered CLI commands or test coverage.
 
-The full AST scanner remains the authoritative next step for a complete normalized inventory, but its 19 committed tests and its full-tree output remain NOT_RUN. The current snapshot counts above also do not replace the historical 387-entry baseline earlier in this report; the two figures refer to different commits.
+The full AST scanner remains the authoritative next step for a complete normalized inventory, but its 22 committed tests and its full-tree output remain NOT_RUN. The current snapshot counts above also do not replace the historical 387-entry baseline earlier in this report; the two figures refer to different commits.
 
 ## Inventory output publication hardening (2026-12-23)
 
