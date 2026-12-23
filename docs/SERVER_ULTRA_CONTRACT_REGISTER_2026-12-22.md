@@ -1,6 +1,6 @@
 # Server Ultra — rejestr kontraktów, formatów i wersji (M0)
 
-**Data przeglądu:** 2026-12-22  
+**Data przeglądu:** 2026-12-23  
 **Repozytorium:** mojealterego/Server  
 **Branch:** main  
 **Zakres:** kontrakty i formaty wykryte w aktualnych źródłach Server; statyczny audyt źródeł, bez uruchomienia testów.
@@ -165,8 +165,8 @@ Identyfikatory znalezione w benchmarkach i symulacjach są zachowywane w inwenta
 
 - Statyczne odczyty źródeł i katalogów: wykonane dla wskazanych pozycji powyżej.
 - JSON katalogi i schema documents: narzędzie GitHub zwróciło ich zawartość jako poprawne struktury JSON; pełna walidacja JSON Schema przez lokalny validator: NOT_RUN.
-- `tools/repository_inventory.py` ma ekstraktor ID schematów `omega.*.vN` i `server.*.vN`, ze wskazaniem plik/linia oraz grupowaniem wystąpień wieloplikowych. Pełny `schema_id_index` dla całego checkoutu nie został wygenerowany; ekstraktor i nowy test pozostają NOT_RUN w najnowszym repozytorium.
-- Ręczny rejestr obejmuje identyfikatory potwierdzone w odczytanych modułach i wynikach code search. Nie jest jeszcze dowodem kompletności wszystkich schematów w drzewie; rozstrzygnięcie powtórzeń/kompatybilności wymaga wygenerowanego indeksu i analizy semantyki każdego właściciela.
+- `tools/repository_inventory.py` ma ekstraktor ID schematów `omega.*.vN` i `server.*.vN`, ze wskazaniem plik/linia oraz grupowaniem wystąpień wieloplikowych. Statyczny analizator rozszerzono również o deklaracje Click/Typer-compatible CLI, dodatkowe dekoratory HTTP oraz walidację znormalizowanych ścieżek. `tests/test_repository_inventory.py` zawiera obecnie 19 metod testowych; wszystkie pozostają NOT_RUN na najnowszym źródle. Pełny `schema_id_index` dla całego checkoutu nie został wygenerowany.
+- Ręczny rejestr obejmuje identyfikatory potwierdzone w odczytanych modułach i wynikach code search. Powtórzenie `omega.dint_calibration_dataset.v2` pomiędzy §1 i §1A zostało rozstrzygnięte jako powtórzenie dokumentacyjne tego samego kontraktu: jedna stała w `atlas/dint_calibration.py`, jedna wartość `const` w `catalog/dint_calibration_v2.schema.json` i ten sam zestaw testów. Wpis §1 jest kanoniczny, a §1A jawnie oznaczono jako powtórzone odwołanie; legacy v1 pozostaje odrębny. Nie dowodzi to kompletności wszystkich schematów w drzewie — wymagany jest wygenerowany indeks i analiza semantyki każdego właściciela.
 - Contract tests w tym środowisku: NOT_RUN.
 - Full tools/verify.py: BLOCKED / NOT_RUN z powodu niemożności utworzenia clean checkout (DNS github.com).
 - Zgodność całego ekosystemu międzyrepozytoryjnego: NOT_QUALIFIED.
