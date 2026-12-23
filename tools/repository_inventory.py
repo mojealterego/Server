@@ -39,8 +39,14 @@ def _module_name(path: str) -> str | None:
 
 def _open_tracked_file(root: Path, parts: tuple[str, ...]) -> int:
     """Open a tracked file while refusing symlinks in every path component."""
-    if not parts or not hasattr(os, "supports_dir_fd") or os.open not in os.supports_dir_fd:
-        raise InventoryError("Safe dir_fd file opening is not supported on this platform")
+    if (
+        not parts
+        or not hasattr(os, "supports_dir_fd")
+        or os.open not in os.supports_dir_fd
+        or not hasattr(os, "O_NOFOLLOW")
+        or not hasattr(os, "O_DIRECTORY")
+    ):
+        raise InventoryError("Safe no-follow dir_fd file opening is not supported on this platform")
     directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
     directory_flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
     file_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
@@ -495,7 +501,11 @@ def _write_new(path: Path, content: str) -> None:
     if ".." in target.parts:
         raise InventoryError("Output path traversal is not allowed")
     required = (os.open, os.mkdir, os.link, os.unlink)
-    if not all(operation in os.supports_dir_fd for operation in required):
+    if (
+        not all(operation in os.supports_dir_fd for operation in required)
+        or not hasattr(os, "O_NOFOLLOW")
+        or not hasattr(os, "O_DIRECTORY")
+    ):
         raise InventoryError("Atomic no-follow output is not supported on this platform")
 
     directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
