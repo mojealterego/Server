@@ -171,6 +171,16 @@ Identyfikatory znalezione w benchmarkach i symulacjach są zachowywane w inwenta
 - Legacy `omega.dint_calibration_dataset.v1` jest osobnym kontraktem i nie jest duplikatem v2.
 - To kontrola unikalności wpisów dokumentu, nie pełny dowód, że w całym repozytorium nie istnieją nieujęte schema IDs. Pełny `schema_id_index` wygenerowany z clean checkout nadal NOT_RUN.
 
+
+
+### 5.2. Syntaktyczna kontrola plików JSON (snapshot main 2026-12-23)
+
+Pobrano wszystkie 14 śledzonych plików `.json` z drzewa `main` i wykonano parsowanie JSON:
+
+- Wynik: **14/14 poprawnych składniowo**, 0 błędów parsowania, 0 błędów pobrania.
+- Zakres obejmował 7 plików `catalog/`, 5 `examples/` i 2 `reports/`.
+- Występują wśród nich: `catalog/dint_calibration_v2.schema.json`, `catalog/drive_inventory.json`, `catalog/hcp_artifact_requirements.json`, `catalog/model_roles.json`, `catalog/neuro_model_registry.json`, `catalog/nvidia_vgpu_lifecycle.json`, `catalog/server_ultra_repositories.json`, przykłady pipeline/phase oraz raporty PHASESHIFT i host verification.
+- Ta kontrola potwierdza tylko składnię JSON. **Nie uruchomiono walidatora JSON Schema** ani semantycznych contract tests, nie potwierdzono poprawności wszystkich pól, wartości, pochodzenia danych, licencji ani zgodności między modułami. Walidacja JSON Schema i contract suite pozostają `NOT_RUN`.
 ## 5. Stan dowodowy
 
 - Statyczne odczyty źródeł i katalogów: wykonane dla wskazanych pozycji powyżej.
