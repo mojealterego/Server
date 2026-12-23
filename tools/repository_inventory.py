@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
+import secrets
 import stat
 from collections import Counter, defaultdict
 from typing import Any
@@ -479,25 +479,97 @@ def analyze_files(files: dict[str, Any]) -> dict[str, Any]:
 
 
 def _write_new(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists() or path.is_symlink():
-        raise InventoryError(f"Refusing to overwrite an existing output: {path}")
-    fd, temporary = tempfile.mkstemp(prefix=".inventory-", dir=path.parent)
+    """Atomically publish a new output without following symlinked parents.
+
+    Parent directories are created one component at a time through directory
+    descriptors. The final file appears only after the complete temporary file
+    has been fsynced and hard-linked into place; existing outputs are never
+    replaced.
+    """
+    raw_path = Path(path)
+    if not raw_path.is_absolute() and ".." in raw_path.parts:
+        raise InventoryError("Output path traversal is not allowed")
+    if "\\" in str(raw_path) or not raw_path.name or raw_path.name in {".", ".."}:
+        raise InventoryError("Output path must use a normalized file name")
+    target = raw_path if raw_path.is_absolute() else Path.cwd() / raw_path
+    if ".." in target.parts:
+        raise InventoryError("Output path traversal is not allowed")
+    required = (os.open, os.mkdir, os.link, os.unlink)
+    if not all(operation in os.supports_dir_fd for operation in required):
+        raise InventoryError("Atomic no-follow output is not supported on this platform")
+
+    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    directory_flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    file_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    file_flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+
+    directory_fd = -1
+    temporary_fd = -1
+    temporary_name: str | None = None
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.link(temporary, path)
-    except FileExistsError as exc:
-        raise InventoryError(f"Output appeared during write: {path}") from exc
-    except OSError as exc:
-        raise InventoryError(f"Could not publish inventory output: {path}") from exc
-    finally:
+        directory_fd = os.open(target.anchor, directory_flags)
+        for component in target.parts[1:-1]:
+            if component in {"", ".", ".."}:
+                raise InventoryError("Output path contains an unsafe component")
+            try:
+                os.mkdir(component, 0o700, dir_fd=directory_fd)
+            except FileExistsError:
+                pass
+            child_fd = os.open(component, directory_flags, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = child_fd
+
+        for _ in range(32):
+            candidate = f".inventory-{secrets.token_hex(12)}"
+            try:
+                temporary_fd = os.open(candidate, file_flags, 0o600, dir_fd=directory_fd)
+                temporary_name = candidate
+                break
+            except FileExistsError:
+                continue
+        if temporary_fd < 0 or temporary_name is None:
+            raise InventoryError("Could not allocate a unique inventory temporary file")
+
+        data = content.encode("utf-8")
+        view = memoryview(data)
+        while view:
+            written = os.write(temporary_fd, view)
+            if written <= 0:
+                raise InventoryError("Short write while creating inventory output")
+            view = view[written:]
+        os.fsync(temporary_fd)
+        os.close(temporary_fd)
+        temporary_fd = -1
+
         try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
+            os.link(
+                temporary_name,
+                target.name,
+                src_dir_fd=directory_fd,
+                dst_dir_fd=directory_fd,
+                follow_symlinks=False,
+            )
+        except FileExistsError as exc:
+            raise InventoryError(f"Refusing to overwrite an existing output: {target}") from exc
+        os.unlink(temporary_name, dir_fd=directory_fd)
+        temporary_name = None
+        os.fsync(directory_fd)
+    except InventoryError:
+        raise
+    except OSError as exc:
+        raise InventoryError(f"Could not safely publish inventory output: {target}") from exc
+    finally:
+        if temporary_fd >= 0:
+            os.close(temporary_fd)
+        if temporary_name is not None and directory_fd >= 0:
+            try:
+                os.unlink(temporary_name, dir_fd=directory_fd)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                pass
+        if directory_fd >= 0:
+            os.close(directory_fd)
 
 
 def main(argv: list[str] | None = None) -> int:
