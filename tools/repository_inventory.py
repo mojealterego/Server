@@ -132,8 +132,15 @@ def _tracked_files(root: Path) -> dict[str, bytes]:
     return files
 
 
-def _internal_imports(tree: ast.AST, module: str, known: set[str]) -> list[str]:
-    package = module.rpartition(".")[0]
+def _internal_imports(
+    tree: ast.AST,
+    module: str,
+    known: set[str],
+    *,
+    is_package_init: bool = False,
+) -> list[str]:
+    """Resolve absolute and relative references, including package __init__.py files."""
+    package = module if is_package_init else module.rpartition(".")[0]
     found: set[str] = set()
 
     def add(candidate: str) -> None:
@@ -163,7 +170,7 @@ def _internal_imports(tree: ast.AST, module: str, known: set[str]) -> list[str]:
                 candidate = ".".join(base)
             else:
                 candidate = node.module or ""
-            if candidate:
+            if candidate and candidate != module:
                 add(candidate)
             for alias in node.names:
                 if candidate:
@@ -403,7 +410,12 @@ def analyze_files(files: dict[str, Any]) -> dict[str, Any]:
                 "commands": visitor.cli_commands,
                 "arguments": visitor.cli_arguments,
             })
-        for imported in _internal_imports(tree, module, modules):
+        for imported in _internal_imports(
+            tree,
+            module,
+            modules,
+            is_package_init=Path(path).name == "__init__.py",
+        ):
             imports.append({"from": module, "to": imported, "file": path})
 
     test_files = sorted(
