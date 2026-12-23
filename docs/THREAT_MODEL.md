@@ -27,6 +27,10 @@ Nie wykorzystuj identycznego klucza HMAC do długowiecznego publicznego udostęp
 
 ## Server Ultra — M0 aktualizacja granic zaufania (2026-12-22)
 
+### Uzupełnienie 2026-12-23 — skaner inwentaryzacji źródeł
+
+Skaner `tools/repository_inventory.py` pracuje na liście ścieżek zwróconych przez Git, ale nie importuje ani nie uruchamia analizowanych plików. Chroni odczyt przed symlinkami i hardlinkami, ogranicza rozmiar, sprawdza metadane pliku przed/po odczycie i odrzuca traversal oraz niejednoznaczne ścieżki. Jego wyniki nadal nie potwierdzają dynamicznie generowanych tras/komend ani semantycznego pokrycia testami. Najnowszy scanner i 19 testów pozostają NOT_RUN; nie używać inventory jako release attestation.
+
 Poniższe uzupełnienie wiąże ryzyka z aktualnymi komponentami źródłowymi i nie podnosi ich statusu do kwalifikacji produkcyjnej.
 
 | Granica / komponent | Zagrożenie | Obecna kontrola potwierdzona w źródłach | Ryzyko resztkowe / bramka |
@@ -43,6 +47,7 @@ Poniższe uzupełnienie wiąże ryzyka z aktualnymi komponentami źródłowymi i
 | Android / Termux | Przejęcie usługi LAN, lokalne wyczerpanie RAM/termika, błędna ocena możliwości sprzętu | Loopback domyślnie, opt-in private IPv4, supervisor, lokalny resource arbiter i bounded process handling | Aplikacja Termux nie ma automatycznie roota ani pełnego dostępu do NPU/kernel. Fizyczny S24 Ultra i inne urządzenia nie są zakwalifikowane przez source tests. |
 | Multimodal data / scientific inputs | Błędne jednostki, osie, synchronizacja, provenance lub nieuprawnione dane biologiczne | Wersjonowane modality descriptors, digest fields, authorization envelope i ścisła walidacja metadanych | Status METADATA_CONTRACT_VALIDATED_NOT_RAW_DATA_VALIDATED nie potwierdza surowych danych, ich naukowej poprawności, zgody ani przydatności klinicznej. Nie używać do diagnozy ani decyzji o osobie. |
 | Release / packaging | Zmiana source wraz ze sfałszowanym raportem, wyciek danych/sekretów do ZIP | Allowlist pakowania, bounded no-follow fingerprint, before/after source pin, odmowa nieznanych plików | Lokalny fingerprint nie jest niezależnym podpisem; osoba mogąca zmienić kod i raport może przygotować spójny fałszywy pin. Wymagany niezależny signer/build i pochodzenie artefaktu. |
+| Repository inventory scanner | Złośliwy tracked path, symlink/hardlink, oversized file, zmiana treści podczas odczytu, fałszywy obraz publicznego API/CLI lub schema ID | `git ls-files -z`; stałe limity pliku/całości; `openat`/dirfd z `O_NOFOLLOW`; odrzucanie hardlinków; kontrola `fstat` przed/po odczycie; SHA-256 per plik; AST bez importowania/wykonywania analizowanego kodu; odrzucanie traversal, drive-qualified i zduplikowanych znormalizowanych ścieżek | Wymaga zaufanego checkoutu Git i poprawnego indeksu; AST nie widzi dynamic imports, runtime plugin registration, generated routes ani reflection. Lista importów/testów nie dowodzi reachability ani pokrycia. Wynik skanera jest statycznym inventory, nie attestation ani proof testów; generacja na najnowszym checkout i testy 19 metod nadal NOT_RUN. |
 | Repo integration registry | Złośliwy lub niezgodny upstream, nieaktualny HEAD, podszywanie się pod podobnie nazwane repo | Jawne host/path/default branch/HEAD snapshot i policy no-delete/no-branch | Snapshot metadata nie potwierdza API compatibility ani testów adapterów. Dwa repozytoria pozostają unresolved; nie utożsamiać nazw podobnych projektów. |
 | OMEGA MCP / device control | Tool injection, nieuprawnione komendy, nieautoryzowana zmiana na urządzeniu | Roadmapa wymaga typed registry, scopes, per-tool authorization, approvals, request bounds, redaction | OMEGA MCP pozostaje planem / NOT READY dla device control; nie wystawiać placeholder capability ani ogólnej komendy shell. |
 
