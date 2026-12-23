@@ -167,6 +167,7 @@ class RepositoryInventoryTests(unittest.TestCase):
             with self.assertRaises(InventoryError):
                 _tracked_files(root)
 
+    @unittest.skipUnless(os.name == "posix", "requires POSIX no-follow directory descriptors")
     def test_write_new_is_atomic_and_never_overwrites(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "nested" / "inventory.json"
