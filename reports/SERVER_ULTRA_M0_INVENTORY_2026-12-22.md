@@ -129,3 +129,50 @@ The GitHub tree snapshot is valid evidence of committed source paths at the stat
 | Threat model and risk register aligned with current code | OPEN | A path-level inventory is not enough to safely replace the code-level threat analysis. |
 
 **M0 is not complete.** The next permitted work is to finish the remaining M0 source analysis and resolve the verification-environment blocker. Do not start M1/U1 implementation while M0's critical gates remain open.
+
+## Source-symbol and test trace sample (commit after inventory update)
+
+The following critical files were fetched from `main` and their public top-level symbols/classes and matching test modules were enumerated. This is a bounded, explicit sample, not yet the full 226-file AST index.
+
+| Source | Public top-level functions / classes | Test evidence present in tree |
+|---|---|---|
+| `atlas/dispatch.py` | `require`, `request`, `main`; `DispatchError`, `DispatchClient`, `Coordinator`, `DispatchHandler`, `DispatchServer` | `tests/test_dispatch.py`: 14 test methods covering cross-node flow, replay, idempotency, fencing, renewal, concurrency, scheduler epochs and TLS admin limits. |
+| `atlas/capacity_fabric.py` | `require`, `integer`, `identifier`, `digest`, `normalize`, `available`, `capacity`, `geometry`, `plan`, `verify`, `probe_local`, `probe_remote`, `unique_json`, `read_json`, `main`; `PolicyError` | `tests/test_capacity_fabric.py`: 17 methods covering duplicate pools, budgets, authorization, stale telemetry, failure domains, placement, tamper, quotas, live process quota and deadlines. |
+| `atlas/distributed_authority.py` | `require`, `b64`, `number`, `main`; `AuthorityError`, `TLSGateway`, `Grant`, `Authority`, `AuthorityGuard`, `GuardedCoordinator` | `tests/test_distributed_authority.py`: 9 methods; fixture is explicitly an in-memory etcd-contract simulation, not a real etcd cluster. |
+| `atlas/mesh.py` | `fingerprint`, `server_context`, `client_context`, `recv_frame`, `send_frame`, `submit`, `main`; `MeshError`, `MeshServer`, `MeshHandler` | `tests/test_mesh.py`: 16 methods including real TLS loopback, pinning, enrollment, replay, frame limits, hostname validation, concurrency and TLS 1.2 rejection. |
+| `atlas/erasure_archive.py` | `require`, `digest`, `sign`, `verify_manifest`, `ingest`, `restore`, `repair`, `main`; `ErasureArchiveError` | `tests/test_erasure_archive.py`: 7 methods; test docstring states real on-disk AES-GCM + RS recovery, but still local test scope, not multi-host qualification. |
+| `atlas/super_brain.py` | 36 public top-level functions; classes `SuperBrainContractError`, `Variant`, `TensorGroup`, `ModalityGroup`, `NeuromodulatorState` | `tests/test_super_brain.py`: 63 methods across architecture, modulation, dendritic/router, DINT, vectorized blocks, Dale matrix, state-space, memory and reference simulations. These test mathematical/reference behavior, not pretrained model weights or distributed LLM inference. |
+| `atlas/storage_fabric.py` | `require`, `canonical`, `digest`, `sha`, `key`, `replicas`, `check_smb_alias`, `smb_reader`, `restore_generation`, `read_document`, `main`; `FabricError`, `ModelRoute`, `Fabric` | `tests/test_storage_fabric.py`: 8 methods; backend calls are injected through a callback, so this is routing/pinning contract coverage, not an actual SMBv multi-node backend test. |
+| `tools/verify.py` | `command_test`, `suite_passed`, `docker_simulation_check`, `oci_runtime_preflight_check`, `compose_checks`, `main` | `tests/test_verify_release_gate.py`: 7 methods covering empty/skipped/expected-failure suites, aggregate Compose failure and explicit Docker NOT_RUN. |
+| `tools/release_fingerprint.py` | `FingerprintError`, `fingerprint`, `verify_pin` | `tests/test_release_fingerprint.py` exists in the tree. Execution on the current checkout is still NOT_RUN. |
+
+Additional inspected source files and observed blob SHAs:
+
+| Source | Blob SHA |
+|---|---|
+| `atlas/cli.py` | `94b31b058228253ed030bb14d1e4bb4bd38794f8` |
+| `atlas/dispatch.py` | `cdb389f89b55f9e3cf74249fb2038865310bb74a` |
+| `atlas/scheduler.py` | `dea1b5d241f39b673cfd0e7adfb139d39a9e24cf` |
+| `atlas/server_ultra.py` | `b9167aaa2a3db17d1df143cb4103c7636958b102` |
+| `atlas/super_brain.py` | `bbf25f59b79273001af6caf9628968217a50a429` |
+| `atlas/storage_fabric.py` | `6eada246829f107bdc583d4b7f6d6a1b4b045850` |
+| `atlas/global_namespace.py` | `70ae7b182dd8eb454e6916fa971e74a8fc7c634e` |
+| `atlas/mesh.py` | `44093435f84163ccf2845a6bf98206f839b2756e` |
+| `atlas/dispatch_worker.py` | `6ae90037299da33a209fae4589f73b07a4532cd3` |
+| `atlas/distributed_authority.py` | `29dc9323ad8d63304b24465588314d7f0aee55f6` |
+| `atlas/edge_enrollment.py` | `6bedc4670983382955949c6cf816aa40ccf893da` |
+| `atlas/egress_gate.py` | `54688c28dbf0f06fceba17c504dca19de5944285` |
+| `atlas/erasure_archive.py` | `c9478ae656f4eed7f098a7e2cec960bc0fb91c91` |
+| `atlas/execution.py` | `02947d10f56ea30f54a302245d5ca5727e2e26ce` |
+| `atlas/capacity_fabric.py` | `107c3e7178ad9efe65cf89166470ac80f94f528b` |
+| `atlas/dint_calibration.py` | `8858dedc7b7cf32b9bea1a6ffdbb9685c9e4361b` |
+| `atlas/dint_routing.py` | `b00d065dc60e836366676c7d27fb45787da0a34e` |
+
+### Updated M0 state
+
+- Complete Git tree path inventory for the pinned snapshot: **DONE**.
+- Critical-source public symbol and test-trace sample: **DONE (sample only)**.
+- Full public-symbol/CLI/API/import graph for all source files: **OPEN**.
+- Full requirement → implementation → test → evidence traceability matrix: **OPEN**.
+- Clean checkout, verifier, full suite and fresh fingerprint: **BLOCKED / NOT_RUN** because the execution runner cannot resolve GitHub.
+- M0 overall: **OPEN**. No downstream TOR is authorized to be marked complete based on this partial evidence.
