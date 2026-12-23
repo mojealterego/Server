@@ -234,23 +234,70 @@ class _SourceVisitor(ast.NodeVisitor):
             if not isinstance(target, ast.Attribute):
                 continue
             receiver = ast.unparse(target.value) if hasattr(ast, "unparse") else ""
-            if target.attr in {"get", "post", "put", "patch", "delete", "route"}:
+
+            # FastAPI/Starlette/Flask-style static route declarations.
+            route_attributes = {
+                "get", "post", "put", "patch", "delete", "options", "head",
+                "trace", "route", "api_route", "websocket", "websocket_route",
+            }
+            if target.attr in route_attributes:
                 path = None
                 if isinstance(decorator, ast.Call) and decorator.args:
                     first = decorator.args[0]
                     if isinstance(first, ast.Constant) and isinstance(first.value, str):
                         path = first.value
                 if path is not None:
+                    methods: list[str] = []
+                    if target.attr in {"get", "post", "put", "patch", "delete", "options", "head", "trace"}:
+                        methods = [target.attr.upper()]
+                    elif isinstance(decorator, ast.Call):
+                        for keyword in decorator.keywords:
+                            if keyword.arg == "methods" and isinstance(keyword.value, (ast.List, ast.Tuple)):
+                                methods = [
+                                    item.value.upper()
+                                    for item in keyword.value.elts
+                                    if isinstance(item, ast.Constant) and isinstance(item.value, str)
+                                ]
                     self.api_routes.append({
                         "receiver": receiver,
                         "method": target.attr.upper(),
+                        "methods": methods,
                         "path": path,
                         "function": node.name,
                         "line": node.lineno,
                     })
-            if target.attr in {"command", "group"} and receiver:
-                self.cli_detected = True
 
+            # Click/Typer-compatible decorators. Record declarations rather than
+            # merely marking the file as a CLI, so the inventory exposes commands
+            # and option/argument names that can be statically resolved.
+            if receiver and target.attr in {"command", "group", "callback"}:
+                explicit_name = None
+                if isinstance(decorator, ast.Call) and decorator.args:
+                    first = decorator.args[0]
+                    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                        explicit_name = first.value
+                self.cli_commands.append({
+                    "name": explicit_name or node.name.replace("_", "-"),
+                    "kind": target.attr,
+                    "framework": "click_typer_decorator",
+                    "line": node.lineno,
+                })
+                self.cli_detected = True
+            elif receiver and target.attr in {"option", "argument"}:
+                names = []
+                if isinstance(decorator, ast.Call):
+                    names = [
+                        value.value for value in decorator.args
+                        if isinstance(value, ast.Constant) and isinstance(value.value, str)
+                    ]
+                if names:
+                    self.cli_arguments.append({
+                        "options": names,
+                        "kind": target.attr,
+                        "framework": "click_typer_decorator",
+                        "line": node.lineno,
+                    })
+                    self.cli_detected = True
     def visit_Call(self, node: ast.Call) -> None:
         func = node.func
         if isinstance(func, ast.Attribute):
@@ -276,13 +323,20 @@ def analyze_files(files: dict[str, Any]) -> dict[str, Any]:
     """Analyze an in-memory path-to-text mapping; deterministic and side-effect free."""
     normalized: dict[str, bytes] = {}
     for raw_path, text in files.items():
+        if not isinstance(raw_path, str) or not raw_path or "\\" in raw_path:
+            raise InventoryError("Inventory paths must use normalized repository-relative POSIX paths")
+        if re.match(r"^[A-Za-z]:", raw_path):
+            raise InventoryError("Drive-qualified inventory paths are not allowed")
         path = Path(raw_path)
         if path.is_absolute() or ".." in path.parts or not path.parts:
             raise InventoryError("Unsafe path supplied to inventory analyzer")
+        canonical_path = path.as_posix()
+        if canonical_path in normalized:
+            raise InventoryError("Duplicate normalized inventory path")
         if isinstance(text, str):
-            normalized[path.as_posix()] = text.encode("utf-8")
+            normalized[canonical_path] = text.encode("utf-8")
         elif isinstance(text, bytes):
-            normalized[path.as_posix()] = text
+            normalized[canonical_path] = text
         else:
             raise InventoryError("Inventory values must be text or bytes")
 
