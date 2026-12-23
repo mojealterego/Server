@@ -41,7 +41,7 @@ Ten graf przedstawia zależności architektoniczne z Roadmapy, nie wszystkie rze
 | M0 wymaganie | Aktualna implementacja / dokument | Testy / artefakty | Stan |
 |---|---|---|---|
 | Inwentaryzacja plików i modułów | Git tree API; tools/repository_inventory.py | tests/test_repository_inventory.py; reports/SERVER_ULTRA_M0_INVENTORY_2026-12-22.md | PARTIAL_SOURCE; skaner/testy nieuruchomione; wygenerowany indeks AST NOT_RUN |
-| Inwentaryzacja publicznych symboli, CLI, API i schema IDs | tools/repository_inventory.py (AST, argparse, dekorowane routes, schema-ID index + plik/linia) | 16 test cases w tests/test_repository_inventory.py | IMPLEMENTED_SOURCE / NOT_RUN; ręcznie sprawdzono 63 atlas + 23 tools + 10 Termux źródeł, lecz brak wygenerowanego pełnego raportu symboli i schema-ID index |
+| Inwentaryzacja publicznych symboli, CLI, API i schema IDs | tools/repository_inventory.py (AST, argparse, Click/Typer-compatible command/option decorators, HTTP api_route/websocket routes, literal methods, normalized path validation, schema-ID index + plik/linia) | 19 test cases w tests/test_repository_inventory.py | IMPLEMENTED_SOURCE / NOT_RUN; rozszerzono statyczne rozpoznawanie CLI/API i walidację ścieżek; ręcznie sprawdzono 63 atlas + 23 tools + 10 Termux źródeł, lecz brak wygenerowanego pełnego raportu symboli i schema-ID index |
 | Graf zależności i matrix requirement→code→test→evidence | Niniejsza macierz; statyczne import references | tools/repository_inventory.py ma generować import edges i test-import map | PARTIAL; graf architektoniczny istnieje, graf pełnych wywołań/importów NOT_RUN |
 | Kontrakty / formaty / wersje | docs/SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md; schema IDs w atlas i catalog | test suites przypisane w rejestrze | PARTIAL; źródła i namespace odczytane; pełna walidacja JSON Schema NOT_RUN |
 | Clean checkout + tools/verify.py | tools/verify.py, tools/verify.sh | reports/verification.json (historyczne źródło, nieaktualizować bez wykonania) | BLOCKED / NOT_RUN: DNS github.com uniemożliwił clean clone |
@@ -79,3 +79,17 @@ Ten graf przedstawia zależności architektoniczne z Roadmapy, nie wszystkie rze
 ## 5. Status
 
 M0 **OPEN**. Macierz jest statycznym szkieletem traceability zidentyfikowanych modułów i testów. Pełny AST inventory, wykonanie testów, clean checkout, verifier, aktualny fingerprint i kompletna weryfikacja zagrożeń pozostają otwarte. M1/U1 nie rozpoczyna się przed zamknięciem krytycznych bramek M0.
+
+
+## 4. M0 — latest source changes (2026-12-23)
+
+The source inventory scanner has been hardened to improve the completeness of static CLI/API discovery before the full run:
+
+- Click/Typer-compatible `command`, `group`, `callback`, `option` and `argument` decorators are now captured as declarations (literal command names/options only).
+- API route extraction includes `api_route`, `websocket`, `websocket_route`, `options`, `head` and `trace`; literal `methods=[...]` is retained for route decorators.
+- In-memory path analysis rejects drive-qualified/backslash paths and duplicate normalized paths.
+- Regression definitions increased from 16 to 19 test methods.
+
+This is source/test-definition evidence only. None of the 19 committed tests has been executed on the latest source in this session. The scanner output has not been generated on a clean current checkout; `tools/verify.py`, full regression and fresh fingerprint remain BLOCKED/NOT_RUN due the unavailable clean checkout and absent execution node.
+
+Static limitations remain: dynamically generated command registrations/routes, runtime plugin discovery, reflection, dynamic imports and semantic test coverage cannot be proven by AST. An import edge is not a test coverage proof. These gaps must be represented in the generated inventory and risk register rather than inferred as complete.
