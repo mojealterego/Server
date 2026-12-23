@@ -1,6 +1,6 @@
 # Server Ultra — macierz śledzenia wymagań do kodu, testów i dowodów (M0)
 
-**Data:** 2026-12-22  
+**Data aktualizacji:** 2026-12-23  
 **Branch:** main  
 **Cel:** statyczna macierz wejściowa do M0; nie jest test report ani deklaracją zakończenia torów.
 
@@ -43,7 +43,7 @@ Ten graf przedstawia zależności architektoniczne z Roadmapy, nie wszystkie rze
 | Inwentaryzacja plików i modułów | Git tree API; tools/repository_inventory.py | tests/test_repository_inventory.py; reports/SERVER_ULTRA_M0_INVENTORY_2026-12-22.md | PARTIAL_SOURCE; skaner/testy nieuruchomione; wygenerowany indeks AST NOT_RUN |
 | Inwentaryzacja publicznych symboli, CLI, API i schema IDs | tools/repository_inventory.py (AST, argparse, Click/Typer-compatible command/option decorators, HTTP api_route/websocket routes, literal methods, normalized path validation, schema-ID index + plik/linia) | 19 test cases w tests/test_repository_inventory.py | IMPLEMENTED_SOURCE / NOT_RUN; rozszerzono statyczne rozpoznawanie CLI/API i walidację ścieżek; ręcznie sprawdzono 63 atlas + 23 tools + 10 Termux źródeł, lecz brak wygenerowanego pełnego raportu symboli i schema-ID index |
 | Graf zależności i matrix requirement→code→test→evidence | Niniejsza macierz; statyczne import references | tools/repository_inventory.py ma generować import edges i test-import map | PARTIAL; graf architektoniczny istnieje, graf pełnych wywołań/importów NOT_RUN |
-| Kontrakty / formaty / wersje | docs/SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md; schema IDs w atlas i catalog | test suites przypisane w rejestrze | PARTIAL; źródła i namespace odczytane; pełna walidacja JSON Schema NOT_RUN |
+| Kontrakty / formaty / wersje | docs/SERVER_ULTRA_CONTRACT_REGISTER_2026-12-22.md; schema IDs w atlas i catalog | test suites przypisane w rejestrze | PARTIAL; statycznie potwierdzono powtórzenie `omega.dint_calibration_dataset.v2` jako tego samego kontraktu w §1/§1A (bez konfliktu; §1 kanoniczny); pełna walidacja JSON Schema NOT_RUN |
 | Clean checkout + tools/verify.py | tools/verify.py, tools/verify.sh | reports/verification.json (historyczne źródło, nieaktualizować bez wykonania) | BLOCKED / NOT_RUN: DNS github.com uniemożliwił clean clone |
 | Aktualny verification report + fresh fingerprint | tools/verify.py, tools/package.py, tools/release_fingerprint.py | reports/verification.json, SHA256SUMS | BLOCKED / NOT_RUN; nie wolno przepisywać historycznego PASS do nowego snapshotu |
 | Threat model / risk register | docs/THREAT_MODEL.md (M0 addendum), docs/SECURITY.md, docs/RELEASE_INTEGRITY.md | źródła ATLAS, OMEGA-X, storage, execution, model registry | PARTIAL_SOURCE; aktualizacja dla krytycznych granic wykonana, pełne code-to-threat review pozostaje otwarte |
@@ -81,15 +81,27 @@ Ten graf przedstawia zależności architektoniczne z Roadmapy, nie wszystkie rze
 M0 **OPEN**. Macierz jest statycznym szkieletem traceability zidentyfikowanych modułów i testów. Pełny AST inventory, wykonanie testów, clean checkout, verifier, aktualny fingerprint i kompletna weryfikacja zagrożeń pozostają otwarte. M1/U1 nie rozpoczyna się przed zamknięciem krytycznych bramek M0.
 
 
-## 4. M0 — latest source changes (2026-12-23)
+## 4. M0 — aktualne zmiany źródłowe (2026-12-23)
 
-The source inventory scanner has been hardened to improve the completeness of static CLI/API discovery before the full run:
+Skaner inwentaryzacji został rozszerzony przed pełnym uruchomieniem:
 
-- Click/Typer-compatible `command`, `group`, `callback`, `option` and `argument` decorators are now captured as declarations (literal command names/options only).
-- API route extraction includes `api_route`, `websocket`, `websocket_route`, `options`, `head` and `trace`; literal `methods=[...]` is retained for route decorators.
-- In-memory path analysis rejects drive-qualified/backslash paths and duplicate normalized paths.
-- Regression definitions increased from 16 to 19 test methods.
+- Statyczne deklaracje Click/Typer-compatible `command`, `group`, `callback`, `option` i `argument` są rejestrowane jako deklaracje CLI; wykrywane są tylko literalne nazwy i opcje.
+- Ekstrakcja tras API obejmuje `api_route`, `websocket`, `websocket_route`, `options`, `head` i `trace`; dla literalnego `methods=[...]` zachowywana jest lista metod.
+- Analiza ścieżek odrzuca ścieżki kwalifikowane dyskiem Windows, separatory backslash i kolizje po normalizacji POSIX.
+- Liczba metod testowych w `tests/test_repository_inventory.py` wynosi 19.
 
-This is source/test-definition evidence only. None of the 19 committed tests has been executed on the latest source in this session. The scanner output has not been generated on a clean current checkout; `tools/verify.py`, full regression and fresh fingerprint remain BLOCKED/NOT_RUN due the unavailable clean checkout and absent execution node.
+Jest to dowód istnienia kodu i definicji testów, nie wynik ich uruchomienia. Żaden z 19 testów aktualnego skanera nie został wykonany na najnowszym źródle w tej sesji. Pełny wynik skanera, `tools/verify.py`, pełna regresja i świeży fingerprint pozostają BLOCKED/NOT_RUN z powodu braku clean checkout i niedostępnego wykonawcy.
 
-Static limitations remain: dynamically generated command registrations/routes, runtime plugin discovery, reflection, dynamic imports and semantic test coverage cannot be proven by AST. An import edge is not a test coverage proof. These gaps must be represented in the generated inventory and risk register rather than inferred as complete.
+Statyczny AST nie dowodzi tras generowanych dynamicznie, rejestracji pluginów w runtime, refleksji, importów dynamicznych ani semantycznego pokrycia testami. Graf importów i mapowanie testów są wskazówką do śledzenia, nie dowodem pokrycia.
+
+## 5. M0 — rozstrzygnięcie powtórzenia ID kontraktu
+
+Rejestr kontraktów wykazuje dwa wiersze z `omega.dint_calibration_dataset.v2`. Odczytano i porównano trzy źródła:
+
+- `atlas/dint_calibration.py`: jedna stała `DINT_CALIBRATION_V2_SCHEMA` z wartością tego ID oraz wspólny parser/walidator v2;
+- `catalog/dint_calibration_v2.schema.json`: jedno pole `schema.const` z tą samą wartością;
+- `tests/test_dint_calibration_v2.py`: jeden zestaw testów odnoszący się do tej samej definicji.
+
+Oba wiersze wskazują zatem ten sam kontrakt, nie dwa schematy ani konflikt definicji. Wpis §1 rejestru jest kanoniczny; wiersz §1A został zachowany, ale jawnie oznaczony jako powtórzone odwołanie. Legacy `omega.dint_calibration_dataset.v1` pozostaje odrębnym kontraktem i nie jest scalany z v2.
+
+Rozstrzygnięcie jest statyczne. Testy kontraktów, uruchomienie walidatora JSON Schema i generacja pełnego schema-ID index pozostają NOT_RUN.
