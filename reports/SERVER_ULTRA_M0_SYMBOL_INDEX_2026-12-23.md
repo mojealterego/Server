@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-23  
 **Repozytorium:** `mojealterego/Server` · **branch:** `main`  
-**Zweryfikowany HEAD `main`:** `3bedc076afbbecf28bf095207540ccfbfeb58603`; 100/100 wierszy symboli ma blob SHA identyczny z drzewem tego commita. `git tree` zwróciło `truncated=false`.  
+**Zweryfikowany HEAD `main`:** `46c6a4530f951d4c9f41df54d9a09d748b27f15c`; 100/100 wierszy symboli ma blob SHA identyczny z drzewem tego commita. `git tree` zwróciło `truncated=false`.  
 **Zakres:** wszystkie 100 ścieżek Python poza `tests/` w snapshotcie `main` `3bedc076afbbecf28bf095207540ccfbfeb58603`.  
 **Metoda:** ręczny indeks źródłowy oparty na deklaracjach tekstowych; wskazuje SHA blobu, klasy/funkcje na module i metodach klas, importy, sygnały CLI i dekoratory tras. To materiał pomocniczy; pełny AST scanner jest bardziej kompletny i jego indeks nie został uruchomiony.
 
