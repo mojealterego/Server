@@ -141,7 +141,7 @@ Poniższe punkty z Roadmapy dotyczą wszystkich TOR-ów. Kod/test wskazuje obecn
 
 ## 5. Status
 
-M0 **OPEN — niezaliczone**. Macierz zawiera 42 granularne podobszary TOR A–N i 7 bram przekrojowych 4.1–4.7; wszystkie wskazane ścieżki źródłowe i testowe sprawdzono względem Git tree. Ręczny indeks obejmuje 100/100 pozatestowych modułów Python i zgodne SHA, ale jest ekstrakcją tekstową, nie pełnym AST ani testem zachowania. Pełny AST inventory, 19 testów skanera, schema-ID index dla całego checkoutu, clean checkout, `tools/verify.py`, pełna regresja, fresh fingerprint i kompletna weryfikacja zagrożeń pozostają NOT_RUN/BLOCKED. Nie rozpocząć M1/U1 przed przejściem wszystkich krytycznych bramek M0 dowodem.
+M0 **OPEN — niezaliczone**. Macierz zawiera 42 granularne podobszary TOR A–N i 7 bram przekrojowych 4.1–4.7; wszystkie wskazane ścieżki źródłowe i testowe sprawdzono względem Git tree. Ręczny indeks obejmuje 100/100 pozatestowych modułów Python i zgodne SHA, ale jest ekstrakcją tekstową, nie pełnym AST ani testem zachowania. Rejestr kontraktów ma 87 wierszy danych i 86 unikalnych znormalizowanych ID; jedyne powtórzenie v2 zostało wyjaśnione. Pełny AST inventory, 19 testów skanera, schema-ID index dla całego checkoutu, clean checkout, `tools/verify.py`, pełna regresja, fresh fingerprint i kompletna weryfikacja zagrożeń pozostają NOT_RUN/BLOCKED. Nie rozpocząć M1/U1 przed przejściem wszystkich krytycznych bramek M0 dowodem.
 
 
 ## 6. M0 — aktualne zmiany źródłowe (2026-12-23)
