@@ -292,6 +292,9 @@ def architecture_manifest(variant_name: str = "sb-ultra") -> dict[str, Any]:
                 "mapping_status": "SERVER_V1_CONVENTION_PDF_DOES_NOT_DEFINE_260_COEFFICIENT_PACKING",
             },
             "bias_generator": "atlas.hcp_connectome.build_dint_spatial_bias",
+            "legendre_hcp_bias_generation": (
+                "UNSPECIFIED_BY_SOURCE_PDF; SERVER_V1_ADAPTER_USES_P1_TO_P4"
+            ),
             "bias_api": "caller supplied per-head [heads, sequence, sequence] matrices",
             "bias_routing_default": "disabled",
             "bias_routing_policy": "atlas.dint_routing; signal_only and differential_only are experimental; both_experimental is never production-admissible",
