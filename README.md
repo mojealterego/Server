@@ -71,3 +71,6 @@ Deployment assets:
 - `tests/test_native_cas_gateway.py` — atomic create, idempotent retry, immutable conflict and signed receipt regression.
 
 The daemon requires owner-only roots/configuration, explicit IPv4 binding, TLS 1.3, bounded request/object sizes, atomic `O_EXCL + fsync + link` publication and read-back verification. A production deployment must still provision its own certificate, token, receipt key, firewall policy and backup disks; source-level PASS is not a claim that a VPS has been deployed.
+
+
+Provisioning is automated by `deploy/provision_native_cas_vps.sh`. It requires an already-mounted dedicated data filesystem, a separate backup filesystem, a DNS A/AAAA record, and an ACME email; it creates the service account, token, Ed25519 receipt key, ACME certificate, UFW policy, systemd unit and health-check. `deploy/backup_native_cas.sh` creates fsynced, SHA-256 verified rotating backups. The script refuses to run when data and backup roots are the same path.
