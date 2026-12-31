@@ -1095,6 +1095,11 @@ test_resolves_relative_imports_from_package_initializers (test_repository_invent
 test_write_new_is_atomic_and_never_overwrites (test_repository_inventory.RepositoryInventoryTests.test_write_new_is_atomic_and_never_overwrites) ... ok
 test_write_new_refuses_symlinked_parent (test_repository_inventory.RepositoryInventoryTests.test_write_new_refuses_symlinked_parent) ... ok
 test_write_new_rejects_parent_traversal (test_repository_inventory.RepositoryInventoryTests.test_write_new_rejects_parent_traversal) ... ok
+test_builds_and_validates_complete_metadata_shape (test_repository_registry.RepositoryRegistryTests.test_builds_and_validates_complete_metadata_shape) ... ok
+test_current_github_head_and_default_branch_are_pinned (test_repository_registry.RepositoryRegistryTests.test_current_github_head_and_default_branch_are_pinned) ... ok
+test_unresolved_sources_are_not_silently_substituted (test_repository_registry.RepositoryRegistryTests.test_unresolved_sources_are_not_silently_substituted) ... ok
+test_validator_rejects_duplicate_paths (test_repository_registry.RepositoryRegistryTests.test_validator_rejects_duplicate_paths) ... ok
+test_validator_rejects_guessed_license_shape (test_repository_registry.RepositoryRegistryTests.test_validator_rejects_guessed_license_shape) ... ok
 test_changed_source_mid_transfer_blocks_completion (test_restore_integration.RestoreRoundTrip.test_changed_source_mid_transfer_blocks_completion) ... ok
 test_corruption_remote_file_blocks_restore (test_restore_integration.RestoreRoundTrip.test_corruption_remote_file_blocks_restore) ... ok
 test_missing_receipt_blocks_restore (test_restore_integration.RestoreRoundTrip.test_missing_receipt_blocks_restore) ... ok
@@ -1424,6 +1429,6 @@ test_stale_baseline_profile_fails_closed (test_workload_opt.WorkloadTests.test_s
 test_threshold_and_no_improvement_keep_baseline (test_workload_opt.WorkloadTests.test_threshold_and_no_improvement_keep_baseline) ... ok
 
 ----------------------------------------------------------------------
-Ran 1424 tests in 157.743s
+Ran 1429 tests in 167.435s
 
 OK
