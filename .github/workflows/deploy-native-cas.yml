@@ -1,0 +1,104 @@
+name: Deploy Native CAS to VPS
+
+on:
+  workflow_dispatch:
+    inputs:
+      domain:
+        description: DNS name already pointing to the VPS
+        required: true
+        type: string
+      acme_email:
+        description: ACME/Let's Encrypt notification email
+        required: true
+        type: string
+      data_root:
+        description: Existing mounted data filesystem path on VPS
+        required: true
+        default: /srv/omega-cas-data
+        type: string
+      backup_root:
+        description: Existing separate backup filesystem path on VPS
+        required: true
+        default: /srv/omega-cas-backup
+        type: string
+      port:
+        description: Native CAS HTTPS port
+        required: true
+        default: "8446"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-cas-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Provision Native CAS VPS
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout pinned Server source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Validate deployment inputs
+        env:
+          DOMAIN: ${{ inputs.domain }}
+          EMAIL: ${{ inputs.acme_email }}
+          DATA_ROOT: ${{ inputs.data_root }}
+          BACKUP_ROOT: ${{ inputs.backup_root }}
+          PORT: ${{ inputs.port }}
+        run: |
+          set -euo pipefail
+          [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]]
+          [[ "$EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]
+          [[ "$DATA_ROOT" = /* && "$BACKUP_ROOT" = /* && "$DATA_ROOT" != "$BACKUP_ROOT" ]]
+          [[ "$PORT" =~ ^[0-9]+$ && "$PORT" -ge 1024 && "$PORT" -le 65535 ]]
+      - name: Install SSH material and verify host key
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$VPS_HOST" -a -n "$VPS_SSH_PRIVATE_KEY" -a -n "$VPS_KNOWN_HOSTS"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > ~/.ssh/omega_cas_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/omega_cas_deploy ~/.ssh/known_hosts
+      - name: Upload pinned deployment payload
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          test -n "$VPS_USER"
+          ssh -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" 'install -d -m 0700 /tmp/omega-native-cas-deploy/atlas /tmp/omega-native-cas-deploy/deploy'
+          scp -i ~/.ssh/omega_cas_deploy atlas/native_cas_gateway.py "$VPS_USER@$VPS_HOST:/tmp/omega-native-cas-deploy/atlas/"
+          scp -i ~/.ssh/omega_cas_deploy deploy/provision_native_cas_vps.sh deploy/backup_native_cas.sh "$VPS_USER@$VPS_HOST:/tmp/omega-native-cas-deploy/deploy/"
+      - name: Provision and start Native CAS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          DOMAIN: ${{ inputs.domain }}
+          ACME_EMAIL: ${{ inputs.acme_email }}
+          DATA_ROOT: ${{ inputs.data_root }}
+          BACKUP_ROOT: ${{ inputs.backup_root }}
+          PORT: ${{ inputs.port }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" \
+            "sudo -n env OMEGA_CAS_DOMAIN='$DOMAIN' OMEGA_CAS_ACME_EMAIL='$ACME_EMAIL' OMEGA_CAS_DATA_ROOT='$DATA_ROOT' OMEGA_CAS_BACKUP_ROOT='$BACKUP_ROOT' OMEGA_CAS_PORT='$PORT' bash /tmp/omega-native-cas-deploy/deploy/provision_native_cas_vps.sh"
+      - name: Verify remote health
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          DOMAIN: ${{ inputs.domain }}
+          PORT: ${{ inputs.port }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" "curl --fail --silent --show-error --max-time 10 https://$DOMAIN:$PORT/health"
+
