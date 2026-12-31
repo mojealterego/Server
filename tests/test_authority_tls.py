@@ -9,7 +9,10 @@ import tempfile
 import threading
 import unittest
 from atlas.distributed_authority import Authority, AuthorityError, TLSGateway
-from test_distributed_authority import TxnFixture
+try:
+    from test_distributed_authority import TxnFixture
+except ModuleNotFoundError:
+    from tests.test_distributed_authority import TxnFixture
 
 @unittest.skipUnless(shutil.which('openssl'),'OpenSSL required for TLS fixture')
 class GatewayTests(unittest.TestCase):
