@@ -2,7 +2,15 @@ from __future__ import annotations
 
 import unittest
 
-from atlas.repository_registry import SCHEMA, UNVERIFIED, build_registry, validate_registry
+from atlas.repository_registry import (
+    LIFECYCLE,
+    LifecycleError,
+    SCHEMA,
+    UNVERIFIED,
+    advance_lifecycle,
+    build_registry,
+    validate_registry,
+)
 
 
 class RepositoryRegistryTests(unittest.TestCase):
@@ -34,4 +42,31 @@ class RepositoryRegistryTests(unittest.TestCase):
         registry["repositories"][0]["license"] = "MIT"
         with self.assertRaises(ValueError):
             validate_registry(registry)
+
+    def test_lifecycle_starts_at_metadata_or_discovered(self):
+        entries = build_registry()["repositories"]
+        self.assertIn(entries[0]["lifecycle_status"], {"REPOSITORY_DISCOVERED", "METADATA_VERIFIED"})
+        self.assertEqual(LIFECYCLE[0], "REPOSITORY_DISCOVERED")
+
+    def test_lifecycle_allows_only_the_next_gate(self):
+        entry = next(item for item in build_registry()["repositories"] if item["lifecycle_status"] == "METADATA_VERIFIED")
+        advanced = advance_lifecycle(entry, "SOURCE_VERIFIED", {"source_sha256": "a" * 64})
+        self.assertEqual(advanced["lifecycle_status"], "SOURCE_VERIFIED")
+        self.assertEqual(advanced["lifecycle_history"][0]["from"], "METADATA_VERIFIED")
+
+    def test_lifecycle_rejects_skipping_gates(self):
+        entry = next(item for item in build_registry()["repositories"] if item["lifecycle_status"] == "METADATA_VERIFIED")
+        with self.assertRaises(LifecycleError):
+            advance_lifecycle(entry, "CONTRACT_TESTED", {"report": "report.json"})
+
+    def test_lifecycle_rejects_empty_evidence(self):
+        entry = next(item for item in build_registry()["repositories"] if item["lifecycle_status"] == "METADATA_VERIFIED")
+        with self.assertRaises(LifecycleError):
+            advance_lifecycle(entry, "SOURCE_VERIFIED", {})
+
+    def test_lifecycle_does_not_mutate_input(self):
+        entry = next(item for item in build_registry()["repositories"] if item["lifecycle_status"] == "METADATA_VERIFIED")
+        advance_lifecycle(entry, "SOURCE_VERIFIED", {"source_sha256": "b" * 64})
+        self.assertEqual(entry["lifecycle_status"], "METADATA_VERIFIED")
+        self.assertEqual(entry["lifecycle_history"], [])
 
