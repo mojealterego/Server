@@ -1,0 +1,23 @@
+name: Native CAS live runtime
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - atlas/native_cas_gateway.py
+      - atlas/replication_receipt.py
+      - tests/test_native_cas_gateway.py
+      - deploy/run_native_cas_live.sh
+      - .github/workflows/native-cas-live.yml
+
+permissions:
+  contents: read
+
+jobs:
+  live-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run real local TLS daemon and CAS transaction
+        run: bash deploy/run_native_cas_live.sh
