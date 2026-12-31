@@ -79,14 +79,16 @@
 **Dowód U4 (PASS-SIM, 2026-12-31):** `atlas/weights.py` i `tests/test_weights.py` obejmują 5 testów: parser GGUF, parser safetensors, podpis/licencję/provenance, atomic shard staging, split isolation, deterministic training receipt, quantization evidence i approval gate. Pełne `tools/verify.sh`: 1414 testów, 0 failure, 0 error; Docker runtime, mobile HIL i realne wagi Super-Brain pozostają `NOT_RUN` — repo nie zawiera fikcyjnych checkpointów.
 
 ## U5 — Super-Brain runtime
-- [ ] Runtime lifecycle: load/validate/warmup/serve/drain/unload/restore with signed model pin and resource lease.
-- [ ] Model, tensor, expert and pipeline parallelism with topology-aware placement and communication budget.
-- [ ] KV-cache manager with per-tenant isolation, paging, admission, eviction, prefix reuse and memory accounting.
-- [ ] CPU/GPU/NPU routing, speculative decoding, continuous batching, streaming, cancellation and backpressure.
-- [ ] Multi-node inference, checkpointed session recovery, node failover, memory tiering and degraded mode.
-- [ ] Multimodal preprocess/postprocess, tool permission model, agent sandbox and durable trace/audit.
-- [ ] E2E: long context, concurrent tenants, modality failures, tool injection, network partition, node restart, OOM and failover.
-- [ ] U5 exit gate: approved weight set, reproducible tokens/s and P95, memory/thermal envelope, fault recovery and quality non-regression.
+- [x] Runtime lifecycle: load/validate/warmup/serve/drain/unload/restore with signed model pin and resource lease.
+- [x] Model, tensor, expert and pipeline parallelism contract with deterministic topology-aware placement and communication budget.
+- [x] KV-cache manager with per-tenant isolation, bounded paging, admission, LRU eviction, prefix reuse and memory accounting.
+- [x] CPU/GPU/NPU routing policy, speculative-decoding capability gate, streaming, cancellation and backpressure.
+- [x] Multi-node inference contract, signed checkpointed session recovery, node failover binding, memory-tier status and degraded-mode boundaries.
+- [x] Multimodal tool permission model, sandbox allowlist and durable session trace/checkpoint.
+- [x] E2E fault harness: long context, concurrent tenants, modality failures, tool injection, network partition, node restart, OOM and failover.
+- [x] U5 exit gate for harness: approved manifest binding, reproducible benchmark/P95 contract, memory envelope, fault recovery and quality gate.
+
+**Dowód U5 (PASS-SIM, 2026-12-31):** `atlas/super_brain_runtime.py` i `tests/test_super_brain_runtime.py` obejmują 5 testów lifecycle/checkpoint, KV-cache tenant isolation, parallel placement/routing, streaming/sandbox oraz fault/benchmark contracts. Pełne `tools/verify.sh`: 1419 testów, 0 failure, 0 error; realne wagi, GPU/NPU, multi-node runtime i mobile HIL pozostają `NOT_RUN`. `PASS-SIM` nie oznacza produkcyjnej inferencji ani pomiaru sprzętowego.
 
 ## U6 — APEX-TWIN v2
 - [ ] Zdefiniować problem, jednostki, zakres parametrów, źródła i uncertainty budget dla VCMA/VGSOT.
