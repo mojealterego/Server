@@ -1414,6 +1414,11 @@ test_nonzero_command_does_not_publish_partial_output (test_supervised_execution.
 test_stdout_is_bounded_and_treated_as_private (test_supervised_execution.ExecutionTests.test_stdout_is_bounded_and_treated_as_private) ... ok
 test_success_publishes_real_content_in_cas (test_supervised_execution.ExecutionTests.test_success_publishes_real_content_in_cas) ... ok
 test_timeout_terminates_process_and_releases_lease (test_supervised_execution.ExecutionTests.test_timeout_terminates_process_and_releases_lease) ... ok
+test_clean_checkout_and_component_pins_pass (test_u7_exit_gate.U7ExitGateTests.test_clean_checkout_and_component_pins_pass) ... ok
+test_dirty_checkout_is_rejected (test_u7_exit_gate.U7ExitGateTests.test_dirty_checkout_is_rejected) ... ok
+test_failed_report_is_rejected (test_u7_exit_gate.U7ExitGateTests.test_failed_report_is_rejected) ... ok
+test_manifest_tamper_is_rejected (test_u7_exit_gate.U7ExitGateTests.test_manifest_tamper_is_rejected) ... ok
+test_missing_component_pin_is_rejected (test_u7_exit_gate.U7ExitGateTests.test_missing_component_pin_is_rejected) ... ok
 test_compute_sync_mutex (test_v1.ArbiterTests.test_compute_sync_mutex) ... ok
 test_offload_does_not_allocate_local_video_ram (test_v1.ArbiterTests.test_offload_does_not_allocate_local_video_ram) ... ok
 test_reject_unknown_ram_and_overcommit (test_v1.ArbiterTests.test_reject_unknown_ram_and_overcommit) ... ok
@@ -1471,6 +1476,6 @@ test_stale_baseline_profile_fails_closed (test_workload_opt.WorkloadTests.test_s
 test_threshold_and_no_improvement_keep_baseline (test_workload_opt.WorkloadTests.test_threshold_and_no_improvement_keep_baseline) ... ok
 
 ----------------------------------------------------------------------
-Ran 1471 tests in 122.387s
+Ran 1476 tests in 117.192s
 
 OK
