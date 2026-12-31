@@ -3,7 +3,16 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE="$(mktemp -d -t omega-native-cas-live.XXXXXX)"
-cleanup() { [[ -n "${PID:-}" ]] && kill "$PID" 2>/dev/null || true; rm -rf "$STATE"; }
+cleanup() {
+  status=$?
+  if [[ $status -ne 0 && -f "$STATE/server.log" ]]; then
+    echo "--- native CAS daemon log ---" >&2
+    cat "$STATE/server.log" >&2
+  fi
+  [[ -n "${PID:-}" ]] && kill "$PID" 2>/dev/null || true
+  rm -rf "$STATE"
+  return "$status"
+}
 trap cleanup EXIT
 install -d -m 700 "$STATE/data" "$STATE/receipts" "$STATE/keys" "$STATE/tls"
 printf 'local-native-cas-token-012345678901234567890123456789\n' > "$STATE/token"
@@ -20,7 +29,13 @@ python3 "$ROOT/atlas/native_cas_gateway.py" \
   --receipt-dir "$STATE/receipts" --receipt-key "$STATE/keys/receipt.pem" \
   --bind 127.0.0.1 --port "$PORT" > "$STATE/server.log" 2>&1 &
 PID=$!
-for _ in $(seq 1 50); do curl --silent --insecure "https://127.0.0.1:$PORT/health" && break || sleep 0.1; done
+HEALTH_OK=0
+for _ in $(seq 1 100); do
+  if ! kill -0 "$PID" 2>/dev/null; then break; fi
+  if curl --fail --silent --show-error --insecure "https://127.0.0.1:$PORT/health"; then HEALTH_OK=1; break; fi
+  sleep 0.1
+done
+[[ "$HEALTH_OK" == 1 ]] || { echo "native CAS health check failed" >&2; exit 1; }
 PAYLOAD='github-native-cas-live-e2e'
 DIGEST="$(printf '%s' "$PAYLOAD" | sha256sum | cut -d' ' -f1)"
 ENCODED="$(printf '%s' "$PAYLOAD" | base64 -w0)"
