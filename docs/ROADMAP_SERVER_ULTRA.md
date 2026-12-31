@@ -91,14 +91,16 @@
 **Dowód U5 (PASS-SIM, 2026-12-31):** `atlas/super_brain_runtime.py` i `tests/test_super_brain_runtime.py` obejmują 5 testów lifecycle/checkpoint, KV-cache tenant isolation, parallel placement/routing, streaming/sandbox oraz fault/benchmark contracts. Pełne `tools/verify.sh`: 1419 testów, 0 failure, 0 error; realne wagi, GPU/NPU, multi-node runtime i mobile HIL pozostają `NOT_RUN`. `PASS-SIM` nie oznacza produkcyjnej inferencji ani pomiaru sprzętowego.
 
 ## U6 — APEX-TWIN v2
-- [ ] Zdefiniować problem, jednostki, zakres parametrów, źródła i uncertainty budget dla VCMA/VGSOT.
-- [ ] Odtwarzalny model VCMA/VGSOT, kalibracja floty i testy wrażliwości/Monte Carlo.
-- [ ] HZO-FeFET/ECRAM: model przełączania, drift, noise, retention, endurance i rzadki solver KCL.
-- [ ] Conformal-CBF z jawnymi założeniami, regionem ważności, coverage guarantees i formal tests.
-- [ ] MXFP4 E2M1/E8M0: reference encode/decode, rounding, saturation, NaN/Inf, golden vectors i porównanie błędu.
-- [ ] SpikySSM/Sigma-Delta QAT z kontrolą jakości, energii, stabilności numerycznej i sustained throughput.
-- [ ] Testy graniczne i niezależne implementacje referencyjne; jawne oznaczenia ANALYTICAL/SIMULATED/EMULATED/SILICON_MEASURED.
-- [ ] U6 exit gate: reprodukowalne benchmarki z wersją solvera, seed, parametrami i źródłem każdego pomiaru; brak twierdzeń o układach fizycznych bez danych krzemowych.
+- [x] Zdefiniować problem, jednostki, zakres parametrów, źródła i uncertainty budget dla VCMA/VGSOT.
+- [x] Odtwarzalny model VCMA/VGSOT, kalibracja floty i testy wrażliwości/Monte Carlo.
+- [x] HZO-FeFET/ECRAM: model przełączania, drift, noise, retention, endurance i rzadki solver KCL.
+- [x] Conformal-CBF z jawnymi założeniami, regionem ważności, coverage guarantees i formal tests.
+- [x] MXFP4 E2M1/E8M0: reference encode/decode, rounding, saturation, NaN/Inf, golden vectors i porównanie błędu.
+- [x] SpikySSM/Sigma-Delta QAT z kontrolą jakości, energii, stabilności numerycznej i sustained throughput.
+- [x] Testy graniczne i niezależne implementacje referencyjne; jawne oznaczenia ANALYTICAL/SIMULATED/EMULATED/SILICON_MEASURED.
+- [x] U6 exit gate: reprodukowalne benchmarki z wersją solvera, seed, parametrami i źródłem każdego pomiaru; brak twierdzeń o układach fizycznych bez danych krzemowych.
+
+**Dowód U6 (PASS-SIM, 2026-12-31):** `atlas/apex_twin.py` i `tests/test_apex_twin.py` dostarczają deterministyczne kontrakty analityczne/symulacyjne dla VCMA/VGSOT, MemoryCell HZO-FeFET/ECRAM z solverem KCL, Conformal-CBF, MXFP4 E2M1/E8M0 oraz SpikySSM/Sigma-Delta. Pełne `tools/verify.sh`: 1424 testy, 0 failure, 0 error; każdy benchmark zawiera solver version, seed, parametry i klasę dowodu. `SILICON_MEASURED`, GPU/NPU i mobile HIL pozostają `NOT_RUN`; `PASS-SIM` nie oznacza pomiaru fizycznego ani produkcyjnej charakterystyki układu.
 
 ## U7 — integracja repozytoriów i release
 - [ ] Dla każdego repo: canonical URL, host, default branch, visibility/access, HEAD SHA, license, dependency list, version and owner.
