@@ -264,8 +264,17 @@ def load_hcp_connectome_document(
     if not provenance_payload["coordinate_space"].upper().startswith("MNI"):
         raise HCPConnectomeError("coordinate_space must be an MNI coordinate space")
 
+    node_payload = payload.get("nodes")
+    if isinstance(node_payload, (str, bytes)) or not isinstance(node_payload, Sequence):
+        raise HCPConnectomeError("nodes must be an array")
+    expected_nodes = expected_cortical_nodes + expected_subcortical_nodes
+    if len(node_payload) != expected_nodes:
+        raise HCPConnectomeError(
+            f"Expected {expected_nodes} atlas nodes, received {len(node_payload)}"
+        )
+
     atlas_core_sha256 = provenance_payload.get("atlas_core_sha256")
-    if expected_cortical_nodes >= HCP_MMP1_CORTICAL_NODES:
+    if expected_cortical_nodes > HCP_MMP1_CORTICAL_NODES:
         if atlas_core_sha256 is None:
             raise HCPConnectomeError(
                 "An atlas_core_sha256 is required for production HCP/Super-Brain profiles"
@@ -335,10 +344,6 @@ def load_hcp_connectome_document(
         ),
     )
 
-    node_payload = payload.get("nodes")
-    if isinstance(node_payload, (str, bytes)) or not isinstance(node_payload, Sequence):
-        raise HCPConnectomeError("nodes must be an array")
-    expected_nodes = expected_cortical_nodes + expected_subcortical_nodes
     if expected_nodes > HCP_NODE_COUNT:
         raise HCPConnectomeError(f"Expected node count cannot exceed HCP atlas size {HCP_NODE_COUNT}")
     if len(node_payload) != expected_nodes:
