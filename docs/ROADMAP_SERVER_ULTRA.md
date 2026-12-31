@@ -16,8 +16,8 @@
 - [x] Walidacja typów wejściowych `kind` i `privacy`; błędne tablice/obiekty kończą się `UltraError`.
 - [x] Usprawnienie planera SMBv: pełna walidacja inventory przed wyborem, pomijanie niewystarczającej pojemności/niezgodnego transportu i jawny raport przyczyn pominięcia.
 - [x] Dodanie regresyjnych testów granic zaufania, trybu offline, polityki kosztowej i wyboru celów SMBv (22 testy focused: 22/22 PASS w lokalnym wyodrębnionym harnessie).
-- [ ] Pełna regresja aktualnego `main` przez `tools/verify.sh` i czysty checkout (blokada środowiskowa w audycie; nie uznawać wąskiego testu za pełną weryfikację).
-- [ ] Uruchomienie testów w czystym checkout i pełnej regresji (testy dodane, wykonanie nadal niepotwierdzone).
+- [x] Pełna regresja aktualnego `main` przez `tools/verify.sh` i czysty checkout: 1388/1388 testów, shell syntax i compileall PASS; Docker runtime oraz urządzenie mobilne pozostają NOT_RUN.
+- [x] Uruchomienie testów w czystym checkout i pełnej regresji: `tools/verify.sh` zakończone kodem 0; OCI preflight spójnie BLOCKED bez Docker CLI, symulacja Docker 36/36 PASS.
 
 ## U1 — Model Mesh
 - [ ] Wersjonowany kontrakt domenowy adaptera: provider/model/runtime ID, API version, capability set, locality, trust domain, cost class, privacy class, limits, timeout, cancellation i idempotency support.
