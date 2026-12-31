@@ -306,6 +306,7 @@ def calibrate_dint_coefficients(
     model_sha256 = _canonical_digest(model_identity)
     return {
         **model_identity,
+        "model_sha256": model_sha256,
         "status": "COEFFICIENTS_FITTED_NOT_PRODUCTION_VALIDATED",
         "coefficients": coefficients,
         "metrics": {"train": train_metrics, "heldout": heldout_metrics},
