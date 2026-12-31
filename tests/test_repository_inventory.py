@@ -283,9 +283,9 @@ class RepositoryInventoryTests(unittest.TestCase):
 
     def test_resolves_relative_imports_from_package_initializers(self):
         result = analyze_files({
-            "atlas/__init__.py": "from . import core\\n",
-            "atlas/core.py": "def execute():\\n    return True\\n",
-            "atlas/sub/__init__.py": "from .. import core\\n",
+            "atlas/__init__.py": "from . import core\n",
+            "atlas/core.py": "def execute():\n    return True\n",
+            "atlas/sub/__init__.py": "from .. import core\n",
         })
         edges = {(item["from"], item["to"]) for item in result["internal_imports"]}
         self.assertIn(("atlas", "atlas.core"), edges)
