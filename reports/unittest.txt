@@ -1072,6 +1072,13 @@ test_worker_rejects_changed_plan_after_enqueue (test_replication_worker.Replicat
 test_worker_renews_lease_during_long_push (test_replication_worker.ReplicationWorkerTests.test_worker_renews_lease_during_long_push) ... ok
 test_worker_revalidates_provenance_and_pushes_from_local_cas (test_replication_worker.ReplicationWorkerTests.test_worker_revalidates_provenance_and_pushes_from_local_cas) ... ok
 test_worker_routes_remote_writes_through_mtls_and_signs_only_cas_fields (test_replication_worker.ReplicationWorkerTests.test_worker_routes_remote_writes_through_mtls_and_signs_only_cas_fields) ... ok
+test_arbitrary_callable_is_not_an_adapter_transport (test_repository_adapters.RepositoryAdapterTests.test_arbitrary_callable_is_not_an_adapter_transport) ... ok
+test_expired_or_cross_repository_approval_is_rejected (test_repository_adapters.RepositoryAdapterTests.test_expired_or_cross_repository_approval_is_rejected) ... ok
+test_memory_transport_is_an_offline_read_test_double (test_repository_adapters.RepositoryAdapterTests.test_memory_transport_is_an_offline_read_test_double) ... ok
+test_repository_binding_and_capability_are_enforced (test_repository_adapters.RepositoryAdapterTests.test_repository_binding_and_capability_are_enforced) ... ok
+test_transport_failure_is_propagated_without_implicit_retry (test_repository_adapters.RepositoryAdapterTests.test_transport_failure_is_propagated_without_implicit_retry) ... ok
+test_write_is_not_available_on_read_only_transport (test_repository_adapters.RepositoryAdapterTests.test_write_is_not_available_on_read_only_transport) ... ok
+test_write_requires_matching_unexpired_approval (test_repository_adapters.RepositoryAdapterTests.test_write_requires_matching_unexpired_approval) ... ok
 test_deprecation_rejects_invalid_sunset (test_repository_contracts.RepositoryContractTests.test_deprecation_rejects_invalid_sunset) ... ok
 test_deprecation_requires_explicit_successor_and_sunset (test_repository_contracts.RepositoryContractTests.test_deprecation_requires_explicit_successor_and_sunset) ... ok
 test_error_model_matches_retryability (test_repository_contracts.RepositoryContractTests.test_error_model_matches_retryability) ... ok
@@ -1442,6 +1449,6 @@ test_stale_baseline_profile_fails_closed (test_workload_opt.WorkloadTests.test_s
 test_threshold_and_no_improvement_keep_baseline (test_workload_opt.WorkloadTests.test_threshold_and_no_improvement_keep_baseline) ... ok
 
 ----------------------------------------------------------------------
-Ran 1442 tests in 135.184s
+Ran 1449 tests in 141.161s
 
 OK
