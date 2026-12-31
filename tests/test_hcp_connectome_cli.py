@@ -46,6 +46,7 @@ def make_connectome_document(
     provenance = {
         "atlas_id": "HCP-MMP1.0",
         "atlas_version": "1.0",
+        "atlas_core_sha256": hashlib.sha256(b"HCP-MMP1.0-core-fixture").hexdigest(),
         "subcortical_extension": "HCP-subcortical-fixture",
         "subcortical_extension_sha256": hashlib.sha256(
             b"subcortical-fixture"
