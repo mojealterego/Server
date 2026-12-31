@@ -54,8 +54,8 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]]
-          [[ "$EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]
-          [[ "$DATA_ROOT" = /* && "$BACKUP_ROOT" = /* && "$DATA_ROOT" != "$BACKUP_ROOT" ]]
+          [[ "$EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]
+          [[ "$DATA_ROOT" =~ ^/[A-Za-z0-9._/-]+$ && "$BACKUP_ROOT" =~ ^/[A-Za-z0-9._/-]+$ && "$DATA_ROOT" != "$BACKUP_ROOT" ]]
           [[ "$PORT" =~ ^[0-9]+$ && "$PORT" -ge 1024 && "$PORT" -le 65535 ]]
       - name: Install SSH material and verify host key
         env:
