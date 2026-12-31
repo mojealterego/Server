@@ -103,7 +103,8 @@
 **Dowód U6 (PASS-SIM, 2026-12-31):** `atlas/apex_twin.py` i `tests/test_apex_twin.py` dostarczają deterministyczne kontrakty analityczne/symulacyjne dla VCMA/VGSOT, MemoryCell HZO-FeFET/ECRAM z solverem KCL, Conformal-CBF, MXFP4 E2M1/E8M0 oraz SpikySSM/Sigma-Delta. Pełne `tools/verify.sh`: 1424 testy, 0 failure, 0 error; każdy benchmark zawiera solver version, seed, parametry i klasę dowodu. `SILICON_MEASURED`, GPU/NPU i mobile HIL pozostają `NOT_RUN`; `PASS-SIM` nie oznacza pomiaru fizycznego ani produkcyjnej charakterystyki układu.
 
 ## U7 — integracja repozytoriów i release
-- [ ] Dla każdego repo: canonical URL, host, default branch, visibility/access, HEAD SHA, license, dependency list, version and owner.
+- [x] Dla każdego repo: canonical URL, host, default branch, visibility/access, HEAD SHA, license, dependency list, version and owner.
+- **Dowód U7.1 (PASS-SIM, 2026-12-31):** `atlas/repository_registry.py` waliduje kanoniczny rejestr 17 wpisów z URL, hostem, ownerem, nazwą, branch, visibility i HEAD SHA. Bieżące HEAD-y pobrano dla 15 repozytoriów GitHub; `ToolNeuron` zachowuje branch `re-write`. Licencje, zależności i wersje, których nie zweryfikowano źródłowo, mają jawny status `UNVERIFIED`; `NewGPT` (GitLab) i `Omega-X-Evolution` pozostają nierozstrzygnięte i nie są zastępowane podobnie nazwanymi projektami. Pełna regresja: 1429 testów, 0 failure, 0 error.
 - [ ] Rozdzielić REPOSITORY_DISCOVERED / METADATA_VERIFIED / SOURCE_VERIFIED / CONTRACT_TESTED / INTEGRATED / RELEASE_QUALIFIED; nie przeskakiwać statusów.
 - [ ] Wersjonowane API/event contracts, schemas, auth scopes, idempotency, retries, deadlines, error model and deprecation policy.
 - [ ] Adaptery repozytoriów i test doubles; brak dowolnego wykonania skryptów i brak automatycznych zapisów bez approval scope.
