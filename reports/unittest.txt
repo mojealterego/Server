@@ -114,6 +114,14 @@ test_private_key_permissions (test_capctl.CapabilityTests.test_private_key_permi
 test_transaction_rollback_on_second_replay (test_capctl.CapabilityTests.test_transaction_rollback_on_second_replay) ... ok
 test_untrusted_key_and_node (test_capctl.CapabilityTests.test_untrusted_key_and_node) ... ok
 test_valid_and_replay_after_reopen (test_capctl.CapabilityTests.test_valid_and_replay_after_reopen) ... ok
+test_benchmark_quantiles_are_deterministic (test_compute_fabric.ComputeFabricTests.test_benchmark_quantiles_are_deterministic) ... ok
+test_collect_local_marks_unavailable_domains_explicitly (test_compute_fabric.ComputeFabricTests.test_collect_local_marks_unavailable_domains_explicitly) ... ok
+test_fair_queue_priority_aging_quota_and_cancel (test_compute_fabric.ComputeFabricTests.test_fair_queue_priority_aging_quota_and_cancel) ... ok
+test_fault_matrix_is_explicitly_simulated (test_compute_fabric.ComputeFabricTests.test_fault_matrix_is_explicitly_simulated) ... ok
+test_measurement_ttl_source_and_stale_fail_closed (test_compute_fabric.ComputeFabricTests.test_measurement_ttl_source_and_stale_fail_closed) ... ok
+test_memory_aware_placement_and_thermal_guard (test_compute_fabric.ComputeFabricTests.test_memory_aware_placement_and_thermal_guard) ... ok
+test_reservation_ledger_is_idempotent_and_capacity_bounded (test_compute_fabric.ComputeFabricTests.test_reservation_ledger_is_idempotent_and_capacity_bounded) ... ok
+test_sealed_snapshot_detects_tampering (test_compute_fabric.ComputeFabricTests.test_sealed_snapshot_detects_tampering) ... ok
 test_actual_readonly_mmap_of_fixture (test_device_model_probe.DeviceModelProbeTests.test_actual_readonly_mmap_of_fixture) ... ok
 test_count_mismatch_fails_closed (test_device_model_probe.DeviceModelProbeTests.test_count_mismatch_fails_closed) ... ok
 test_file_mutation_during_probe_fails (test_device_model_probe.DeviceModelProbeTests.test_file_mutation_during_probe_fails) ... ok
@@ -1396,6 +1404,6 @@ test_stale_baseline_profile_fails_closed (test_workload_opt.WorkloadTests.test_s
 test_threshold_and_no_improvement_keep_baseline (test_workload_opt.WorkloadTests.test_threshold_and_no_improvement_keep_baseline) ... ok
 
 ----------------------------------------------------------------------
-Ran 1396 tests in 120.976s
+Ran 1404 tests in 123.443s
 
 OK
