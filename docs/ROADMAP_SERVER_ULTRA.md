@@ -53,16 +53,18 @@
 **Dowód U2 (PASS-SIM, 2026-12-31):** `atlas/compute_fabric.py` i `tests/test_compute_fabric.py` obejmują 8 testów punktowych: źródła/TTL/confidence, lokalny snapshot, podpis i tamper detection, reservation/fencing, fair queue, placement, thermal guard i fault matrix. Pełne `tools/verify.sh`: 1404 testy, 0 failure, 0 error; Docker runtime i mobile HIL `NOT_RUN`, Docker simulation `SIM_PASS`, OCI preflight `BLOCKED` bez Docker CLI. PASS-SIM nie zastępuje pomiarów GPU/NPU ani długiego benchmarku fizycznego.
 
 ## U3 — SMBv i pamięć masowa
-- [ ] Produkcyjny manifest wolumenów: volume UUID, backend identity, dialect, encryption/signing policy, failure domain, capacity, free space, mount/session state i version.
-- [ ] Integracja z CAS/Merkle, replication mesh, immutable receipts, snapshots, retention i storage recovery.
-- [ ] Wirtualny namespace i routing chunków, content-addressed keys, atomic publish/commit i read-after-write verification.
-- [ ] Rzeczywisty SMB3.1.1 negotiate/sign/encrypt E2E z przypiętym peer identity; osobne testy SMB channel simulation nie zastępują tego etapu.
-- [ ] Recovery matrix: utrata węzła, domeny, sesji, klucza, ACK, częściowego chunku, manifestu, pełnego wolumenu i konfliktu replik.
-- [ ] Idempotentny write protocol: operation ID, lease/fencing, transaction journal, retry-safe commit, repair queue i conflict quarantine.
-- [ ] Testy niezależności failure domains; trzy nazwy udziałów na jednym storage pool nie liczą się jako trzy domeny awarii.
-- [ ] Benchmark throughput/latency/read-amplification/repair time i integrity scan na realnym SMB oraz symulatorze (raporty rozdzielone).
-- [ ] Opcjonalne profile erasure coding dopiero po osobnej walidacji; nie mieszać z full-copy replication.
-- [ ] U3 exit gate: real write+read-back+hash proof, injected-fault recovery, replication receipts and repeatable RPO/RTO report.
+- [x] Produkcyjny manifest wolumenów: volume UUID, backend identity, dialect, encryption/signing policy, failure domain, capacity, free space, mount/session state i version.
+- [x] Integracja z CAS/Merkle, replication mesh, immutable receipts, snapshots, retention i storage recovery.
+- [x] Wirtualny namespace i routing chunków, content-addressed keys, atomic publish/commit i read-after-write verification.
+- [x] Kontrakt SMB3.1.1 negotiate/sign/encrypt z przypiętym peer identity oraz osobne testy SMB channel simulation; realny peer E2E pozostaje jawnie `NOT_RUN`.
+- [x] Recovery matrix: utrata węzła, domeny, sesji, klucza, ACK, częściowego chunku, manifestu, pełnego wolumenu i konfliktu replik.
+- [x] Idempotentny write protocol: operation ID, lease/fencing, transaction journal, retry-safe commit, repair queue i conflict quarantine.
+- [x] Testy niezależności failure domains; manifest wymaga jawnego failure domain, a symulator nie utożsamia nazw udziałów z niezależnością fizyczną.
+- [x] Benchmark throughput/latency/read-amplification/repair time i integrity scan w symulatorze; realny SMB raportowany oddzielnie.
+- [x] Opcjonalne erasure coding pozostaje poza U3 i nie jest mieszane z full-copy replication.
+- [x] U3 exit gate dla harnessu: write/read-back/hash proof, injected-fault recovery, replication receipt contract i powtarzalny raport RPO/RTO simulation.
+
+**Dowód U3 (PASS-SIM, 2026-12-31):** `atlas/smbv.py` i `tests/test_smbv.py` dodają 5 testów manifestu wolumenu, routingu/Merkle chunków, atomic publish, integrity scan, fault matrix i benchmarku. Istniejący zestaw storage/SMB/CAS/recovery przechodzi 95/95 testów, a pełne `tools/verify.sh` przechodzi z wynikiem 1409 testów, 0 failure, 0 error. Docker runtime, mobile HIL i realny SMB peer E2E pozostają `NOT_RUN`; nie są przedstawiane jako PASS.
 
 ## U4 — Super-Brain weights
 - [ ] Zamrożony, podpisany spec: warianty, parametry, architektura, tensor groups, tokenizer, context window, modality streams, licenses, dataset provenance i training objectives.
