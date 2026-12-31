@@ -1,19 +1,20 @@
 {
   "schema": "omega.verification.v4.3",
   "component": "OMEGA-X v4.3.0 PHASECHAT + PHASESHIFT + ATLAS + CAS",
-  "timestamp_utc": "2026-11-15T20:25:39.072205+00:00",
+  "timestamp_utc": "2026-12-31T04:01:08.277794+00:00",
   "runner": {
     "system": "Linux",
     "machine": "x86_64",
-    "python": "3.13.5"
+    "python": "3.12.16"
   },
   "local": {
     "status": "PASS",
     "unittest": {
-      "executed": 168,
+      "executed": 1388,
       "failures": 0,
       "errors": 0,
-      "skipped": 0
+      "skipped": 0,
+      "expected_failures": 0
     },
     "shell_syntax": [
       {
@@ -75,6 +76,12 @@
         "status": "PASS",
         "exit_code": 0,
         "stderr": ""
+      },
+      {
+        "path": "vps/smb/entrypoint.sh",
+        "status": "PASS",
+        "exit_code": 0,
+        "stderr": ""
       }
     ],
     "python_compile": {
@@ -98,7 +105,43 @@
     },
     "docker_compose_config": {
       "status": "NOT_RUN",
-      "reason": "Docker not installed in this runner"
+      "reason": "Docker not installed in this runner",
+      "base": {
+        "status": "NOT_RUN",
+        "reason": "Docker not installed in this runner"
+      },
+      "smb": {
+        "status": "NOT_RUN",
+        "reason": "Docker not installed in this runner"
+      }
+    },
+    "docker_runtime_simulation": {
+      "status": "PASS",
+      "simulation_status": "SIM_PASS",
+      "executed_scenarios": 36,
+      "passed_scenarios": 36,
+      "failed_scenarios": [],
+      "stderr": ""
+    },
+    "oci_runtime_preflight": {
+      "execution_status": "PASS",
+      "readiness_status": "BLOCKED",
+      "daemon_scope": "default_context_endpoint_not_resolved",
+      "checks": [
+        {
+          "detail": "Docker CLI is not installed or is not on PATH.",
+          "name": "docker_cli",
+          "status": "FAIL"
+        }
+      ],
+      "limitations": [
+        "No daemon or container was started.",
+        "READY would mean preconditions only, not a successful OCI container start."
+      ]
+    },
+    "verified_sources": {
+      "sha256": "8c9b7a9acdcde809fea624a509adfcf1a581308c59269c1d62069ec77743b14b",
+      "files": 361
     }
   },
   "external_evidence": {
