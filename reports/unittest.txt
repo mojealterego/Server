@@ -3,6 +3,11 @@ test_fixed_default_unchanged (test_adaptive_scheduler.AdaptiveSchedulerTests.tes
 test_invalid_caps_rejected (test_adaptive_scheduler.AdaptiveSchedulerTests.test_invalid_caps_rejected) ... ok
 test_readiness_triggers_immediate_execution (test_adaptive_scheduler.AdaptiveSchedulerTests.test_readiness_triggers_immediate_execution) ... ok
 test_rpc_failure_budget_does_not_change (test_adaptive_scheduler.AdaptiveSchedulerTests.test_rpc_failure_budget_does_not_change) ... ok
+test_conformal_cbf_has_explicit_assumptions_and_coverage (test_apex_twin.ApexTwinTests.test_conformal_cbf_has_explicit_assumptions_and_coverage) ... ok
+test_memory_cell_drift_noise_retention_endurance_and_kcl (test_apex_twin.ApexTwinTests.test_memory_cell_drift_noise_retention_endurance_and_kcl) ... ok
+test_mxfp4_reference_vectors_and_rejection (test_apex_twin.ApexTwinTests.test_mxfp4_reference_vectors_and_rejection) ... ok
+test_spec_model_and_monte_carlo_are_seeded (test_apex_twin.ApexTwinTests.test_spec_model_and_monte_carlo_are_seeded) ... ok
+test_spiky_ssm_sigma_delta_and_benchmark_evidence (test_apex_twin.ApexTwinTests.test_spiky_ssm_sigma_delta_and_benchmark_evidence) ... ok
 test_concurrent_ingest_same_content (test_artifacts.ArtifactsTests.test_concurrent_ingest_same_content) ... ok
 test_lease_completes_from_durable_cas_after_source_removed (test_artifacts.ArtifactsTests.test_lease_completes_from_durable_cas_after_source_removed) ... ok
 test_lease_refuses_corrupted_predecessor (test_artifacts.ArtifactsTests.test_lease_refuses_corrupted_predecessor) ... ok
@@ -1419,6 +1424,6 @@ test_stale_baseline_profile_fails_closed (test_workload_opt.WorkloadTests.test_s
 test_threshold_and_no_improvement_keep_baseline (test_workload_opt.WorkloadTests.test_threshold_and_no_improvement_keep_baseline) ... ok
 
 ----------------------------------------------------------------------
-Ran 1419 tests in 187.058s
+Ran 1424 tests in 157.743s
 
 OK
