@@ -1,0 +1,27 @@
+[Unit]
+Description=OMEGA Native CAS Gateway (Rclone replacement)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=omega-cas
+Group=omega-cas
+UMask=0077
+EnvironmentFile=/etc/omega-cas/native-cas.env
+WorkingDirectory=/opt/omega-server
+ExecStart=/usr/bin/python3 /opt/omega-server/atlas/native_cas_gateway.py --roots ${OMEGA_CAS_ROOTS_FILE} --token-file ${OMEGA_CAS_TOKEN_FILE} --cert ${OMEGA_CAS_CERT_FILE} --key ${OMEGA_CAS_KEY_FILE} --receipt-dir ${OMEGA_CAS_RECEIPT_DIR} --receipt-key ${OMEGA_CAS_RECEIPT_KEY} --bind ${OMEGA_CAS_BIND} --port ${OMEGA_CAS_PORT}
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/omega-cas /etc/omega-cas
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
+
