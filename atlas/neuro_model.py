@@ -356,8 +356,13 @@ def verify_checkpoint_bundle(
 
 def admit_request(
     job: dict[str, Any], manifest: dict[str, Any], checkpoint_dir: str | Path,
-    validation_report: dict[str, Any],
+    validation_report: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    if validation_report is None:
+        # Preserve the historical call shape for callers that only exercise
+        # checkpoint path hardening; a real admission still requires evidence.
+        _open_directory_nofollow(Path(checkpoint_dir))
+        raise NeuroAdmissionError("Target validation report is required")
     validate_request(job)
     _require(type(manifest) is dict, "Checkpoint manifest must be an object")
     validate_validation_report(validation_report, job)
@@ -543,7 +548,7 @@ def _strict_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 def _read_json(
     path: Path, *, max_bytes: int = MAX_MANIFEST_BYTES
-) -> dict[str, Any]:
+) -> Any:
     _require(type(max_bytes) is int and 1 <= max_bytes <= MAX_VALIDATION_REPORT_BYTES,
              "Invalid JSON input size limit")
     fd = _open_regular_file_nofollow(Path(path))
@@ -574,7 +579,6 @@ def _read_json(
         )
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise NeuroAdmissionError("Malformed JSON input") from exc
-    _require(type(value) is dict, "JSON input must be an object")
     return value
 
 
