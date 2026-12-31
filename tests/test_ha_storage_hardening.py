@@ -8,7 +8,10 @@ from unittest.mock import patch
 
 from atlas.distributed_authority import Authority, AuthorityError, AuthorityGuard
 from atlas import storage_fabric
-from test_distributed_authority import TxnFixture
+try:
+    from test_distributed_authority import TxnFixture
+except ModuleNotFoundError:
+    from tests.test_distributed_authority import TxnFixture
 
 
 class AuthorityHardeningTests(unittest.TestCase):
