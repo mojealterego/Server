@@ -627,6 +627,14 @@ test_shape_axis_order_and_rank_are_enforced (test_modality_contracts.MalformedIn
 test_wrong_fixed_sampling_rate_fails_closed (test_modality_contracts.MalformedInputTests.test_wrong_fixed_sampling_rate_fails_closed) ... ok
 test_registry_has_nine_groups_and_eleven_leaf_streams (test_modality_contracts.ModalityRegistryTests.test_registry_has_nine_groups_and_eleven_leaf_streams) ... ok
 test_registry_only_freezes_published_universal_brain_rates (test_modality_contracts.ModalityRegistryTests.test_registry_only_freezes_published_universal_brain_rates) ... ok
+test_adapter_inventory_does_not_claim_hardware (test_model_mesh.ModelMeshTests.test_adapter_inventory_does_not_claim_hardware) ... ok
+test_cache_is_content_addressed_and_atomic (test_model_mesh.ModelMeshTests.test_cache_is_content_addressed_and_atomic) ... ok
+test_contract_and_manifest_are_versioned_and_fail_closed (test_model_mesh.ModelMeshTests.test_contract_and_manifest_are_versioned_and_fail_closed) ... ok
+test_remote_policy_retry_backoff_and_credential_redaction (test_model_mesh.ModelMeshTests.test_remote_policy_retry_backoff_and_credential_redaction) ... ok
+test_remote_requires_explicit_opt_in (test_model_mesh.ModelMeshTests.test_remote_requires_explicit_opt_in) ... ok
+test_timeout_transitions_health_offline (test_model_mesh.ModelMeshTests.test_timeout_transitions_health_offline) ... ok
+test_transformers_offline_and_onnx_diagnostics (test_model_mesh.ModelMeshTests.test_transformers_offline_and_onnx_diagnostics) ... ok
+test_two_local_adapters_run_deterministically_with_idempotency (test_model_mesh.ModelMeshTests.test_two_local_adapters_run_deterministically_with_idempotency) ... ok
 test_arbitrary_command_rejected (test_multimodal.PipelineTests.test_arbitrary_command_rejected) ... ok
 test_bad_media_rejected (test_multimodal.PipelineTests.test_bad_media_rejected) ... ok
 test_bundle_and_variant_rejected (test_multimodal.PipelineTests.test_bundle_and_variant_rejected) ... ok
@@ -1388,6 +1396,6 @@ test_stale_baseline_profile_fails_closed (test_workload_opt.WorkloadTests.test_s
 test_threshold_and_no_improvement_keep_baseline (test_workload_opt.WorkloadTests.test_threshold_and_no_improvement_keep_baseline) ... ok
 
 ----------------------------------------------------------------------
-Ran 1388 tests in 163.223s
+Ran 1396 tests in 120.976s
 
 OK
