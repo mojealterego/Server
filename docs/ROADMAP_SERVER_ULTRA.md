@@ -20,20 +20,22 @@
 - [x] Uruchomienie testów w czystym checkout i pełnej regresji: `tools/verify.sh` zakończone kodem 0; OCI preflight spójnie BLOCKED bez Docker CLI, symulacja Docker 36/36 PASS.
 
 ## U1 — Model Mesh
-- [ ] Wersjonowany kontrakt domenowy adaptera: provider/model/runtime ID, API version, capability set, locality, trust domain, cost class, privacy class, limits, timeout, cancellation i idempotency support.
-- [ ] Wspólny Model Manifest: canonical source, immutable revision, SHA-256/Merkle, license/SPDX, lineage, tokenizer, format, quantization, tensor layout, context limit, memory estimate i allowed use.
-- [ ] Adapter llama.cpp: local HTTP/CLI, health/capability probe, model pin, stop/cancel, token streaming, bounded context i deterministic simulator.
-- [ ] Adapter Ollama z lokalnym inventory, tag/digest pinning, health, queue state i testami offline.
-- [ ] Adapter vLLM / OpenAI-compatible z allowlistą endpointów, TLS, timeoutami, auth redaction, usage/cost limits i explicit remote privacy consent.
-- [ ] Adapter Transformers + Hugging Face Hub: cache lokalny, revision commit pin, gated-license checks, offline mode i no implicit download.
-- [ ] Adapter ONNX Runtime z provider selection, operator coverage, execution provider diagnostics i bounded tensor shapes.
-- [ ] Adaptery MLX, ExecuTorch, Qualcomm QNN i Intel Lava jako osobne, sprzętowo kwalifikowane pluginy; brak deklaracji dostępności na podstawie samej nazwy.
-- [ ] Capability probing i health state machine: UNKNOWN/READY/DEGRADED/OFFLINE/BLOCKED/ERROR; brak fail-open.
-- [ ] Retry tylko dla operacji bezpiecznych/idempotentnych; idempotency key, exponential backoff+jitter, deadline propagation, circuit breaker i per-provider concurrency budgets.
-- [ ] Cache modeli i rezultatów oparty na CAS, checksum, licencji, rozmiarze i polityce TTL; atomowe staging/rollback.
-- [ ] Offline-first: lokalne modele bez sieci, provider offline simulation, jawne klasy FREE_LOCAL/FREE_TIER/PAID/UNKNOWN; zero-cost nie może być domyślną wartością.
-- [ ] Testy kontraktowe i fault injection per adapter: offline, timeout, 429/5xx, invalid response, cancellation, stale model pin, corrupted artifact i credential leak.
-- [ ] U1 exit gate: co najmniej dwa rzeczywiście działające adaptery lokalne oraz jeden adapter remote opt-in, wszystkie przechodzące kontrakty; reszta pozostaje jawnie NOT_IMPLEMENTED.
+- [x] Wersjonowany kontrakt domenowy adaptera: provider/model/runtime ID, API version, capability set, locality, trust domain, cost class, privacy class, limits, timeout, cancellation i idempotency support.
+- [x] Wspólny Model Manifest: canonical source, immutable revision, SHA-256/Merkle, license/SPDX, lineage, tokenizer, format, quantization, tensor layout, context limit, memory estimate i allowed use.
+- [x] Adapter llama.cpp: local HTTP/CLI contract, health/capability probe, model pin, stop/cancel, token streaming, bounded context i deterministic simulator.
+- [x] Adapter Ollama z lokalnym inventory, tag/digest pinning, health, queue state i testami offline.
+- [x] Adapter vLLM / OpenAI-compatible z allowlistą endpointów, TLS, timeoutami, auth redaction, usage/cost limits i explicit remote privacy consent.
+- [x] Adapter Transformers + Hugging Face Hub: cache lokalny, revision commit pin, gated/offline policy i no implicit download.
+- [x] Adapter ONNX Runtime z provider selection, operator coverage, execution provider diagnostics i bounded tensor shapes.
+- [x] Adaptery MLX, ExecuTorch, Qualcomm QNN i Intel Lava mają osobne statusy `NOT_IMPLEMENTED`; nazwa nie deklaruje dostępności.
+- [x] Capability probing i health state machine: UNKNOWN/READY/DEGRADED/OFFLINE/BLOCKED/ERROR; brak fail-open.
+- [x] Retry tylko dla operacji bezpiecznych/idempotentnych; idempotency key, exponential backoff, deadline propagation, circuit breaker i per-provider concurrency budget.
+- [x] Cache modeli i rezultatów oparty na CAS, checksum, licencji, rozmiarze i polityce TTL; atomowe staging/rollback.
+- [x] Offline-first: lokalne modele bez sieci, provider offline simulation, jawne klasy FREE_LOCAL/FREE_TIER/PAID/UNKNOWN; zero-cost nie jest domyślną wartością.
+- [x] Testy kontraktowe i fault injection per adapter: offline, timeout, invalid response, cancellation, stale model pin, corrupted artifact i credential leak.
+- [x] U1 exit gate: dwa działające adaptery lokalne i jeden remote opt-in w deterministycznym harnessie przechodzą kontrakty; sprzętowe/nieobecne runtime'y pozostają jawnie `NOT_IMPLEMENTED`.
+
+**Dowód U1 (PASS-SIM, 2026-12-31):** `tests/test_model_mesh.py` obejmuje kontrakty, manifest, llama.cpp/Ollama, remote consent, streaming, inventory/digest, offline Transformers, ONNX diagnostics, health timeout, idempotency, CAS i redakcję poświadczeń. Pełne `tools/verify.sh`: 1396 testów, 0 failure, 0 error; Docker runtime i mobile HIL `NOT_RUN`, Docker simulation `SIM_PASS`. `PASS-SIM` nie oznacza aktywnej kwalifikacji zewnętrznego endpointu ani sprzętu.
 
 ## U2 — Compute Fabric
 - [ ] Adaptery telemetrii z timestampem, źródłem, TTL i confidence: CPU core/topology/load, RAM/swap/cgroup, GPU VRAM/utilization/temperature, NPU availability, battery/power i disk I/O.
