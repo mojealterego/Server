@@ -12,6 +12,15 @@ from atlas.gpu_fabric import (
     validate_inventory,
 )
 
+CATALOG = {
+    "ltx": {
+        "bytes": 100,
+        "format": "gguf",
+        "role": "video",
+        "lineage_verified": True,
+    },
+}
+
 NOW = 1_800_000_000
 
 
@@ -44,7 +53,10 @@ def inventory(*, license_state="ACTIVE", edition="vWS", seats_total=128,
 
 
 def request(*, mode="vgpu_mig", profile="DC-4-96Q MIG", min_vram=80,
-            license_edition="vWS", numa=0, passthrough=False):
+            license_edition="vWS", numa=0, passthrough=False,
+            allow_passthrough=None):
+    if allow_passthrough is not None:
+        passthrough = allow_passthrough
     return {
         "schema": "omega.gpu.request.v1", "id": "job-1", "node_id": "gpu-node", "mode": mode,
         "profile": profile, "min_vram_gb": min_vram,
