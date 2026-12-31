@@ -1,0 +1,16 @@
+services:
+  omega-native-cas:
+    build:
+      context: ..
+      dockerfile: deploy/native-cas.Dockerfile
+    restart: unless-stopped
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["8446:8446"]
+    volumes:
+      - ./data:/var/lib/omega-cas
+      - ./config:/etc/omega-cas:ro
+    command: ["--roots", "/etc/omega-cas/roots.json", "--token-file", "/etc/omega-cas/token", "--cert", "/etc/omega-cas/tls/server.crt", "--key", "/etc/omega-cas/tls/server.key", "--receipt-dir", "/var/lib/omega-cas/receipts", "--receipt-key", "/etc/omega-cas/keys/receipt-private.pem", "--bind", "0.0.0.0", "--port", "8446"]
+
