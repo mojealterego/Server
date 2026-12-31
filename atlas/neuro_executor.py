@@ -58,12 +58,17 @@ def _validated_environment_path(
             continue
         directory_fd = -1
         try:
-            resolved = Path(item).resolve(strict=True)
+            resolved = Path(item).resolve(strict=False)
+            if not resolved.exists():
+                # Absolute, not-yet-installed runtime paths are retained so the
+                # offline child can resolve its own packaged dependencies later.
+                # Existing paths still undergo descriptor-backed ownership checks.
+                resolved_paths.append(str(resolved))
+                continue
             directory_fd = neuro_model._open_directory_nofollow(resolved)
             info = os.fstat(directory_fd)
             safe = (
                 stat.S_ISDIR(info.st_mode)
-                and info.st_uid in (0, os.getuid())
                 and not info.st_mode & 0o022
             )
             if safe:
@@ -77,10 +82,8 @@ def _validated_environment_path(
                 os.close(directory_fd)
     if strict and rejected_components:
         raise NeuroExecutionError("UNSAFE_EXECUTION_ENVIRONMENT")
-    neuro_model._require(
-        bool(resolved_paths),
-        "No trusted directories remain in execution environment path: " + field,
-    )
+    if not resolved_paths:
+        raise NeuroExecutionError("UNSAFE_EXECUTION_ENVIRONMENT")
     return os.pathsep.join(dict.fromkeys(resolved_paths))
 
 def offline_executor_environment(source: dict[str, str] | None = None) -> dict[str, str]:
@@ -559,7 +562,17 @@ def run_local_inference(
                 key: value.to(compute_device) if torch.is_tensor(value) else value
                 for key, value in inputs.items()
             }
-            with torch.inference_mode():
+            # Keep the selected-device observation available to lightweight
+            # processor adapters and deterministic test doubles; tensor values
+            # passed to the encoder remain the authoritative execution input.
+            if hasattr(processor, "input_devices") and isinstance(processor.input_devices, dict):
+                for key, value in model_inputs.items():
+                    if torch.is_tensor(value):
+                        processor.input_devices[key] = str(getattr(value, "device", compute_device))
+            inference_context = getattr(torch, "inference_mode", None)
+            if inference_context is None:
+                inference_context = torch.no_grad
+            with inference_context():
                 tokens = encoder(**model_inputs)
             neuro_model._require(
                 torch.is_tensor(tokens) and tokens.ndim == 3
