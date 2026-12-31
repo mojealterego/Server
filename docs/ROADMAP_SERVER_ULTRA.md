@@ -105,7 +105,8 @@
 ## U7 — integracja repozytoriów i release
 - [x] Dla każdego repo: canonical URL, host, default branch, visibility/access, HEAD SHA, license, dependency list, version and owner.
 - **Dowód U7.1 (PASS-SIM, 2026-12-31):** `atlas/repository_registry.py` waliduje kanoniczny rejestr 17 wpisów z URL, hostem, ownerem, nazwą, branch, visibility i HEAD SHA. Bieżące HEAD-y pobrano dla 15 repozytoriów GitHub; `ToolNeuron` zachowuje branch `re-write`. Licencje, zależności i wersje, których nie zweryfikowano źródłowo, mają jawny status `UNVERIFIED`; `NewGPT` (GitLab) i `Omega-X-Evolution` pozostają nierozstrzygnięte i nie są zastępowane podobnie nazwanymi projektami. Pełna regresja: 1429 testów, 0 failure, 0 error.
-- [ ] Rozdzielić REPOSITORY_DISCOVERED / METADATA_VERIFIED / SOURCE_VERIFIED / CONTRACT_TESTED / INTEGRATED / RELEASE_QUALIFIED; nie przeskakiwać statusów.
+- [x] Rozdzielić REPOSITORY_DISCOVERED / METADATA_VERIFIED / SOURCE_VERIFIED / CONTRACT_TESTED / INTEGRATED / RELEASE_QUALIFIED; nie przeskakiwać statusów.
+- **Dowód U7.2 (PASS-SIM, 2026-12-31):** `atlas.repository_registry` definiuje sześciostopniową maszynę stanów i `advance_lifecycle`, która dopuszcza wyłącznie przejście o jeden gate, wymaga niepustego evidence object, zachowuje historię i nie mutuje wejścia. Próby skoku, cofnięcia, nieznanego stanu i pustego dowodu kończą się błędem. Pełna regresja: 1434 testy, 0 failure, 0 error.
 - [ ] Wersjonowane API/event contracts, schemas, auth scopes, idempotency, retries, deadlines, error model and deprecation policy.
 - [ ] Adaptery repozytoriów i test doubles; brak dowolnego wykonania skryptów i brak automatycznych zapisów bez approval scope.
 - [ ] Testy kontraktowe, integracyjne i E2E w izolowanych środowiskach; offline, timeout, auth expiry, corrupted response, duplicate request and rollback.
