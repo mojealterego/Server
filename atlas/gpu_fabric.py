@@ -356,7 +356,10 @@ def canonical_digest(value: dict) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECONDS) -> dict:
+def validate_inventory(
+    inventory: dict, now: int, *, max_age: int = MAX_AGE_SECONDS,
+    allow_unknown_license: bool = False,
+) -> dict:
     _require(_integer(now, 1) and _integer(max_age, 1, 86400), "Invalid time bounds")
     _require(type(inventory) is dict and set(inventory) == {
         "schema", "observed_at", "license", "host_compatibility", "gpus"
@@ -367,8 +370,10 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
     _require(type(license_doc) is dict and set(license_doc) == {
         "edition", "state", "valid_from", "valid_until", "seats_total", "seats_used"
     }, "Invalid license record")
+    valid_states = ("ENTITLED", "ACTIVE", "EXPIRED", "UNKNOWN")
     _require(license_doc["edition"] in ("vWS", "vPC", "vApps", "none") and
-             license_doc["state"] in ("ENTITLED", "ACTIVE", "EXPIRED", "UNKNOWN"),
+             license_doc["state"] in valid_states and
+             (allow_unknown_license or license_doc["state"] != "UNKNOWN"),
              "Invalid license state")
     _require(_integer(license_doc["valid_from"], 0) and
              _integer(license_doc["valid_until"], 0) and
@@ -458,7 +463,16 @@ def validate_inventory(inventory: dict, now: int, *, max_age: int = MAX_AGE_SECO
 
 def admit(inventory: dict, request: dict, now: int, *, max_age: int = MAX_AGE_SECONDS) -> dict:
     """Return READY/BLOCKED placement proposal; never performs device mutations."""
-    validate_inventory(inventory, now, max_age=max_age)
+    validate_inventory(
+        inventory, now, max_age=max_age,
+        allow_unknown_license=(
+            isinstance(inventory, dict)
+            and isinstance(inventory.get("license"), dict)
+            and inventory["license"].get("state") == "UNKNOWN"
+            and isinstance(request, dict)
+            and request.get("mode") == "passthrough"
+        ),
+    )
     _require(type(request) is dict and set(request) == {
         "schema", "id", "node_id", "mode", "profile", "min_vram_gb", "license_edition",
         "numa_node", "allow_passthrough", "requires_new_features",
