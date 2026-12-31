@@ -13,6 +13,18 @@ from typing import Any
 
 SCHEMA = "omega.server.repository_registry.v2"
 UNVERIFIED = "UNVERIFIED"
+LIFECYCLE = (
+    "REPOSITORY_DISCOVERED",
+    "METADATA_VERIFIED",
+    "SOURCE_VERIFIED",
+    "CONTRACT_TESTED",
+    "INTEGRATED",
+    "RELEASE_QUALIFIED",
+)
+
+
+class LifecycleError(ValueError):
+    """Raised when a repository tries to skip or reverse a lifecycle gate."""
 
 _GITHUB = "https://github.com/"
 _HEADS = {
@@ -61,6 +73,8 @@ def build_registry(source: Path | None = None) -> dict[str, Any]:
             "dependencies": _unverified(),
             "version": _unverified(),
             "source_status": "METADATA_VERIFIED" if head_sha else item.get("status", UNVERIFIED).upper(),
+            "lifecycle_status": "METADATA_VERIFIED" if head_sha else "REPOSITORY_DISCOVERED",
+            "lifecycle_history": [],
         })
     return {"schema": SCHEMA, "repositories": entries}
 
@@ -69,7 +83,7 @@ def validate_registry(registry: dict[str, Any]) -> None:
     if registry.get("schema") != SCHEMA:
         raise ValueError("unsupported repository registry schema")
     seen: set[str] = set()
-    required = {"id", "canonical_url", "host", "owner", "name", "path", "default_branch", "visibility", "head_sha", "license", "dependencies", "version", "source_status"}
+    required = {"id", "canonical_url", "host", "owner", "name", "path", "default_branch", "visibility", "head_sha", "license", "dependencies", "version", "source_status", "lifecycle_status", "lifecycle_history"}
     for entry in registry.get("repositories", []):
         missing = required - entry.keys()
         if missing:
@@ -77,10 +91,31 @@ def validate_registry(registry: dict[str, Any]) -> None:
         if entry["path"] in seen:
             raise ValueError(f"duplicate repository path: {entry['path']}")
         seen.add(entry["path"])
+        if entry["lifecycle_status"] not in LIFECYCLE or not isinstance(entry["lifecycle_history"], list):
+            raise ValueError(f"invalid lifecycle state for {entry['path']}")
         if not entry["canonical_url"].startswith(("https://github.com/", "https://gitlab.com/")):
             raise ValueError(f"unsupported canonical URL: {entry['canonical_url']}")
         for field in ("license", "dependencies", "version"):
             value = entry[field]
             if not isinstance(value, dict) or value.get("status") not in {"VERIFIED", UNVERIFIED}:
                 raise ValueError(f"invalid {field} status for {entry['path']}")
+
+
+def advance_lifecycle(entry: dict[str, Any], target: str, evidence: dict[str, Any]) -> dict[str, Any]:
+    """Advance exactly one lifecycle gate with non-empty, auditable evidence."""
+    current = entry.get("lifecycle_status")
+    if current not in LIFECYCLE or target not in LIFECYCLE:
+        raise LifecycleError("unknown lifecycle state")
+    if LIFECYCLE.index(target) != LIFECYCLE.index(current) + 1:
+        raise LifecycleError(f"cannot advance {current} directly to {target}")
+    if not isinstance(evidence, dict) or not evidence or any(value in (None, "") for value in evidence.values()):
+        raise LifecycleError("transition evidence must be a non-empty object without empty values")
+    updated = dict(entry)
+    updated["lifecycle_status"] = target
+    updated["lifecycle_history"] = [*entry.get("lifecycle_history", []), {
+        "from": current,
+        "to": target,
+        "evidence": dict(evidence),
+    }]
+    return updated
 
