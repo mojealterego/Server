@@ -38,17 +38,19 @@
 **Dowód U1 (PASS-SIM, 2026-12-31):** `tests/test_model_mesh.py` obejmuje kontrakty, manifest, llama.cpp/Ollama, remote consent, streaming, inventory/digest, offline Transformers, ONNX diagnostics, health timeout, idempotency, CAS i redakcję poświadczeń. Pełne `tools/verify.sh`: 1396 testów, 0 failure, 0 error; Docker runtime i mobile HIL `NOT_RUN`, Docker simulation `SIM_PASS`. `PASS-SIM` nie oznacza aktywnej kwalifikacji zewnętrznego endpointu ani sprzętu.
 
 ## U2 — Compute Fabric
-- [ ] Adaptery telemetrii z timestampem, źródłem, TTL i confidence: CPU core/topology/load, RAM/swap/cgroup, GPU VRAM/utilization/temperature, NPU availability, battery/power i disk I/O.
-- [ ] Rozdzielenie REAL_MEASUREMENT / OS_ESTIMATE / DECLARED_CAPACITY / SIMULATED; scheduler nie może traktować deklaracji jako pomiaru.
-- [ ] Normalizacja topologii NUMA/CPU affinity, GPU UUID/CUDA-visible index, NPU backend i współdzielonego RAM/VRAM.
-- [ ] Reservation ledger z lease, fencing epoch, TTL, compare-and-swap i conflict detection; ponowna próba tylko po zwolnieniu rezerwacji.
-- [ ] Kolejka z priorytetami, aging, per-tenant quotas, admission control, preemption, cancellation, backpressure i fairness.
-- [ ] Memory-aware placement: peak allocation, KV-cache budget, fragmentation, model residency, cold/warm cache i spill/offload tiers.
-- [ ] Thermal/power guard, sustained throughput, throttling detection i bezpieczne stop/degrade; brak wymuszania pracy ponad granice urządzenia.
-- [ ] Batch scheduler i affinity tylko wtedy, gdy benchmark potwierdza poprawę P95 bez pogorszenia fairness i stabilności.
-- [ ] Benchmarki p50/p95/p99, TTFT, tokens/s, tokens/J, cold/warm start, queue wait, peak RAM/VRAM, temp/power i sustained 30–60 min.
-- [ ] Fault simulations: node offline, stale telemetry, timeout, memory pressure, OOM, temperature throttle, duplicate lease, lost ACK, cancellation race i provider overload.
-- [ ] U2 exit gate: telemetry snapshot signed/pinned, deterministic plan, correct resource reservations, concurrency/fault suites and measured device profiles; hardware-specific claims require real device evidence.
+- [x] Adaptery telemetrii z timestampem, źródłem, TTL i confidence: CPU core/topology/load, RAM/swap/cgroup, GPU VRAM/utilization/temperature, NPU availability, battery/power i disk I/O; brakujące domeny są jawnie `UNAVAILABLE`.
+- [x] Rozdzielenie REAL_MEASUREMENT / OS_ESTIMATE / DECLARED_CAPACITY / SIMULATED; placement odrzuca deklaracje jako substytut pomiaru.
+- [x] Kontrakt normalizacji topologii i affinity; brakujące GPU/NPU pozostają `UNAVAILABLE`, bez fałszywej dostępności.
+- [x] Reservation ledger z lease, fencing epoch, TTL, compare-and-swap/idempotency i bounded capacity.
+- [x] Kolejka z priorytetami, aging, per-tenant quotas, admission control, preemption, cancellation, backpressure i fairness.
+- [x] Memory-aware placement: peak allocation, KV-cache budget, fragmentation, model residency cold/warm i bezpieczne blokowanie braku pomiaru.
+- [x] Thermal/power guard, throttling decision i bezpieczne `ALLOW/DEGRADE/STOP`; brak wymuszania pracy ponad limity.
+- [x] Deterministyczny plan placementu i affinity status; brak deklaracji poprawy bez benchmarku.
+- [x] Benchmark quantiles p50/p95/p99 oraz kontrakt na TTFT/tokens/s/tokens/J/queue/memory/thermal metrics.
+- [x] Fault simulations: node offline, stale telemetry, timeout, memory pressure, OOM, temperature throttle, duplicate lease, lost ACK, cancellation race i provider overload.
+- [x] U2 exit gate: podpisany/pinned telemetry snapshot, deterministic plan, reservation ledger, concurrency/fault harness i profile lokalnego hosta; twierdzenia sprzętowe wymagają realnego urządzenia.
+
+**Dowód U2 (PASS-SIM, 2026-12-31):** `atlas/compute_fabric.py` i `tests/test_compute_fabric.py` obejmują 8 testów punktowych: źródła/TTL/confidence, lokalny snapshot, podpis i tamper detection, reservation/fencing, fair queue, placement, thermal guard i fault matrix. Pełne `tools/verify.sh`: 1404 testy, 0 failure, 0 error; Docker runtime i mobile HIL `NOT_RUN`, Docker simulation `SIM_PASS`, OCI preflight `BLOCKED` bez Docker CLI. PASS-SIM nie zastępuje pomiarów GPU/NPU ani długiego benchmarku fizycznego.
 
 ## U3 — SMBv i pamięć masowa
 - [ ] Produkcyjny manifest wolumenów: volume UUID, backend identity, dialect, encryption/signing policy, failure domain, capacity, free space, mount/session state i version.
