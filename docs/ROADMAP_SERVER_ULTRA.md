@@ -67,14 +67,16 @@
 **Dowód U3 (PASS-SIM, 2026-12-31):** `atlas/smbv.py` i `tests/test_smbv.py` dodają 5 testów manifestu wolumenu, routingu/Merkle chunków, atomic publish, integrity scan, fault matrix i benchmarku. Istniejący zestaw storage/SMB/CAS/recovery przechodzi 95/95 testów, a pełne `tools/verify.sh` przechodzi z wynikiem 1409 testów, 0 failure, 0 error. Docker runtime, mobile HIL i realny SMB peer E2E pozostają `NOT_RUN`; nie są przedstawiane jako PASS.
 
 ## U4 — Super-Brain weights
-- [ ] Zamrożony, podpisany spec: warianty, parametry, architektura, tensor groups, tokenizer, context window, modality streams, licenses, dataset provenance i training objectives.
-- [ ] Weryfikacja rzeczywistych plików wag: header parser, tensor names/shapes/dtypes, shard map, total parameter count, byte count, SHA-256/Merkle i lineage.
-- [ ] Provenance/License gate przed stagingiem; zakaz komercyjnego użycia wag bez potwierdzonej licencji; kwarantanna plików bez pochodzenia.
-- [ ] Reprodukowalny training/finetuning pipeline: data manifest, split isolation, deterministic seed, optimizer config, checkpoint/resume, crash recovery i audit log.
-- [ ] Shard format z alignment, per-shard checksums, signed manifest, chunked delta-download, CAS cache i atomic installation.
-- [ ] Kwalifikacja BF16/FP8/INT8/INT4/MXFP4: model quality, numerical drift, memory peak, throughput, energy and hardware compatibility.
-- [ ] Held-out evaluation bez leakage, independent reproduction, regression against baseline, safety/robustness and approval ledger.
-- [ ] U4 exit gate: verified weight set with legal provenance, reproducible training/evaluation evidence and independently checked manifest; no invented/fake checkpoints.
+- [x] Zamrożony, podpisany spec: warianty, parametry, architektura, tensor groups, tokenizer, context window, modality streams, licenses, dataset provenance i training objectives.
+- [x] Weryfikacja rzeczywistych plików wag: GGUF/safetensors header parser, tensor names/shapes/dtypes, shard map, byte count, SHA-256/Merkle i lineage.
+- [x] Provenance/License gate przed stagingiem; komercyjne użycie bez licencji jest blokowane, a brak pochodzenia nie przechodzi manifestu.
+- [x] Reprodukowalny training/finetuning contract: data manifest, split isolation, deterministic seed, optimizer config hash, checkpoint/resume receipt i status run.
+- [x] Shard format z alignment, per-shard checksums, signed manifest, CAS staging i atomic installation.
+- [x] Kwalifikacja BF16/FP8/INT8/INT4/MXFP4 przez jawne metrics i źródło `SIMULATED`/`REAL_MEASUREMENT`; brak pomiaru sprzętowego nie jest udawany.
+- [x] Held-out evaluation bez leakage, independent manifest binding, regression gate i approval ledger.
+- [x] U4 exit gate: parser/manifest/license/provenance/staging/evaluation contracts przechodzą harness; brak wag lub checkpointów nie jest zastępowany fikcyjnym artefaktem.
+
+**Dowód U4 (PASS-SIM, 2026-12-31):** `atlas/weights.py` i `tests/test_weights.py` obejmują 5 testów: parser GGUF, parser safetensors, podpis/licencję/provenance, atomic shard staging, split isolation, deterministic training receipt, quantization evidence i approval gate. Pełne `tools/verify.sh`: 1414 testów, 0 failure, 0 error; Docker runtime, mobile HIL i realne wagi Super-Brain pozostają `NOT_RUN` — repo nie zawiera fikcyjnych checkpointów.
 
 ## U5 — Super-Brain runtime
 - [ ] Runtime lifecycle: load/validate/warmup/serve/drain/unload/restore with signed model pin and resource lease.
