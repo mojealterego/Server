@@ -927,6 +927,14 @@ test_lock_released_on_exception (test_recovery.RecoveryTests.test_lock_released_
 test_supervisor_sigkill_stops_child_and_allows_retry (test_recovery.RecoveryTests.test_supervisor_sigkill_stops_child_and_allows_retry) ... ok
 test_symlink_lock_rejected (test_recovery.RecoveryTests.test_symlink_lock_rejected) ... ok
 test_runtime_guard_failure_is_persisted (test_recovery_lease.RecoveryLeaseTests.test_runtime_guard_failure_is_persisted) ... ok
+test_attestation_sign_and_tamper_detection (test_release_assurance.ReleaseAssuranceTests.test_attestation_sign_and_tamper_detection) ... ok
+test_provenance_requires_source_identity (test_release_assurance.ReleaseAssuranceTests.test_provenance_requires_source_identity) ... ok
+test_release_note_is_immutable (test_release_assurance.ReleaseAssuranceTests.test_release_note_is_immutable) ... ok
+test_rollback_rehearsal_restores_previous_state (test_release_assurance.ReleaseAssuranceTests.test_rollback_rehearsal_restores_previous_state) ... ok
+test_sbom_is_deterministic_and_marks_unknown_dependency_license (test_release_assurance.ReleaseAssuranceTests.test_sbom_is_deterministic_and_marks_unknown_dependency_license) ... ok
+test_secret_scan_detects_high_confidence_material (test_release_assurance.ReleaseAssuranceTests.test_secret_scan_detects_high_confidence_material) ... ok
+test_secret_scan_passes_clean_tree (test_release_assurance.ReleaseAssuranceTests.test_secret_scan_passes_clean_tree) ... ok
+test_short_signing_key_is_rejected (test_release_assurance.ReleaseAssuranceTests.test_short_signing_key_is_rejected) ... ok
 test_add_remove_allowed_files_detected (test_release_fingerprint.FingerprintTests.test_add_remove_allowed_files_detected) ... ok
 test_deterministic_digest (test_release_fingerprint.FingerprintTests.test_deterministic_digest) ... ok
 test_empty_allowlist_is_not_success (test_release_fingerprint.FingerprintTests.test_empty_allowlist_is_not_success) ... ok
@@ -1456,6 +1464,6 @@ test_stale_baseline_profile_fails_closed (test_workload_opt.WorkloadTests.test_s
 test_threshold_and_no_improvement_keep_baseline (test_workload_opt.WorkloadTests.test_threshold_and_no_improvement_keep_baseline) ... ok
 
 ----------------------------------------------------------------------
-Ran 1456 tests in 122.324s
+Ran 1464 tests in 132.199s
 
 OK
