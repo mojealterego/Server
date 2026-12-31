@@ -274,7 +274,7 @@ def load_hcp_connectome_document(
         )
 
     atlas_core_sha256 = provenance_payload.get("atlas_core_sha256")
-    if expected_cortical_nodes > HCP_MMP1_CORTICAL_NODES:
+    if expected_cortical_nodes >= HCP_MMP1_CORTICAL_NODES:
         if atlas_core_sha256 is None:
             raise HCPConnectomeError(
                 "An atlas_core_sha256 is required for production HCP/Super-Brain profiles"
