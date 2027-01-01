@@ -30,3 +30,5 @@ credentials.
 
 After provisioning, omega-native-cas-backup.timer runs hourly and stores
 SHA-256 verified archives on the separate backup mount.
+
+The VPS firewall must permit TCP/80 for ACME HTTP-01 issuance and renewal; the provisioning script adds this rule together with the CAS port.
