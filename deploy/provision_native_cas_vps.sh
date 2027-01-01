@@ -13,8 +13,20 @@ OMEGA_CAS_BIND="${OMEGA_CAS_BIND:-0.0.0.0}"
 SERVER_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 [[ "$(id -u)" == 0 ]] || { echo "root required" >&2; exit 1; }
+require_cmd() { command -v "$1" >/dev/null 2>&1 || { echo "missing command: $1" >&2; exit 1; }; }
+require_cmd findmnt
+require_cmd mountpoint
 [[ -d "$OMEGA_CAS_DATA_ROOT" && -d "$OMEGA_CAS_BACKUP_ROOT" ]] || { echo "data/backup mount must exist before provisioning" >&2; exit 1; }
+[[ "$OMEGA_CAS_DATA_ROOT" != "/" && "$OMEGA_CAS_BACKUP_ROOT" != "/" ]] || { echo "data/backup roots may not be filesystem root" >&2; exit 1; }
 [[ "$OMEGA_CAS_DATA_ROOT" != "$OMEGA_CAS_BACKUP_ROOT" ]] || { echo "backup must be on a separate path/filesystem" >&2; exit 1; }
+mountpoint -q "$OMEGA_CAS_DATA_ROOT" || { echo "data root is not a mount point: $OMEGA_CAS_DATA_ROOT" >&2; exit 1; }
+mountpoint -q "$OMEGA_CAS_BACKUP_ROOT" || { echo "backup root is not a mount point: $OMEGA_CAS_BACKUP_ROOT" >&2; exit 1; }
+DATA_DEVICE="$(findmnt -no MAJ:MIN -T "$OMEGA_CAS_DATA_ROOT")"
+BACKUP_DEVICE="$(findmnt -no MAJ:MIN -T "$OMEGA_CAS_BACKUP_ROOT")"
+[[ -n "$DATA_DEVICE" && -n "$BACKUP_DEVICE" && "$DATA_DEVICE" != "$BACKUP_DEVICE" ]] || {
+  echo "data and backup must be on different mounted devices (data=$DATA_DEVICE backup=$BACKUP_DEVICE)" >&2
+  exit 1
+}
 
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y python3 openssl curl ufw certbot
@@ -50,6 +62,8 @@ OMEGA_CAS_CERT_FILE=/etc/omega-cas/tls/server.crt
 OMEGA_CAS_KEY_FILE=/etc/omega-cas/tls/server.key
 OMEGA_CAS_RECEIPT_DIR=/var/lib/omega-cas/receipts
 OMEGA_CAS_RECEIPT_KEY=/etc/omega-cas/keys/receipt-private.pem
+OMEGA_CAS_DATA_ROOT=$OMEGA_CAS_DATA_ROOT
+OMEGA_CAS_BACKUP_ROOT=$OMEGA_CAS_BACKUP_ROOT
 OMEGA_CAS_BIND=$OMEGA_CAS_BIND
 OMEGA_CAS_PORT=$OMEGA_CAS_PORT
 EOF
@@ -82,6 +96,36 @@ WantedBy=multi-user.target
 UNIT
 chmod 0644 /etc/systemd/system/omega-native-cas.service
 install -o root -g root -m 0755 "$SERVER_ROOT/deploy/backup_native_cas.sh" /usr/local/sbin/backup-native-cas
+cat > /etc/systemd/system/omega-native-cas-backup.service <<UNIT
+[Unit]
+Description=OMEGA Native CAS backup to dedicated backup disk
+After=local-fs.target omega-native-cas.service
+Requires=omega-native-cas.service
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+EnvironmentFile=/etc/omega-cas/native-cas.env
+ExecStart=/usr/local/sbin/backup-native-cas
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=$OMEGA_CAS_DATA_ROOT
+ReadWritePaths=$OMEGA_CAS_DATA_ROOT $OMEGA_CAS_BACKUP_ROOT
+CapabilityBoundingSet=
+NoNewPrivileges=true
+UNIT
+cat > /etc/systemd/system/omega-native-cas-backup.timer <<UNIT
+[Unit]
+Description=Hourly OMEGA Native CAS backup
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=5m
+Unit=omega-native-cas-backup.service
+[Install]
+WantedBy=timers.target
+UNIT
+chmod 0644 /etc/systemd/system/omega-native-cas-backup.service /etc/systemd/system/omega-native-cas-backup.timer
 
 ufw default deny incoming
 ufw default allow outgoing
@@ -90,6 +134,7 @@ ufw allow "$OMEGA_CAS_PORT/tcp"
 ufw --force enable
 systemctl daemon-reload
 systemctl enable --now omega-native-cas.service
+systemctl enable --now omega-native-cas-backup.timer
 systemctl enable --now cron.service || true
 
 curl --fail --silent --show-error --max-time 10 "https://127.0.0.1:$OMEGA_CAS_PORT/health" --insecure
