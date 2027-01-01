@@ -120,6 +120,14 @@
 - [x] U7 exit gate: każdy zintegrowany komponent ma przypięty commit i przechodzi testy kontraktowe; cała paczka przechodzi clean-checkout verification.
 - **Dowód U7 exit gate (PASS-SIM, 2026-12-31):** `tools/u7_exit_gate.py` wiąże 12 komponentów U7 z jednym commit SHA, wymaga czystego checkoutu, obecności wszystkich plików, PASS reportu z zerem failure/error oraz spójnych fingerprint/checksum. `tests/test_u7_exit_gate.py` pokrywa clean checkout, dirty tree, brakujący pin, failed report i tamper manifestu. Pełny `tools/verify.sh` na świeżym checkoutcie: 1476 testów, 0 failure, 0 error; Docker runtime i mobile HIL pozostają `NOT_RUN`, więc kwalifikacja jest `PASS-SIM`.
 
+## Autorski Docker runtime i Mobile HIL
+
+- [x] Własny rootless runtime procesowy z manifestem, offline/loopback policy, no-shell argv, timeout/output bounds, minimalnym środowiskiem i audytowalnym wynikiem `EMULATED`.
+- [x] Własny emulator Mobile HIL z pinem SHA artefaktu, lifecycle Androida, scoped permissions, audit trail, fault-closed behavior i global STOP.
+- [x] Testy runtime/HIL oraz pełna regresja; implementacja nie podszywa się pod Docker Engine, kernel isolation ani fizyczny OEM HIL.
+
+**Dowód (PASS-SIM, 2027-01-01):** `atlas/owned_runtime.py`, `tests/test_owned_runtime.py` i `docs/OWNED_RUNTIME_MOBILE_HIL.md`. Testy punktowe 6/6; pełny `tools/verify.sh`: 1483 testy, 0 failure, 0 error. Fizyczny Docker runtime, cgroups/namespaces i Android OEM HIL pozostają `NOT_RUN`.
+
 ## Zależności i kolejność
 
 - U0 musi przejść pełną regresję przed uznaniem fundamentu za zamknięty.
