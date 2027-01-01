@@ -10,6 +10,8 @@ set -euo pipefail
 
 OMEGA_CAS_PORT="${OMEGA_CAS_PORT:-8446}"
 OMEGA_CAS_BIND="${OMEGA_CAS_BIND:-0.0.0.0}"
+OMEGA_CAS_ACME_STAGING="${OMEGA_CAS_ACME_STAGING:-false}"
+case "$OMEGA_CAS_ACME_STAGING" in true|false) ;; *) echo "OMEGA_CAS_ACME_STAGING must be true or false" >&2; exit 1 ;; esac
 SERVER_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 [[ "$(id -u)" == 0 ]] || { echo "root required" >&2; exit 1; }
@@ -46,8 +48,11 @@ if [[ ! -s /etc/omega-cas/keys/receipt-private.pem ]]; then
   chmod 0600 /etc/omega-cas/keys/receipt-private.pem
 fi
 
-certbot certonly --standalone --non-interactive --agree-tos --keep-until-expiring \
-  --email "$OMEGA_CAS_ACME_EMAIL" -d "$OMEGA_CAS_DOMAIN"
+ACME_FLAGS=(--standalone --non-interactive --agree-tos --keep-until-expiring --email "$OMEGA_CAS_ACME_EMAIL" -d "$OMEGA_CAS_DOMAIN")
+if [[ "$OMEGA_CAS_ACME_STAGING" == true ]]; then
+  ACME_FLAGS+=(--test-cert)
+fi
+certbot certonly "${ACME_FLAGS[@]}"
 install -m 0600 -o root -g root "/etc/letsencrypt/live/$OMEGA_CAS_DOMAIN/fullchain.pem" /etc/omega-cas/tls/server.crt
 install -m 0600 -o root -g root "/etc/letsencrypt/live/$OMEGA_CAS_DOMAIN/privkey.pem" /etc/omega-cas/tls/server.key
 
