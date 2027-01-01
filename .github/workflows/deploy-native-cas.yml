@@ -4,13 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       domain:
-        description: DNS name already pointing to the VPS
+        description: Public DNS name already pointing to the VPS
         required: true
         type: string
       acme_email:
-        description: ACME/Let's Encrypt notification email
+        description: ACME account notification email
         required: true
         type: string
+      acme_staging:
+        description: Use Let's Encrypt staging (safe certificate rehearsal)
+        required: true
+        default: false
+        type: boolean
       data_root:
         description: Existing mounted data filesystem path on VPS
         required: true
@@ -26,6 +31,11 @@ on:
         required: true
         default: "8446"
         type: string
+      ssh_port:
+        description: VPS SSH port
+        required: true
+        default: "22"
+        type: string
 
 permissions:
   contents: read
@@ -39,66 +49,117 @@ jobs:
     name: Provision Native CAS VPS
     runs-on: ubuntu-latest
     environment: production
+    timeout-minutes: 20
     steps:
       - name: Checkout pinned Server source
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      - name: Validate deployment inputs
+
+      - name: Validate ACME email, domain and storage inputs
         env:
           DOMAIN: ${{ inputs.domain }}
           EMAIL: ${{ inputs.acme_email }}
           DATA_ROOT: ${{ inputs.data_root }}
           BACKUP_ROOT: ${{ inputs.backup_root }}
           PORT: ${{ inputs.port }}
+          STAGING: ${{ inputs.acme_staging }}
+          SSH_PORT: ${{ inputs.ssh_port }}
         run: |
           set -euo pipefail
-          [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]]
-          [[ "$EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]
-          [[ "$DATA_ROOT" =~ ^/[A-Za-z0-9._/-]+$ && "$BACKUP_ROOT" =~ ^/[A-Za-z0-9._/-]+$ && "$DATA_ROOT" != "$BACKUP_ROOT" ]]
-          [[ "$PORT" =~ ^[0-9]+$ && "$PORT" -ge 1024 && "$PORT" -le 65535 ]]
+          python3 deploy/validate_acme_inputs.py \
+            --domain "$DOMAIN" --email "$EMAIL" \
+            --data-root "$DATA_ROOT" --backup-root "$BACKUP_ROOT" \
+            --port "$PORT" --staging "$STAGING"
+          [[ "$SSH_PORT" =~ ^[0-9]+$ && "$SSH_PORT" -ge 1 && "$SSH_PORT" -le 65535 ]]
+
       - name: Install SSH material and verify host key
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
-          test -n "$VPS_HOST" -a -n "$VPS_SSH_PRIVATE_KEY" -a -n "$VPS_KNOWN_HOSTS"
+          test -n "$VPS_HOST" -a -n "$VPS_USER" -a -n "$VPS_SSH_PRIVATE_KEY" -a -n "$VPS_KNOWN_HOSTS"
           install -d -m 700 ~/.ssh
           printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > ~/.ssh/omega_cas_deploy
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/omega_cas_deploy ~/.ssh/known_hosts
+
+      - name: Verify SSH and mounted disks before mutation
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          DATA_ROOT: ${{ inputs.data_root }}
+          BACKUP_ROOT: ${{ inputs.backup_root }}
+          SSH_PORT: ${{ inputs.ssh_port }}
+        run: |
+          set -euo pipefail
+          ssh -p "$SSH_PORT" -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" \
+            "sudo -n findmnt -T '$DATA_ROOT' && sudo -n findmnt -T '$BACKUP_ROOT' && sudo -n mountpoint -q '$DATA_ROOT' && sudo -n mountpoint -q '$BACKUP_ROOT'"
+
       - name: Upload pinned deployment payload
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
+          SSH_PORT: ${{ inputs.ssh_port }}
         run: |
           set -euo pipefail
-          test -n "$VPS_USER"
-          ssh -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" 'install -d -m 0700 /tmp/omega-native-cas-deploy/atlas /tmp/omega-native-cas-deploy/deploy'
-          scp -i ~/.ssh/omega_cas_deploy atlas/native_cas_gateway.py "$VPS_USER@$VPS_HOST:/tmp/omega-native-cas-deploy/atlas/"
-          scp -i ~/.ssh/omega_cas_deploy deploy/provision_native_cas_vps.sh deploy/backup_native_cas.sh "$VPS_USER@$VPS_HOST:/tmp/omega-native-cas-deploy/deploy/"
-      - name: Provision and start Native CAS
+          ssh -p "$SSH_PORT" -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" \
+            'sudo -n install -d -m 0700 /tmp/omega-native-cas-deploy/atlas /tmp/omega-native-cas-deploy/deploy'
+          scp -P "$SSH_PORT" -i ~/.ssh/omega_cas_deploy \
+            atlas/native_cas_gateway.py "$VPS_USER@$VPS_HOST:/tmp/omega-native-cas-deploy/atlas/"
+          scp -P "$SSH_PORT" -i ~/.ssh/omega_cas_deploy \
+            deploy/provision_native_cas_vps.sh deploy/backup_native_cas.sh \
+            "$VPS_USER@$VPS_HOST:/tmp/omega-native-cas-deploy/deploy/"
+
+      - name: Send validated deployment configuration without shell interpolation
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
+          SSH_PORT: ${{ inputs.ssh_port }}
           DOMAIN: ${{ inputs.domain }}
           ACME_EMAIL: ${{ inputs.acme_email }}
+          ACME_STAGING: ${{ inputs.acme_staging }}
           DATA_ROOT: ${{ inputs.data_root }}
           BACKUP_ROOT: ${{ inputs.backup_root }}
           PORT: ${{ inputs.port }}
         run: |
           set -euo pipefail
-          ssh -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" \
-            "sudo -n env OMEGA_CAS_DOMAIN='$DOMAIN' OMEGA_CAS_ACME_EMAIL='$ACME_EMAIL' OMEGA_CAS_DATA_ROOT='$DATA_ROOT' OMEGA_CAS_BACKUP_ROOT='$BACKUP_ROOT' OMEGA_CAS_PORT='$PORT' bash /tmp/omega-native-cas-deploy/deploy/provision_native_cas_vps.sh"
-      - name: Verify remote health
+          CONFIG_B64="$(printf 'OMEGA_CAS_DOMAIN=%q\nOMEGA_CAS_ACME_EMAIL=%q\nOMEGA_CAS_ACME_STAGING=%q\nOMEGA_CAS_DATA_ROOT=%q\nOMEGA_CAS_BACKUP_ROOT=%q\nOMEGA_CAS_PORT=%q\n' "$DOMAIN" "$ACME_EMAIL" "$ACME_STAGING" "$DATA_ROOT" "$BACKUP_ROOT" "$PORT" | base64 -w0)"
+          printf '%s' "$CONFIG_B64" | ssh -p "$SSH_PORT" -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" \
+            'base64 -d | sudo -n tee /tmp/omega-native-cas-deploy/config.env >/dev/null && sudo -n chmod 600 /tmp/omega-native-cas-deploy/config.env'
+
+      - name: Provision service, ACME certificate and backup timer
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
-          DOMAIN: ${{ inputs.domain }}
+          SSH_PORT: ${{ inputs.ssh_port }}
+        run: |
+          set -euo pipefail
+          ssh -p "$SSH_PORT" -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" \
+            "sudo -n bash -c 'set -a; . /tmp/omega-native-cas-deploy/config.env; set +a; bash /tmp/omega-native-cas-deploy/deploy/provision_native_cas_vps.sh'"
+
+      - name: Verify live service and persistent backup timer
+        if: success()
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          SSH_PORT: ${{ inputs.ssh_port }}
           PORT: ${{ inputs.port }}
         run: |
           set -euo pipefail
-          ssh -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" "curl --fail --silent --show-error --max-time 10 https://$DOMAIN:$PORT/health"
+          ssh -p "$SSH_PORT" -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" \
+            "sudo -n systemctl is-active --quiet omega-native-cas.service && sudo -n systemctl is-enabled --quiet omega-native-cas-backup.timer && curl --fail --silent --show-error --max-time 10 --insecure https://127.0.0.1:$PORT/health"
 
+      - name: Remove temporary deployment material
+        if: always()
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          SSH_PORT: ${{ inputs.ssh_port }}
+        run: |
+          set +e
+          ssh -p "$SSH_PORT" -i ~/.ssh/omega_cas_deploy "$VPS_USER@$VPS_HOST" \
+            'sudo -n rm -rf /tmp/omega-native-cas-deploy'
