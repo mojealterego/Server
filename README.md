@@ -74,3 +74,18 @@ The daemon requires owner-only roots/configuration, explicit IPv4 binding, TLS 1
 
 
 Provisioning is automated by `deploy/provision_native_cas_vps.sh`. It requires an already-mounted dedicated data filesystem, a separate backup filesystem, a DNS A/AAAA record, and an ACME email; it creates the service account, token, Ed25519 receipt key, ACME certificate, UFW policy, systemd unit and health-check. `deploy/backup_native_cas.sh` creates fsynced, SHA-256 verified rotating backups. The script refuses to run when data and backup roots are the same path.
+
+
+### Dedicated data and backup disks
+
+Before running provisioning, mount two existing filesystems without formatting them:
+
+```bash
+sudo OMEGA_CAS_DATA_DEVICE=/dev/disk/by-id/<data-partition> \
+  OMEGA_CAS_BACKUP_DEVICE=/dev/disk/by-id/<backup-partition> \
+  OMEGA_CAS_DATA_MOUNT=/srv/omega-cas-data \
+  OMEGA_CAS_BACKUP_MOUNT=/srv/omega-cas-backup \
+  deploy/mount_native_cas_volumes.sh
+```
+
+The mount helper requires existing filesystem UUIDs, writes only UUID-based `/etc/fstab` entries, and refuses identical devices or root. Provisioning then verifies both paths are mounted on different `MAJ:MIN` devices. The hourly `omega-native-cas-backup.timer` writes SHA-256 verified archives to the backup filesystem and retains the seven newest snapshots. No disk is formatted automatically.
