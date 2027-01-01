@@ -32,6 +32,8 @@ BACKUP_DEVICE="$(findmnt -no MAJ:MIN -T "$OMEGA_CAS_BACKUP_ROOT")"
 
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y python3 openssl curl ufw certbot
+# HTTP-01 challenge and automatic renewal require inbound TCP/80.
+ufw allow 80/tcp
 id omega-cas >/dev/null 2>&1 || useradd --system --home-dir /var/lib/omega-cas --shell /usr/sbin/nologin omega-cas
 
 install -d -o omega-cas -g omega-cas -m 0700 /var/lib/omega-cas /var/lib/omega-cas/receipts
