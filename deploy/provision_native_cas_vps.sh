@@ -109,8 +109,7 @@ EnvironmentFile=/etc/omega-cas/native-cas.env
 ExecStart=/usr/local/sbin/backup-native-cas
 ProtectSystem=strict
 ProtectHome=true
-ReadOnlyPaths=$OMEGA_CAS_DATA_ROOT
-ReadWritePaths=$OMEGA_CAS_DATA_ROOT $OMEGA_CAS_BACKUP_ROOT
+ReadWritePaths=$OMEGA_CAS_BACKUP_ROOT
 CapabilityBoundingSet=
 NoNewPrivileges=true
 UNIT
